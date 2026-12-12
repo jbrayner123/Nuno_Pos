@@ -1,0 +1,23 @@
+node_modules/
+build/
+dist/
+dist-desktop/
+dist-electron/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+respaldo-*.zip
+
+# Plantilla Expo vacía con su propio .git
+mobile/
+# Espacio de trabajo de los planes
+.superpowers/
+
+# Datos reales: nunca al repositorio
+*.db
+*.db-wal
+*.db-shm
+nuno-backup-*.json
+*.zip

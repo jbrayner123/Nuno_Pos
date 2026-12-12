@@ -1,0 +1,139 @@
+// Esquema de la base de datos local de NUNO Pet Shop.
+// Los nombres de columna son los mismos campos de src/types/index.ts.
+
+const TABLAS = {
+  empleados: {
+    columnas: ['id', 'nombre_completo', 'email', 'username', 'password', 'rol', 'activo', 'creado_en', 'avatar_url'],
+    booleanas: ['activo'],
+  },
+  categorias: {
+    columnas: ['id', 'nombre', 'color_etiqueta', 'activa'],
+    booleanas: ['activa'],
+  },
+  unidades_medida: {
+    pk: 'nombre',
+    columnas: ['nombre'],
+    booleanas: [],
+  },
+  productos: {
+    columnas: [
+      'id', 'sku', 'nombre', 'categoria_id', 'unidad_medida', 'precio_venta', 'precio_compra', 'costo',
+      'color_etiqueta', 'stock_actual', 'stock_minimo', 'proveedor', 'descripcion', 'codigo_barras',
+      'imagen_url', 'activo', 'creado_en',
+    ],
+    booleanas: ['activo'],
+  },
+  clientes: {
+    columnas: ['id', 'nombre_completo', 'telefono', 'email', 'notas', 'activo', 'creado_en'],
+    booleanas: ['activo'],
+  },
+  mascotas: {
+    columnas: ['id', 'cliente_id', 'nombre', 'especie', 'raza', 'fecha_nacimiento', 'notas'],
+    booleanas: [],
+  },
+  citas: {
+    columnas: [
+      'id', 'cliente_id', 'mascota_id', 'tipo_servicio', 'servicio', 'fecha', 'hora', 'duracion_min',
+      'estado', 'urgente', 'color_etiqueta', 'notas', 'creado_por', 'creado_en',
+    ],
+    booleanas: ['urgente'],
+  },
+  turnos_caja: {
+    columnas: [
+      'id', 'empleado_id', 'abierto_en', 'cerrado_en', 'monto_inicial', 'efectivo_esperado',
+      'efectivo_contado', 'diferencia', 'notas_cierre', 'estado',
+    ],
+    booleanas: [],
+  },
+  ventas: {
+    columnas: [
+      'id', 'numero', 'fecha_hora', 'empleado_id', 'cliente_id', 'turno_id', 'total', 'subtotal',
+      'descuento', 'domicilio', 'estado', 'anulada_por', 'motivo_anulacion', 'anulada_en',
+    ],
+    booleanas: [],
+    hijos: { items: 'venta_items', pagos: 'venta_pagos' },
+    claveHijo: 'venta_id',
+  },
+  venta_items: {
+    columnas: ['id', 'venta_id', 'producto_id', 'cantidad', 'precio_unitario', 'subtotal', 'nombre_producto', 'descuento'],
+    booleanas: [],
+    esHijo: true,
+  },
+  venta_pagos: {
+    columnas: ['id', 'venta_id', 'metodo', 'monto', 'referencia'],
+    booleanas: [],
+    esHijo: true,
+  },
+  devoluciones: {
+    columnas: ['id', 'venta_id', 'turno_id', 'empleado_id', 'motivo', 'total', 'metodo_reembolso', 'fecha_hora'],
+    booleanas: [],
+    hijos: { items: 'devolucion_items' },
+    claveHijo: 'devolucion_id',
+  },
+  devolucion_items: {
+    columnas: ['id', 'devolucion_id', 'venta_item_id', 'producto_id', 'nombre_producto', 'cantidad', 'destino'],
+    booleanas: [],
+    esHijo: true,
+  },
+  movimientos_fiado: {
+    columnas: ['id', 'cliente_id', 'venta_id', 'devolucion_id', 'tipo', 'monto', 'nota', 'empleado_id', 'creado_en'],
+    booleanas: [],
+  },
+  movimientos_inventario: {
+    columnas: ['id', 'producto_id', 'tipo', 'cantidad', 'stock_resultante', 'motivo', 'empleado_id', 'venta_id', 'creado_en'],
+    booleanas: [],
+  },
+  auditoria: {
+    columnas: ['id', 'empleado_id', 'empleado_nombre', 'accion', 'entidad', 'entidad_id', 'monto', 'detalle', 'creado_en'],
+    booleanas: [],
+  },
+};
+
+// Columnas comunes para la futura sincronización con la nube (Fase 2)
+const COLUMNAS_SYNC = 'actualizado_en TEXT, sincronizado INTEGER NOT NULL DEFAULT 0';
+
+const crearTabla = (nombre) => {
+  const t = TABLAS[nombre];
+  const pk = t.pk || 'id';
+  const cols = t.columnas.map((c) => (c === pk ? `${c} TEXT PRIMARY KEY` : `${c}`));
+  let fk = '';
+  if (nombre === 'venta_items' || nombre === 'venta_pagos') {
+    fk = ', FOREIGN KEY (venta_id) REFERENCES ventas(id) ON DELETE CASCADE';
+  }
+  if (nombre === 'devolucion_items') {
+    fk = ', FOREIGN KEY (devolucion_id) REFERENCES devoluciones(id) ON DELETE CASCADE';
+  }
+  return `CREATE TABLE ${nombre} (${cols.join(', ')}, ${COLUMNAS_SYNC}${fk});`;
+};
+
+// Cada elemento es una versión del esquema (PRAGMA user_version = índice + 1)
+const MIGRACIONES = [
+  [
+    ...Object.keys(TABLAS).map(crearTabla),
+    `CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT, ${COLUMNAS_SYNC});`,
+    'CREATE INDEX idx_ventas_turno ON ventas(turno_id);',
+    'CREATE INDEX idx_ventas_fecha ON ventas(fecha_hora);',
+    'CREATE INDEX idx_fiado_cliente ON movimientos_fiado(cliente_id);',
+    'CREATE INDEX idx_venta_items_venta ON venta_items(venta_id);',
+    'CREATE INDEX idx_venta_pagos_venta ON venta_pagos(venta_id);',
+    'CREATE INDEX idx_mascotas_cliente ON mascotas(cliente_id);',
+    'CREATE INDEX idx_devolucion_items_dev ON devolucion_items(devolucion_id);',
+  ].join('\n'),
+];
+
+const aplicarMigraciones = (db) => {
+  const actual = db.prepare('PRAGMA user_version').get().user_version;
+  for (let v = actual; v < MIGRACIONES.length; v++) {
+    db.exec('BEGIN');
+    try {
+      db.exec(MIGRACIONES[v]);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+};
+
+module.exports = { TABLAS, MIGRACIONES, aplicarMigraciones };

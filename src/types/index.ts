@@ -1,0 +1,256 @@
+export type Role = 'administrador' | 'cajero';
+
+export interface Empleado {
+  id: string;
+  nombre_completo: string;
+  email: string;
+  username?: string;
+  password?: string;
+  rol: Role;
+  activo: boolean;
+  creado_en: string;
+  avatar_url?: string;
+}
+
+export interface Categoria {
+  id: string;
+  nombre: string;
+  color_etiqueta: string; // e.g. '#fbcfe8', '#86f2e4', '#f8db42', '#cddbf4'
+  activa: boolean;
+}
+
+export type UnidadMedida = 'unidad' | 'bolsa' | 'caja' | 'frasco' | 'paquete' | 'litro' | 'kg' | (string & {});
+
+export interface Producto {
+  id: string;
+  sku: string;
+  nombre: string;
+  categoria_id: string;
+  unidad_medida: UnidadMedida;
+  precio_venta: number; // Integer COP
+  precio_compra?: number; // Integer COP (precio al que se compró para calcular ganancias)
+  costo?: number; // Integer COP (compatible con inventario)
+  color_etiqueta?: string; // Color pastel personalizado para la etiqueta
+  stock_actual: number; // Integer
+  stock_minimo: number; // Integer
+  proveedor?: string;
+  descripcion?: string;
+  codigo_barras?: string;
+  imagen_url?: string;
+  activo: boolean;
+  creado_en: string;
+}
+
+export type TipoMovimientoStock = 'compra' | 'venta' | 'devolucion' | 'merma' | 'ajuste' | 'conteo';
+
+export interface MovimientoInventario {
+  id: string;
+  producto_id: string;
+  tipo: TipoMovimientoStock;
+  cantidad: number; // Signed integer (+ or -)
+  stock_resultante: number;
+  motivo: string;
+  empleado_id: string;
+  venta_id?: string;
+  creado_en: string;
+}
+
+export interface Mascota {
+  id: string;
+  cliente_id: string;
+  nombre: string;
+  especie: 'perro' | 'gato';
+  raza: string;
+  fecha_nacimiento?: string;
+  notas?: string;
+}
+
+export interface Cliente {
+  id: string;
+  nombre_completo: string;
+  telefono: string; // +57 followed by 10 digits
+  email?: string;
+  notas?: string;
+  activo: boolean;
+  creado_en: string;
+}
+
+export type MetodoPago = 'efectivo' | 'transferencia' | 'fiado';
+
+export interface Pago {
+  id: string;
+  venta_id: string;
+  metodo: MetodoPago;
+  monto: number; // COP
+  referencia?: string;
+}
+
+export interface VentaItem {
+  id: string;
+  venta_id: string;
+  producto_id: string;
+  cantidad: number; // Integer
+  precio_unitario: number; // COP
+  subtotal: number; // COP (after this line's discount)
+  nombre_producto: string;
+  descuento?: number; // COP taken off this line
+}
+
+export type EstadoVenta = 'completada' | 'anulada';
+
+export interface Venta {
+  id: string;
+  numero: string; // e.g. "V-0001"
+  fecha_hora: string; // ISO UTC
+  empleado_id: string;
+  cliente_id?: string; // Optional (Mostrador if empty)
+  turno_id: string;
+  total: number; // COP
+  subtotal?: number; // COP items before discounts
+  descuento?: number; // COP total discount (lines + whole ticket)
+  domicilio?: number; // COP delivery fee
+  estado: EstadoVenta;
+  items: VentaItem[];
+  pagos: Pago[];
+  anulada_por?: string;
+  motivo_anulacion?: string;
+  anulada_en?: string;
+}
+
+export interface DevolucionItem {
+  id: string;
+  devolucion_id: string;
+  venta_item_id: string;
+  producto_id: string;
+  nombre_producto: string;
+  cantidad: number;
+  destino: 'reingresa' | 'merma';
+}
+
+export interface Devolucion {
+  id: string;
+  venta_id: string;
+  turno_id: string;
+  empleado_id: string;
+  motivo: string; // 'producto defectuoso' | 'error de venta' | 'cliente no conforme' | 'otro'
+  total: number; // COP
+  metodo_reembolso: 'efectivo' | 'transferencia' | 'descuento_fiado';
+  fecha_hora: string;
+  items: DevolucionItem[];
+}
+
+export type TipoMovimientoFiado = 'cargo' | 'abono' | 'devolucion';
+
+export interface MovimientoFiado {
+  id: string;
+  cliente_id: string;
+  venta_id?: string;
+  devolucion_id?: string;
+  tipo: TipoMovimientoFiado;
+  monto: number; // Positive integer
+  nota: string;
+  empleado_id: string;
+  creado_en: string;
+}
+
+export type TipoServicio = 'bano' | 'cita_medica';
+export type EstadoCita = 'programada' | 'en_curso' | 'completada' | 'cancelada' | 'no_asistio';
+
+export interface Cita {
+  id: string;
+  cliente_id: string;
+  mascota_id: string;
+  tipo_servicio: TipoServicio;
+  servicio: string; // "Baño completo", "Baño y corte", "Consulta", "Vacunación", "Desparasitación"
+  fecha: string; // YYYY-MM-DD
+  hora: string; // HH:mm
+  duracion_min: number;
+  estado: EstadoCita;
+  urgente: boolean;
+  color_etiqueta: string; // e.g. '#fbcfe8', '#86f2e4', '#f8db42', '#e5bad3'
+  notas?: string;
+  creado_por: string;
+  creado_en: string;
+}
+
+export interface TurnoCaja {
+  id: string;
+  empleado_id: string;
+  abierto_en: string;
+  cerrado_en?: string;
+  monto_inicial: number;
+  efectivo_esperado?: number;
+  efectivo_contado?: number;
+  diferencia?: number;
+  notas_cierre?: string;
+  estado: 'abierto' | 'cerrado';
+}
+
+export interface AuditoriaLog {
+  id: string;
+  empleado_id: string;
+  empleado_nombre: string;
+  accion: 'venta' | 'devolucion' | 'anulacion' | 'ajuste_stock' | 'apertura_caja' | 'cierre_caja' | 'abono_fiado' | 'cargo_fiado' | 'edicion_producto' | 'copia_seguridad';
+  entidad: string;
+  entidad_id: string;
+  monto?: number;
+  detalle: string;
+  creado_en: string;
+}
+
+export interface Configuracion {
+  nombre_negocio: string;
+  stock_minimo_defecto: number;
+  plazo_devolucion_dias: number;
+  correos_alerta: string[];
+  telefono_contacto: string;
+  pin_fiados?: string; // PIN cashiers must type to open Fiados (set by an admin)
+}
+
+export type ViewTab = 'inventario' | 'caja' | 'agenda' | 'clientes' | 'fiados' | 'administracion';
+
+// ---------- Base de datos local (SQLite en el proceso principal de Electron) ----------
+
+export type TablaDB =
+  | 'empleados'
+  | 'categorias'
+  | 'unidades_medida'
+  | 'productos'
+  | 'clientes'
+  | 'mascotas'
+  | 'citas'
+  | 'turnos_caja'
+  | 'ventas'
+  | 'devoluciones'
+  | 'movimientos_fiado'
+  | 'movimientos_inventario'
+  | 'auditoria';
+
+export type Operacion =
+  | { tipo: 'upsert'; tabla: TablaDB; fila: object }
+  | { tipo: 'borrar'; tabla: TablaDB; id: string }
+  | { tipo: 'config'; clave: string; valor: unknown };
+
+export interface Datos {
+  empleados: Empleado[];
+  categorias: Categoria[];
+  unidadesMedida: string[];
+  productos: Producto[];
+  clientes: Cliente[];
+  mascotas: Mascota[];
+  citas: Cita[];
+  turnos: TurnoCaja[];
+  ventas: Venta[];
+  devoluciones: Devolucion[];
+  movimientosFiado: MovimientoFiado[];
+  movimientosInventario: MovimientoInventario[];
+  auditoria: AuditoriaLog[];
+  configuracion: Partial<Configuracion> | null;
+  meta: { migracion_localstorage?: string; pines_4_digitos?: string };
+}
+
+export interface ResultadoDB {
+  ok: boolean;
+  error?: string;
+  cancelado?: boolean;
+}

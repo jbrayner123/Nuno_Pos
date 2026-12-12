@@ -1,0 +1,1279 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  Empleado,
+  Categoria,
+  Producto,
+  Cliente,
+  Mascota,
+  Venta,
+  TurnoCaja,
+  Cita,
+  MovimientoFiado,
+  AuditoriaLog,
+  Configuracion,
+  ViewTab,
+  TipoMovimientoStock,
+  MetodoPago,
+  Role,
+  Datos,
+  Devolucion,
+  MovimientoInventario,
+  Operacion,
+  TablaDB,
+} from '../types';
+import {
+  INITIAL_EMPLEADOS,
+  INITIAL_CATEGORIAS,
+  INITIAL_PRODUCTOS,
+  INITIAL_CLIENTES,
+  INITIAL_MASCOTAS,
+  INITIAL_MOVIMIENTOS_FIADO,
+  INITIAL_TURNO,
+  INITIAL_HISTORIAL_TURNOS,
+  INITIAL_VENTAS,
+  INITIAL_CITAS,
+  INITIAL_AUDITORIA,
+  INITIAL_CONFIGURACION,
+} from '../data/mockData';
+import { resolveAvatarUrl } from '../utils/avatarHelper';
+import {
+  hayElectron,
+  cargarTodo,
+  migrarLegado,
+  sembrar,
+  guardar,
+  guardarImagen,
+  exportarRespaldo,
+  importarRespaldo,
+} from '../services/db';
+import { nuevoId } from '../utils/ids';
+import { leerLocalStorageLegado, mensajeOmitidas } from '../services/legado';
+import { pinCorrecto, pinesFijados } from '../utils/pin';
+
+interface AppContextType {
+  currentUser: Empleado | null;
+  login: (usernameOrEmail: string, password?: string) => boolean;
+  logout: () => void;
+  switchRole: (role: Role) => void;
+  activeTab: ViewTab;
+  setActiveTab: (tab: ViewTab) => void;
+  
+  empleados: Empleado[];
+  addEmpleado: (data: { nombre_completo: string; email: string; rol: Role; username?: string; password?: string }) => void;
+  updateEmpleado: (id: string, data: Partial<Empleado>) => void;
+  updateEmpleadoAvatar: (id: string, avatarUrl: string) => void;
+  toggleEmpleadoActivo: (id: string) => void;
+
+  categorias: Categoria[];
+  addCategoria: (nombre: string, color?: string) => Categoria;
+  toggleCategoria: (id: string) => void;
+
+  productos: Producto[];
+  unidadesMedida: string[];
+  addUnidadMedida: (nueva: string) => void;
+  addProducto: (data: Omit<Producto, 'id' | 'sku' | 'creado_en' | 'activo'> & { sku?: string }) => Producto;
+  updateProducto: (id: string, data: Partial<Producto>) => void;
+  toggleProductoActivo: (id: string) => void;
+  ajustarStock: (productoId: string, cantidad: number, motivo: string, tipo: TipoMovimientoStock) => void;
+
+  clientes: Cliente[];
+  addCliente: (data: Omit<Cliente, 'id' | 'creado_en' | 'activo'>) => Cliente;
+  updateCliente: (id: string, data: Partial<Cliente>) => void;
+
+  mascotas: Mascota[];
+  addMascota: (data: Omit<Mascota, 'id'>) => Mascota;
+  updateMascota: (id: string, data: Partial<Mascota>) => void;
+  deleteMascota: (id: string) => void;
+
+  citas: Cita[];
+  addCita: (data: Omit<Cita, 'id' | 'creado_en' | 'creado_por'>) => Cita;
+  updateCita: (id: string, data: Partial<Cita>) => void;
+
+  ventas: Venta[];
+  registrarVenta: (data: {
+    items: { producto_id: string; cantidad: number; precio_unitario: number; nombre_producto: string; descuento?: number }[];
+    pagos: { metodo: MetodoPago; monto: number; referencia?: string }[];
+    cliente_id?: string;
+    domicilio?: number;
+    descuento?: number;
+  }) => { success: boolean; venta?: Venta; error?: string };
+  anularVenta: (ventaId: string, motivo: string) => { success: boolean; error?: string };
+  registrarDevolucion: (
+    ventaId: string,
+    motivo: string,
+    metodoReembolso: 'efectivo' | 'transferencia' | 'descuento_fiado',
+    items: { venta_item_id: string; producto_id: string; cantidad: number; destino: 'reingresa' | 'merma' }[]
+  ) => { success: boolean; error?: string };
+
+  turnoActual: TurnoCaja | null;
+  turnos: TurnoCaja[];
+  abrirTurno: (montoInicial?: number) => void;
+  cerrarTurno: (efectivoContado: number, notas?: string) => void;
+
+  movimientosFiado: MovimientoFiado[];
+  registrarAbonoFiado: (clienteId: string, monto: number, nota: string) => { success: boolean; error?: string };
+  registrarDeudor: (
+    nombre: string,
+    telefono: string,
+    montoInicial: number,
+    notas?: string,
+    mascotaNombre?: string,
+    mascotaEspecie?: 'perro' | 'gato',
+    clienteId?: string
+  ) => { cliente: Cliente; saldoAnterior: number; saldoNuevo: number };
+
+  auditoria: AuditoriaLog[];
+  configuracion: Configuracion;
+  updateConfiguracion: (data: Partial<Configuracion>) => void;
+
+  // Computed helpers
+  getClienteSaldoFiado: (clienteId: string) => number;
+  getTotalSaldoFiadoPendiente: () => number;
+  getStockStatus: (producto: Producto) => 'optimo' | 'alerta' | 'agotado';
+  stockAlerts: { producto: Producto; tipo: 'stock_bajo' | 'agotado' }[];
+  activeAlertModal: 'stock_bajo' | 'agotado' | 'resumen_venta' | null;
+  setActiveAlertModal: (modal: 'stock_bajo' | 'agotado' | 'resumen_venta' | null) => void;
+  selectedAlertProduct: Producto | null;
+  setSelectedAlertProduct: (prod: Producto | null) => void;
+
+  exportarCopiaSeguridad: () => Promise<{ success: boolean; error?: string; cancelado?: boolean }>;
+  importarCopiaSeguridad: () => Promise<{ success: boolean; error?: string; cancelado?: boolean }>;
+
+  // Base de datos local
+  estadoDatos: EstadoDatos;
+  recargarDatos: () => Promise<void>;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export type EstadoDatos = 'cargando' | 'listo' | 'sin-electron' | 'error';
+
+// Unidades que la app ofrece siempre, además de las que se agreguen
+const UNIDADES_POR_DEFECTO = ['unidad', 'bolsa', 'frasco', 'caja', 'paquete', 'litro', 'kg'];
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Estado de la carga desde la base de datos local (SQLite)
+  const [estadoDatos, setEstadoDatos] = useState<EstadoDatos>(() => (hayElectron() ? 'cargando' : 'sin-electron'));
+
+  const [empleados, setEmpleados] = useState<Empleado[]>([]);
+
+  // Current logged in user (always strictly null on app boot so login view is presented)
+  const [currentUser, setCurrentUser] = useState<Empleado | null>(null);
+
+  const [activeTab, setActiveTab] = useState<ViewTab>('caja');
+
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [unidadesMedida, setUnidadesMedida] = useState<string[]>(UNIDADES_POR_DEFECTO);
+
+  const addUnidadMedida = (nueva: string) => {
+    const clean = nueva.trim().toLowerCase();
+    if (!clean || unidadesMedida.includes(clean)) return;
+    const res = guardar([{ tipo: 'upsert', tabla: 'unidades_medida', fila: { nombre: clean } }]);
+    if (!res.ok) {
+      if (typeof window !== 'undefined') window.alert('No se pudo guardar. Intenta de nuevo.');
+      return;
+    }
+    setUnidadesMedida((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+  };
+
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [mascotas, setMascotas] = useState<Mascota[]>([]);
+  const [movimientosFiado, setMovimientosFiado] = useState<MovimientoFiado[]>([]);
+  const [turnos, setTurnos] = useState<TurnoCaja[]>([]);
+  const [turnoActual, setTurnoActual] = useState<TurnoCaja | null>(null);
+  const [ventas, setVentas] = useState<Venta[]>([]);
+  const [citas, setCitas] = useState<Cita[]>([]);
+  const [auditoria, setAuditoria] = useState<AuditoriaLog[]>([]);
+  const [configuracion, setConfiguracion] = useState<Configuracion>(INITIAL_CONFIGURACION);
+
+  const [activeAlertModal, setActiveAlertModal] = useState<'stock_bajo' | 'agotado' | 'resumen_venta' | null>(null);
+  const [selectedAlertProduct, setSelectedAlertProduct] = useState<Producto | null>(null);
+
+  // Reparte en memoria lo que viene de la base de datos
+  const aplicarDatos = (d: Datos) => {
+    setEmpleados(
+      d.empleados.map((e) => ({
+        ...e,
+        nombre_completo: e.nombre_completo === 'Doña Milena' ? 'Milena' : e.nombre_completo,
+        avatar_url: resolveAvatarUrl(e.avatar_url, e.id),
+      }))
+    );
+    setCategorias(d.categorias);
+    setProductos(d.productos);
+    setUnidadesMedida(Array.from(new Set([...UNIDADES_POR_DEFECTO, ...d.unidadesMedida])));
+    setClientes(d.clientes);
+    setMascotas(d.mascotas);
+    setMovimientosFiado(d.movimientosFiado);
+    setTurnos(d.turnos);
+    setTurnoActual(d.turnos.find((t) => t.estado === 'abierto') || null);
+    setVentas(d.ventas);
+    setCitas(d.citas);
+    setAuditoria(d.auditoria);
+    setConfiguracion({ ...INITIAL_CONFIGURACION, ...(d.configuracion || {}) });
+  };
+
+  const semillaInicial = (d?: Datos) => ({
+    empleados: INITIAL_EMPLEADOS,
+    categorias: d && d.categorias.length > 0 ? [] : INITIAL_CATEGORIAS,
+    unidadesMedida: [] as string[],
+    configuracion: d && d.configuracion ? ({} as Configuracion) : INITIAL_CONFIGURACION,
+  });
+
+  // Carga todo desde SQLite. La primera vez pasa los datos de la versión anterior (localStorage).
+  const recargarDatos = useCallback(async () => {
+    if (!hayElectron()) {
+      setEstadoDatos('sin-electron');
+      return;
+    }
+    setEstadoDatos('cargando');
+    try {
+      let d = await cargarTodo();
+      // Solo la primera vez y con la base vacía (como dice el diseño)
+      if (!d.meta.migracion_localstorage && d.empleados.length === 0) {
+        const crudo = leerLocalStorageLegado();
+        if (crudo) {
+          const res = await migrarLegado(crudo);
+          if (!res.ok) throw new Error(res.error || 'No se pudieron pasar los datos anteriores');
+          const aviso = mensajeOmitidas(res.omitidas);
+          if (aviso) window.alert(aviso);
+        } else {
+          const res = await sembrar(semillaInicial());
+          if (!res.ok) throw new Error(res.error || 'No se pudieron preparar los datos iniciales');
+        }
+        d = await cargarTodo();
+      }
+      // Sin ninguna cuenta no se podría entrar: se crean las de Milena y Katherin
+      if (d.empleados.length === 0) {
+        const res = await sembrar(semillaInicial(d));
+        if (!res.ok) throw new Error(res.error || 'No se pudieron crear las cuentas iniciales');
+        d = await cargarTodo();
+      }
+      // Una sola vez: Milena y Katherin pasan de contraseña a PIN de 4 dígitos
+      if (!d.meta.pines_4_digitos) {
+        const cambios = pinesFijados(d.empleados);
+        const res = guardar([
+          ...cambios.map((fila) => ({ tipo: 'upsert' as const, tabla: 'empleados' as const, fila })),
+          { tipo: 'config', clave: 'pines_4_digitos', valor: new Date().toISOString() },
+        ]);
+        if (!res.ok) throw new Error(res.error || 'No se pudieron guardar los PIN');
+        d = await cargarTodo();
+      }
+      aplicarDatos(d);
+      setEstadoDatos('listo');
+    } catch (err) {
+      console.error('Error cargando la base de datos local:', err);
+      setEstadoDatos('error');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    recargarDatos();
+  }, [recargarDatos]);
+
+
+  // Real Production Login Handler (Strict validation of Doña Milena, Katherin & employees)
+  const login = (usernameOrEmail: string, password?: string): boolean => {
+    const cleanUser = usernameOrEmail.trim().toLowerCase();
+    const cleanPass = (password || '').trim();
+
+    const found = empleados.find((e) => {
+      if (!e.activo) return false;
+      const matchUser =
+        (e.username && e.username.toLowerCase() === cleanUser) ||
+        (e.email && e.email.toLowerCase() === cleanUser) ||
+        e.nombre_completo.toLowerCase() === cleanUser;
+
+      if (!matchUser) return false;
+
+      // PIN de 4 dígitos obligatorio
+      return pinCorrecto(e.password, cleanPass);
+    });
+
+    if (found) {
+      setCurrentUser(found);
+      return true;
+    }
+    return false;
+  };
+
+  const logout = () => {
+    setCurrentUser(null);
+    setActiveTab('caja');
+  };
+
+  const switchRole = (role: Role) => {
+    const match = empleados.find((e) => e.rol === role && e.activo) || empleados[0];
+    if (match) {
+      setCurrentUser(match);
+      if (role !== 'administrador' && activeTab === 'administracion') {
+        setActiveTab('inventario');
+      }
+    }
+  };
+
+  // Stock Status helper:
+  // INV-02: verde = por encima del mínimo; amarillo = igual o menor al mínimo y > 0; rojo = 0 (agotado)
+  const getStockStatus = (producto: Producto): 'optimo' | 'alerta' | 'agotado' => {
+    if (producto.stock_actual <= 0) return 'agotado';
+    if (producto.stock_actual <= producto.stock_minimo) return 'alerta';
+    return 'optimo';
+  };
+
+  // Computed Stock Alerts
+  const stockAlerts = productos
+    .filter((p) => p.activo && (p.stock_actual <= p.stock_minimo || p.stock_actual === 0))
+    .map((p) => ({
+      producto: p,
+      tipo: (p.stock_actual === 0 ? 'agotado' : 'stock_bajo') as 'stock_bajo' | 'agotado',
+    }));
+
+  // Debt Balance calculation
+  const getClienteSaldoFiado = (clienteId: string): number => {
+    const movs = movimientosFiado.filter((m) => m.cliente_id === clienteId);
+    const cargos = movs.filter((m) => m.tipo === 'cargo').reduce((acc, m) => acc + m.monto, 0);
+    const abonos = movs.filter((m) => m.tipo === 'abono' || m.tipo === 'devolucion').reduce((acc, m) => acc + m.monto, 0);
+    return Math.max(0, cargos - abonos);
+  };
+
+  const getTotalSaldoFiadoPendiente = (): number => {
+    return clientes.reduce((acc, c) => acc + getClienteSaldoFiado(c.id), 0);
+  };
+
+  // ---------- Guardado en la base local ----------
+  // Regla: se arma la lista de operaciones, se guarda en UNA transacción y solo si salió bien se cambia la pantalla.
+  const ahora = () => new Date().toISOString();
+  const up = (tabla: TablaDB, fila: object): Operacion => ({ tipo: 'upsert', tabla, fila });
+  const ERROR_GUARDAR = 'No se pudo guardar. Intenta de nuevo.';
+  const persistir = (ops: Operacion[]): boolean => guardar(ops).ok;
+  const avisarError = () => {
+    if (typeof window !== 'undefined') window.alert(ERROR_GUARDAR);
+  };
+  const auditar = (
+    campos: Omit<AuditoriaLog, 'id' | 'empleado_id' | 'empleado_nombre' | 'creado_en'>,
+    nombrePorDefecto = 'Empleado'
+  ): AuditoriaLog => ({
+    id: nuevoId('aud'),
+    empleado_id: currentUser?.id || 'emp-anon',
+    empleado_nombre: currentUser?.nombre_completo || nombrePorDefecto,
+    creado_en: ahora(),
+    ...campos,
+  });
+  const movInventario = (
+    producto_id: string,
+    tipo: TipoMovimientoStock,
+    cantidad: number,
+    stock_resultante: number,
+    motivo: string,
+    venta_id?: string
+  ): MovimientoInventario => ({
+    id: nuevoId('movinv'),
+    producto_id,
+    tipo,
+    cantidad,
+    stock_resultante,
+    motivo,
+    empleado_id: currentUser?.id || 'emp-anon',
+    ...(venta_id ? { venta_id } : {}),
+    creado_en: ahora(),
+  });
+  // Fotos nuevas (base64) pasan a archivo; devuelve null si no se pudo
+  const prepararImagen = (sub: 'productos' | 'avatares', url: string | undefined): string | undefined | null => {
+    if (!url) return url;
+    try {
+      return guardarImagen(sub, url);
+    } catch (err) {
+      console.error('Error guardando imagen:', err);
+      return null;
+    }
+  };
+  const reemplazar = <T extends { id: string }>(lista: T[], cambiados: T[]): T[] =>
+    lista.map((x) => cambiados.find((c) => c.id === x.id) || x);
+
+  // Adjust stock
+  const ajustarStock = (productoId: string, cantidad: number, motivo: string, tipo: TipoMovimientoStock) => {
+    const prod = productos.find((p) => p.id === productoId);
+    if (!prod) return;
+    const actualizado: Producto = { ...prod, stock_actual: Math.max(0, prod.stock_actual + cantidad) };
+    const audit = auditar({
+      accion: 'ajuste_stock',
+      entidad: 'productos',
+      entidad_id: productoId,
+      detalle: `Ajuste de stock (${cantidad > 0 ? '+' : ''}${cantidad}) en ${prod.nombre}. Motivo: ${motivo}`,
+    });
+    const mov = movInventario(productoId, tipo, cantidad, actualizado.stock_actual, motivo);
+    if (!persistir([up('productos', actualizado), up('movimientos_inventario', mov), up('auditoria', audit)])) return avisarError();
+    setProductos((prev) => reemplazar(prev, [actualizado]));
+    setAuditoria((prev) => [audit, ...prev]);
+  };
+
+  // Add Product
+  const addProducto = (data: Omit<Producto, 'id' | 'sku' | 'creado_en' | 'activo'> & { sku?: string }): Producto => {
+    const autoSku = data.sku && data.sku.trim() ? data.sku.trim().toUpperCase() : `SKU-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newProduct: Producto = {
+      ...data,
+      id: nuevoId('prod'),
+      sku: autoSku,
+      activo: true,
+      creado_en: ahora(),
+    };
+    const imagen = prepararImagen('productos', newProduct.imagen_url);
+    if (imagen === null) {
+      avisarError();
+      return newProduct;
+    }
+    newProduct.imagen_url = imagen;
+
+    const newAudit = auditar(
+      {
+        accion: 'ajuste_stock',
+        entidad: 'productos',
+        entidad_id: newProduct.id,
+        detalle: `Creación de producto nuevo: ${newProduct.nombre} (Stock inicial: ${newProduct.stock_actual})`,
+      },
+      'Administrador'
+    );
+    if (!persistir([up('productos', newProduct), up('auditoria', newAudit)])) {
+      avisarError();
+      return newProduct;
+    }
+    setProductos((prev) => [newProduct, ...prev]);
+    setAuditoria((prev) => [newAudit, ...prev]);
+    return newProduct;
+  };
+
+  const updateProducto = (id: string, data: Partial<Producto>) => {
+    const prevProd = productos.find((p) => p.id === id);
+    if (!prevProd) return;
+    const syncData: Partial<Producto> = {
+      ...data,
+      ...(data.precio_compra !== undefined ? { costo: data.precio_compra } : {}),
+      ...(data.costo !== undefined && data.precio_compra === undefined ? { precio_compra: data.costo } : {}),
+    };
+    if (syncData.imagen_url !== undefined) {
+      const imagen = prepararImagen('productos', syncData.imagen_url);
+      if (imagen === null) return avisarError();
+      syncData.imagen_url = imagen;
+    }
+    const actualizado: Producto = { ...prevProd, ...syncData };
+    const newAudit = auditar(
+      {
+        accion: 'edicion_producto',
+        entidad: 'productos',
+        entidad_id: id,
+        detalle: `Edición de producto: ${data.nombre || prevProd.nombre} (Venta: ${data.precio_venta ?? prevProd.precio_venta}, Compra/Costo: ${syncData.precio_compra ?? prevProd.precio_compra ?? prevProd.costo ?? 0})`,
+      },
+      'Administrador'
+    );
+    if (!persistir([up('productos', actualizado), up('auditoria', newAudit)])) return avisarError();
+    setProductos((prev) => reemplazar(prev, [actualizado]));
+    setAuditoria((prev) => [newAudit, ...prev]);
+  };
+
+  const toggleProductoActivo = (id: string) => {
+    const prod = productos.find((p) => p.id === id);
+    if (!prod) return;
+    const actualizado = { ...prod, activo: !prod.activo };
+    if (!persistir([up('productos', actualizado)])) return avisarError();
+    setProductos((prev) => reemplazar(prev, [actualizado]));
+  };
+
+  // Clients
+  const construirCliente = (data: Omit<Cliente, 'id' | 'creado_en' | 'activo'>): Cliente => ({
+    ...data,
+    id: nuevoId('cli'),
+    activo: true,
+    creado_en: ahora(),
+  });
+
+  const construirMascota = (data: Omit<Mascota, 'id'>): Mascota => ({ ...data, id: nuevoId('masc') });
+
+  const clientePorTelefono = (telefono: string) =>
+    clientes.find((c) => c.telefono.replace(/\s+/g, '') === telefono.replace(/\s+/g, ''));
+
+  const addCliente = (data: Omit<Cliente, 'id' | 'creado_en' | 'activo'>): Cliente => {
+    // Check if phone already exists
+    const existing = clientePorTelefono(data.telefono);
+    if (existing) {
+      return existing;
+    }
+    const newCliente = construirCliente(data);
+    if (!persistir([up('clientes', newCliente)])) {
+      avisarError();
+      return newCliente;
+    }
+    setClientes((prev) => [newCliente, ...prev]);
+    return newCliente;
+  };
+
+  const updateCliente = (id: string, data: Partial<Cliente>) => {
+    const c = clientes.find((x) => x.id === id);
+    if (!c) return;
+    const actualizado = { ...c, ...data };
+    if (!persistir([up('clientes', actualizado)])) return avisarError();
+    setClientes((prev) => reemplazar(prev, [actualizado]));
+  };
+
+  const addMascota = (data: Omit<Mascota, 'id'>): Mascota => {
+    const newMascota = construirMascota(data);
+    if (!persistir([up('mascotas', newMascota)])) {
+      avisarError();
+      return newMascota;
+    }
+    setMascotas((prev) => [...prev, newMascota]);
+    return newMascota;
+  };
+
+  const updateMascota = (id: string, data: Partial<Mascota>) => {
+    const m = mascotas.find((x) => x.id === id);
+    if (!m) return;
+    const actualizada = { ...m, ...data };
+    if (!persistir([up('mascotas', actualizada)])) return avisarError();
+    setMascotas((prev) => reemplazar(prev, [actualizada]));
+  };
+
+  const deleteMascota = (id: string) => {
+    if (!persistir([{ tipo: 'borrar', tabla: 'mascotas', id }])) return avisarError();
+    setMascotas((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  // Citas
+  const addCita = (data: Omit<Cita, 'id' | 'creado_en' | 'creado_por'>): Cita => {
+    const newCita: Cita = {
+      ...data,
+      id: nuevoId('cita'),
+      creado_por: currentUser?.id || 'emp-anon',
+      creado_en: ahora(),
+    };
+    if (!persistir([up('citas', newCita)])) {
+      avisarError();
+      return newCita;
+    }
+    setCitas((prev) => [...prev, newCita]);
+    return newCita;
+  };
+
+  const updateCita = (id: string, data: Partial<Cita>) => {
+    const c = citas.find((x) => x.id === id);
+    if (!c) return;
+    const actualizada = { ...c, ...data };
+    if (!persistir([up('citas', actualizada)])) return avisarError();
+    setCitas((prev) => reemplazar(prev, [actualizada]));
+  };
+
+  // Register debtor (Fiados): cliente, mascota, cargo y auditoría en una sola transacción
+  const registrarDeudor = (
+    nombre: string,
+    telefono: string,
+    montoInicial: number,
+    notas?: string,
+    mascotaNombre?: string,
+    mascotaEspecie?: 'perro' | 'gato',
+    clienteId?: string
+  ): { cliente: Cliente; saldoAnterior: number; saldoNuevo: number } => {
+    const cleanTel = telefono.trim();
+    const cleanName = nombre.trim();
+
+    // 1. Locate client: by explicit ID, or normalized phone, or exact name
+    let cliente = clienteId ? clientes.find((c) => c.id === clienteId) : undefined;
+    if (!cliente && cleanTel) {
+      const numericInput = cleanTel.replace(/\D/g, '');
+      if (numericInput.length >= 7) {
+        cliente = clientes.find((c) => c.telefono.replace(/\D/g, '') === numericInput);
+      }
+    }
+    if (!cliente && cleanName) {
+      cliente = clientes.find((c) => c.nombre_completo.toLowerCase() === cleanName.toLowerCase());
+    }
+    if (!cliente && cleanTel) cliente = clientePorTelefono(cleanTel);
+
+    const ops: Operacion[] = [];
+    let clienteNuevo: Cliente | null = null;
+    let mascotaNueva: Mascota | null = null;
+
+    // 2. If client does not exist, create them
+    if (!cliente) {
+      clienteNuevo = construirCliente({
+        nombre_completo: cleanName,
+        telefono: cleanTel,
+        notas: notas || 'Registrado desde módulo de fiados',
+      });
+      cliente = clienteNuevo;
+      ops.push(up('clientes', clienteNuevo));
+    }
+    // Also register their pet if provided and not already registered
+    if (mascotaNombre && mascotaNombre.trim()) {
+      const yaExiste = mascotas.some(
+        (m) => m.cliente_id === cliente!.id && m.nombre.toLowerCase() === mascotaNombre.trim().toLowerCase()
+      );
+      if (!yaExiste) {
+        mascotaNueva = construirMascota({
+          cliente_id: cliente.id,
+          nombre: mascotaNombre.trim(),
+          especie: mascotaEspecie || 'perro',
+          raza: 'Criollo',
+        });
+        ops.push(up('mascotas', mascotaNueva));
+      }
+    }
+
+    const saldoAnterior = clienteNuevo ? 0 : getClienteSaldoFiado(cliente.id);
+
+    // 3. Register initial or additional debt cargo movement
+    let newMov: MovimientoFiado | null = null;
+    let newAudit: AuditoriaLog | null = null;
+    if (montoInicial > 0) {
+      newMov = {
+        id: nuevoId('fia'),
+        cliente_id: cliente.id,
+        tipo: 'cargo',
+        monto: montoInicial,
+        nota: notas || (saldoAnterior > 0 ? 'Cargo adicional a deuda existente' : 'Saldo inicial registrado'),
+        empleado_id: currentUser?.id || 'emp-anon',
+        creado_en: ahora(),
+      };
+      newAudit = auditar({
+        accion: 'cargo_fiado',
+        entidad: 'movimientos_fiado',
+        entidad_id: newMov.id,
+        monto: montoInicial,
+        detalle: `Fiado de $${montoInicial.toLocaleString('es-CO')} registrado a ${cliente.nombre_completo}. Saldo anterior: $${saldoAnterior.toLocaleString('es-CO')} -> Total: $${(saldoAnterior + montoInicial).toLocaleString('es-CO')}`,
+      });
+      ops.push(up('movimientos_fiado', newMov), up('auditoria', newAudit));
+    }
+
+    if (!persistir(ops)) {
+      avisarError();
+      return { cliente, saldoAnterior, saldoNuevo: saldoAnterior };
+    }
+    if (clienteNuevo) setClientes((prev) => [clienteNuevo!, ...prev]);
+    if (mascotaNueva) setMascotas((prev) => [...prev, mascotaNueva!]);
+    if (newMov) setMovimientosFiado((prev) => [newMov!, ...prev]);
+    if (newAudit) setAuditoria((prev) => [newAudit!, ...prev]);
+
+    const saldoNuevo = saldoAnterior + (montoInicial > 0 ? montoInicial : 0);
+    return { cliente, saldoAnterior, saldoNuevo };
+  };
+
+  // Abono fiado
+  const registrarAbonoFiado = (clienteId: string, monto: number, nota: string) => {
+    const saldoActual = getClienteSaldoFiado(clienteId);
+    if (monto <= 0) {
+      return { success: false, error: 'El monto de abono debe ser mayor a 0' };
+    }
+    if (monto > saldoActual) {
+      return { success: false, error: `El abono no puede superar el saldo pendiente de $${saldoActual.toLocaleString('es-CO')}` };
+    }
+
+    const newMov: MovimientoFiado = {
+      id: nuevoId('fia'),
+      cliente_id: clienteId,
+      tipo: 'abono',
+      monto,
+      nota: nota || 'Abono a deuda',
+      empleado_id: currentUser?.id || 'emp-anon',
+      creado_en: ahora(),
+    };
+    const cliente = clientes.find((c) => c.id === clienteId);
+    const newAudit = auditar({
+      accion: 'abono_fiado',
+      entidad: 'movimientos_fiado',
+      entidad_id: newMov.id,
+      monto,
+      detalle: `Abono de $${monto.toLocaleString('es-CO')} recibido de ${cliente?.nombre_completo || 'Cliente'}`,
+    });
+    if (!persistir([up('movimientos_fiado', newMov), up('auditoria', newAudit)])) {
+      return { success: false, error: ERROR_GUARDAR };
+    }
+    setMovimientosFiado((prev) => [newMov, ...prev]);
+    setAuditoria((prev) => [newAudit, ...prev]);
+    return { success: true };
+  };
+
+  // Sales (Caja)
+  const registrarVenta = (data: {
+    items: { producto_id: string; cantidad: number; precio_unitario: number; nombre_producto: string; descuento?: number }[];
+    pagos: { metodo: MetodoPago; monto: number; referencia?: string }[];
+    cliente_id?: string;
+    domicilio?: number;
+    descuento?: number; // total COP discount: per-line discounts + whole-ticket discount
+  }) => {
+    if (!turnoActual || turnoActual.estado !== 'abierto') {
+      return { success: false, error: 'No se puede vender sin un turno de caja abierto.' };
+    }
+
+    // Verify stock only for inventory items (skip for "producto común")
+    for (const item of data.items) {
+      if (item.producto_id.startsWith('comun-') || item.producto_id === 'comun') {
+        continue;
+      }
+      const prod = productos.find((p) => p.id === item.producto_id);
+      if (!prod) {
+        return { success: false, error: `Producto no encontrado: ${item.nombre_producto}` };
+      }
+      if (prod.stock_actual < item.cantidad) {
+        return { success: false, error: `Stock insuficiente para ${prod.nombre}. Disponible: ${prod.stock_actual}` };
+      }
+    }
+
+    // Check fiado has client
+    const pagoFiado = data.pagos.find((p) => p.metodo === 'fiado' && p.monto > 0);
+    if (pagoFiado && !data.cliente_id) {
+      return { success: false, error: 'Para realizar venta a fiado es obligatorio asociar un cliente.' };
+    }
+
+    const itemsTotal = data.items.reduce((acc, i) => acc + i.cantidad * i.precio_unitario, 0);
+    const descuento = Math.min(itemsTotal, Math.max(0, Math.round(data.descuento || 0)));
+    const costoDomicilio = data.domicilio || 0;
+    const total = itemsTotal - descuento + costoDomicilio;
+    const totalPagos = data.pagos.reduce((acc, p) => acc + p.monto, 0);
+    if (totalPagos !== total) {
+      return {
+        success: false,
+        error: `El total de pagos ($${totalPagos.toLocaleString('es-CO')}) no coincide con el total de la venta ($${total.toLocaleString('es-CO')}).`,
+      };
+    }
+
+    // Consecutive number
+    const count = ventas.length + 41;
+    const numStr = `V-${count.toString().padStart(4, '0')}`;
+    const ventaId = nuevoId('v');
+    const fecha = ahora();
+
+    const nuevaVenta: Venta = {
+      id: ventaId,
+      numero: numStr,
+      fecha_hora: fecha,
+      empleado_id: currentUser?.id || 'emp-anon',
+      cliente_id: data.cliente_id,
+      turno_id: turnoActual.id,
+      total,
+      subtotal: itemsTotal,
+      descuento,
+      domicilio: costoDomicilio,
+      estado: 'completada',
+      items: data.items.map((i) => {
+        const lineDesc = Math.min(i.cantidad * i.precio_unitario, Math.max(0, Math.round(i.descuento || 0)));
+        return {
+          id: nuevoId('vi'),
+          venta_id: ventaId,
+          producto_id: i.producto_id,
+          cantidad: i.cantidad,
+          precio_unitario: i.precio_unitario,
+          subtotal: i.cantidad * i.precio_unitario - lineDesc,
+          nombre_producto: i.nombre_producto,
+          ...(lineDesc > 0 ? { descuento: lineDesc } : {}),
+        };
+      }),
+      pagos: data.pagos.map((p) => ({
+        id: nuevoId('pag'),
+        venta_id: ventaId,
+        metodo: p.metodo,
+        monto: p.monto,
+        referencia: p.referencia,
+      })),
+    };
+
+    // Stock descontado (se suma por producto por si aparece en varias líneas)
+    const cantidades = new Map<string, number>();
+    for (const i of data.items) cantidades.set(i.producto_id, (cantidades.get(i.producto_id) || 0) + i.cantidad);
+    const productosActualizados: Producto[] = [];
+    const movimientos: MovimientoInventario[] = [];
+    for (const [productoId, cantidad] of cantidades) {
+      const p = productos.find((x) => x.id === productoId);
+      if (!p) continue; // producto común
+      const nuevo = { ...p, stock_actual: Math.max(0, p.stock_actual - cantidad) };
+      productosActualizados.push(nuevo);
+      movimientos.push(movInventario(p.id, 'venta', -cantidad, nuevo.stock_actual, `Venta ${numStr}`, ventaId));
+    }
+
+    // If fiado, record cargo (un único ID para pantalla y base)
+    const newFiadoMov: MovimientoFiado | null =
+      pagoFiado && data.cliente_id
+        ? {
+            id: nuevoId('fia'),
+            cliente_id: data.cliente_id,
+            venta_id: ventaId,
+            tipo: 'cargo',
+            monto: pagoFiado.monto,
+            nota: `Cargo por venta ${numStr}`,
+            empleado_id: currentUser?.id || 'emp-anon',
+            creado_en: fecha,
+          }
+        : null;
+
+    const clienteNombre = clientes.find((c) => c.id === data.cliente_id)?.nombre_completo || 'Mostrador';
+    const audit = auditar(
+      {
+        accion: 'venta',
+        entidad: 'ventas',
+        entidad_id: numStr,
+        monto: total,
+        detalle: `Venta ${numStr} a ${clienteNombre} por $${total.toLocaleString('es-CO')}`,
+      },
+      'Cajero'
+    );
+
+    const ops: Operacion[] = [
+      up('ventas', nuevaVenta),
+      ...productosActualizados.map((p) => up('productos', p)),
+      ...movimientos.map((m) => up('movimientos_inventario', m)),
+      ...(newFiadoMov ? [up('movimientos_fiado', newFiadoMov)] : []),
+      up('auditoria', audit),
+    ];
+    if (!persistir(ops)) return { success: false, error: ERROR_GUARDAR };
+
+    setProductos((prev) => reemplazar(prev, productosActualizados));
+    if (newFiadoMov) setMovimientosFiado((prev) => [newFiadoMov, ...prev]);
+    setVentas((prev) => [nuevaVenta, ...prev]);
+    setAuditoria((prev) => [audit, ...prev]);
+
+    return { success: true, venta: nuevaVenta };
+  };
+
+  // Cancel sale (CAJ-09)
+  const anularVenta = (ventaId: string, motivo: string) => {
+    const venta = ventas.find((v) => v.id === ventaId);
+    if (!venta) return { success: false, error: 'Venta no encontrada.' };
+    if (venta.estado === 'anulada') return { success: false, error: 'La venta ya se encuentra anulada.' };
+
+    const anulada: Venta = {
+      ...venta,
+      estado: 'anulada',
+      anulada_por: currentUser?.nombre_completo || 'Cajero',
+      motivo_anulacion: motivo,
+      anulada_en: ahora(),
+    };
+
+    // Revert stock
+    const cantidades = new Map<string, number>();
+    for (const i of venta.items) cantidades.set(i.producto_id, (cantidades.get(i.producto_id) || 0) + i.cantidad);
+    const productosActualizados: Producto[] = [];
+    const movimientos: MovimientoInventario[] = [];
+    for (const [productoId, cantidad] of cantidades) {
+      const p = productos.find((x) => x.id === productoId);
+      if (!p) continue;
+      const nuevo = { ...p, stock_actual: p.stock_actual + cantidad };
+      productosActualizados.push(nuevo);
+      movimientos.push(movInventario(p.id, 'devolucion', cantidad, nuevo.stock_actual, `Anulación de venta ${venta.numero}`, venta.id));
+    }
+
+    // Revert fiado if applicable
+    const fiadoPago = venta.pagos.find((p) => p.metodo === 'fiado');
+    const revMov: MovimientoFiado | null =
+      fiadoPago && venta.cliente_id
+        ? {
+            id: nuevoId('fia'),
+            cliente_id: venta.cliente_id,
+            venta_id: venta.id,
+            tipo: 'devolucion',
+            monto: fiadoPago.monto,
+            nota: `Reversión por anulación de venta ${venta.numero}. Motivo: ${motivo}`,
+            empleado_id: currentUser?.id || 'emp-anon',
+            creado_en: ahora(),
+          }
+        : null;
+
+    const audit = auditar(
+      {
+        accion: 'anulacion',
+        entidad: 'ventas',
+        entidad_id: venta.numero,
+        monto: -venta.total,
+        detalle: `Anulación de venta ${venta.numero}. Motivo: ${motivo}`,
+      },
+      'Cajero'
+    );
+
+    const ops: Operacion[] = [
+      up('ventas', anulada),
+      ...productosActualizados.map((p) => up('productos', p)),
+      ...movimientos.map((m) => up('movimientos_inventario', m)),
+      ...(revMov ? [up('movimientos_fiado', revMov)] : []),
+      up('auditoria', audit),
+    ];
+    if (!persistir(ops)) return { success: false, error: ERROR_GUARDAR };
+
+    setProductos((prev) => reemplazar(prev, productosActualizados));
+    if (revMov) setMovimientosFiado((prev) => [revMov, ...prev]);
+    setVentas((prev) => reemplazar(prev, [anulada]));
+    setAuditoria((prev) => [audit, ...prev]);
+    return { success: true };
+  };
+
+  // Returns (CAJ-08)
+  const registrarDevolucion = (
+    ventaId: string,
+    motivo: string,
+    metodoReembolso: 'efectivo' | 'transferencia' | 'descuento_fiado',
+    items: { venta_item_id: string; producto_id: string; cantidad: number; destino: 'reingresa' | 'merma' }[]
+  ) => {
+    const venta = ventas.find((v) => v.id === ventaId);
+    if (!venta) return { success: false, error: 'Venta no encontrada.' };
+
+    // Refund what was actually paid per unit (line discount and whole-ticket discount included).
+    // Sales without discounts give exactly precio_unitario × cantidad, as before.
+    const itemsNet = venta.items.reduce((acc, vi) => acc + (vi.subtotal ?? vi.precio_unitario * vi.cantidad), 0);
+    const lineDiscounts = venta.items.reduce((acc, vi) => acc + (vi.descuento || 0), 0);
+    const ticketDiscount = Math.max(0, (venta.descuento || 0) - lineDiscounts);
+    const factor = itemsNet > 0 ? (itemsNet - ticketDiscount) / itemsNet : 1;
+    const totalDevolucion = items.reduce((acc, item) => {
+      const vItem = venta.items.find((vi) => vi.id === item.venta_item_id);
+      if (!vItem) return acc;
+      const unitPaid = ((vItem.subtotal ?? vItem.precio_unitario * vItem.cantidad) / vItem.cantidad) * factor;
+      return acc + Math.round(unitPaid * item.cantidad);
+    }, 0);
+
+    const devolucionId = nuevoId('dev');
+    const devolucion: Devolucion = {
+      id: devolucionId,
+      venta_id: venta.id,
+      turno_id: turnoActual?.id || venta.turno_id || '',
+      empleado_id: currentUser?.id || 'emp-anon',
+      motivo,
+      total: totalDevolucion,
+      metodo_reembolso: metodoReembolso,
+      fecha_hora: ahora(),
+      items: items.map((i) => ({
+        id: nuevoId('devi'),
+        devolucion_id: devolucionId,
+        venta_item_id: i.venta_item_id,
+        producto_id: i.producto_id,
+        nombre_producto: venta.items.find((vi) => vi.id === i.venta_item_id)?.nombre_producto || '',
+        cantidad: i.cantidad,
+        destino: i.destino,
+      })),
+    };
+
+    // Reenter stock for items with 'reingresa'; 'merma' only leaves a record
+    const productosActualizados: Producto[] = [];
+    const movimientos: MovimientoInventario[] = [];
+    for (const item of items) {
+      const base = productosActualizados.find((p) => p.id === item.producto_id) || productos.find((p) => p.id === item.producto_id);
+      if (!base) continue;
+      if (item.destino === 'reingresa') {
+        const nuevo = { ...base, stock_actual: base.stock_actual + item.cantidad };
+        const idx = productosActualizados.findIndex((p) => p.id === nuevo.id);
+        if (idx >= 0) productosActualizados[idx] = nuevo;
+        else productosActualizados.push(nuevo);
+        movimientos.push(movInventario(base.id, 'devolucion', item.cantidad, nuevo.stock_actual, `Devolución en venta ${venta.numero}`, venta.id));
+      } else {
+        movimientos.push(movInventario(base.id, 'merma', 0, base.stock_actual, `Merma por devolución en venta ${venta.numero}`, venta.id));
+      }
+    }
+
+    // If fiado refund discount
+    const newFiadoMov: MovimientoFiado | null =
+      metodoReembolso === 'descuento_fiado' && venta.cliente_id
+        ? {
+            id: nuevoId('fia'),
+            cliente_id: venta.cliente_id,
+            venta_id: venta.id,
+            tipo: 'devolucion',
+            monto: totalDevolucion,
+            nota: `Descuento de deuda por devolución en venta ${venta.numero}. Motivo: ${motivo}`,
+            empleado_id: currentUser?.id || 'emp-anon',
+            creado_en: ahora(),
+          }
+        : null;
+
+    // Audit with negative amount
+    const audit = auditar(
+      {
+        accion: 'devolucion',
+        entidad: 'ventas',
+        entidad_id: venta.numero,
+        monto: -totalDevolucion,
+        detalle: `Devolución en venta ${venta.numero} (${metodoReembolso}). Motivo: ${motivo}`,
+      },
+      'Cajero'
+    );
+
+    const ops: Operacion[] = [
+      up('devoluciones', devolucion),
+      ...productosActualizados.map((p) => up('productos', p)),
+      ...movimientos.map((m) => up('movimientos_inventario', m)),
+      ...(newFiadoMov ? [up('movimientos_fiado', newFiadoMov)] : []),
+      up('auditoria', audit),
+    ];
+    if (!persistir(ops)) return { success: false, error: ERROR_GUARDAR };
+
+    setProductos((prev) => reemplazar(prev, productosActualizados));
+    if (newFiadoMov) setMovimientosFiado((prev) => [newFiadoMov, ...prev]);
+    setAuditoria((prev) => [audit, ...prev]);
+    return { success: true };
+  };
+
+  // Open & Close Cash Shift
+  const abrirTurno = (montoInicial?: number) => {
+    // Sort closed shifts by closed date descending to guarantee the most recent closed shift
+    const cerrados = turnos
+      .filter((t) => t.estado === 'cerrado' && t.efectivo_contado !== undefined)
+      .sort((a, b) => new Date(b.cerrado_en || b.abierto_en).getTime() - new Date(a.cerrado_en || a.abierto_en).getTime());
+
+    const ultimoCerrado = cerrados[0];
+    const monto = (montoInicial !== undefined && !isNaN(montoInicial))
+      ? montoInicial
+      : (ultimoCerrado?.efectivo_contado ?? 200000);
+
+    // Compute sequential ID (e.g. turno-102, turno-103)
+    const turnoNums = turnos
+      .map((t) => {
+        const match = t.id.match(/\d+/);
+        return match ? parseInt(match[0], 10) : 0;
+      })
+      .filter((n) => !isNaN(n));
+    const nextNum = turnoNums.length > 0 ? Math.max(...turnoNums) + 1 : 103;
+    const idTurno = `turno-${nextNum.toString().padStart(3, '0')}`;
+
+    const nuevoTurno: TurnoCaja = {
+      id: idTurno,
+      empleado_id: currentUser?.id || 'emp-1',
+      abierto_en: ahora(),
+      monto_inicial: monto,
+      estado: 'abierto',
+    };
+
+    // Cualquier turno que siguiera abierto queda cerrado
+    const cerradosAhora: TurnoCaja[] = turnos
+      .filter((t) => t.id !== nuevoTurno.id && t.estado === 'abierto')
+      .map((t) => ({ ...t, estado: 'cerrado' as const, cerrado_en: ahora() }));
+
+    const audit: AuditoriaLog = {
+      ...auditar({
+        accion: 'apertura_caja',
+        entidad: 'cierres_caja',
+        entidad_id: nuevoTurno.id,
+        monto: monto,
+        detalle: `Apertura de turno ${idTurno} con base inicial de $${monto.toLocaleString('es-CO')} recibida del efectivo contado del turno anterior`,
+      }),
+      empleado_id: currentUser?.id || 'emp-1',
+    };
+
+    if (!persistir([up('turnos_caja', nuevoTurno), ...cerradosAhora.map((t) => up('turnos_caja', t)), up('auditoria', audit)])) {
+      return avisarError();
+    }
+    setTurnoActual(nuevoTurno);
+    setTurnos([nuevoTurno, ...reemplazar(turnos.filter((t) => t.id !== nuevoTurno.id), cerradosAhora)]);
+    setAuditoria((prev) => [audit, ...prev]);
+  };
+
+  const cerrarTurno = (efectivoContado: number, notas?: string) => {
+    if (!turnoActual) return;
+
+    // Calculate expected cash: initial + cash sales - cash refunds
+    const ventasDelTurno = ventas.filter((v) => v.turno_id === turnoActual.id && v.estado === 'completada');
+    const cobrosEfectivo = ventasDelTurno.reduce((acc, v) => {
+      const pagoEf = v.pagos.find((p) => p.metodo === 'efectivo');
+      return acc + (pagoEf ? pagoEf.monto : 0);
+    }, 0);
+
+    const devolucionesEfectivo = 0; // if tracked
+    const efectivoEsperado = turnoActual.monto_inicial + cobrosEfectivo - devolucionesEfectivo;
+    const diferencia = efectivoContado - efectivoEsperado;
+
+    const turnoCerrado: TurnoCaja = {
+      ...turnoActual,
+      cerrado_en: ahora(),
+      efectivo_esperado: efectivoEsperado,
+      efectivo_contado: efectivoContado,
+      diferencia,
+      notas_cierre: notas,
+      estado: 'cerrado',
+    };
+
+    const audit: AuditoriaLog = {
+      ...auditar({
+        accion: 'cierre_caja',
+        entidad: 'cierres_caja',
+        entidad_id: turnoActual.id,
+        monto: efectivoContado,
+        detalle: `Cierre de turno ${turnoActual.id}. Base: $${turnoActual.monto_inicial.toLocaleString('es-CO')} | Esperado: $${efectivoEsperado.toLocaleString('es-CO')} | Contado: $${efectivoContado.toLocaleString('es-CO')} | Diferencia: $${diferencia.toLocaleString('es-CO')}`,
+      }),
+      empleado_id: currentUser?.id || 'emp-1',
+    };
+
+    if (!persistir([up('turnos_caja', turnoCerrado), up('auditoria', audit)])) return avisarError();
+    setTurnoActual(null); // Shift is now closed
+    setTurnos([turnoCerrado, ...turnos.filter((t) => t.id !== turnoCerrado.id)]);
+    setAuditoria((prev) => [audit, ...prev]);
+  };
+
+  // Administration actions
+  const addEmpleado = (data: { nombre_completo: string; email: string; rol: Role; username?: string; password?: string }) => {
+    const nuevo: Empleado = {
+      id: nuevoId('emp'),
+      nombre_completo: data.nombre_completo,
+      email: data.email,
+      username: data.username || data.email.split('@')[0],
+      password: data.password || '',
+      rol: data.rol,
+      activo: true,
+      creado_en: ahora(),
+      avatar_url: INITIAL_EMPLEADOS[Math.floor(Math.random() * INITIAL_EMPLEADOS.length)].avatar_url,
+    };
+    if (!persistir([up('empleados', nuevo)])) return avisarError();
+    setEmpleados((prev) => [...prev, nuevo]);
+  };
+
+  const toggleEmpleadoActivo = (id: string) => {
+    const e = empleados.find((x) => x.id === id);
+    if (!e) return;
+    const actualizado = { ...e, activo: !e.activo };
+    if (!persistir([up('empleados', actualizado)])) return avisarError();
+    setEmpleados((prev) => reemplazar(prev, [actualizado]));
+  };
+
+  const updateEmpleado = (id: string, data: Partial<Empleado>) => {
+    const e = empleados.find((x) => x.id === id);
+    if (!e) return;
+    const cambios: Partial<Empleado> = { ...data };
+    if (cambios.avatar_url !== undefined) {
+      const avatar = prepararImagen('avatares', cambios.avatar_url);
+      if (avatar === null) return avisarError();
+      cambios.avatar_url = avatar;
+    }
+    const actualizado = { ...e, ...cambios };
+    if (!persistir([up('empleados', actualizado)])) return avisarError();
+    setEmpleados((prev) => reemplazar(prev, [actualizado]));
+    if (currentUser?.id === id) {
+      setCurrentUser((prev) => (prev ? { ...prev, ...cambios } : null));
+    }
+  };
+
+  const updateEmpleadoAvatar = (id: string, avatarUrl: string) => {
+    updateEmpleado(id, { avatar_url: avatarUrl });
+  };
+
+  const addCategoria = (nombre: string, color?: string): Categoria => {
+    const nueva: Categoria = {
+      id: nuevoId('cat'),
+      nombre,
+      color_etiqueta: color || '#86f2e4',
+      activa: true,
+    };
+    if (!persistir([up('categorias', nueva)])) {
+      avisarError();
+      return nueva;
+    }
+    setCategorias((prev) => [...prev, nueva]);
+    return nueva;
+  };
+
+  const toggleCategoria = (id: string) => {
+    const c = categorias.find((x) => x.id === id);
+    if (!c) return;
+    const actualizada = { ...c, activa: !c.activa };
+    if (!persistir([up('categorias', actualizada)])) return avisarError();
+    setCategorias((prev) => reemplazar(prev, [actualizada]));
+  };
+
+  const updateConfiguracion = (data: Partial<Configuracion>) => {
+    const ops: Operacion[] = Object.entries(data).map(([clave, valor]) => ({ tipo: 'config', clave, valor }));
+    if (!persistir(ops)) return avisarError();
+    setConfiguracion((prev) => ({ ...prev, ...data }));
+  };
+
+  // Copia de seguridad (.zip con la base de datos y las imágenes)
+  const exportarCopiaSeguridad = async (): Promise<{ success: boolean; error?: string; cancelado?: boolean }> => {
+    const res = await exportarRespaldo();
+    if (res.cancelado) return { success: false, cancelado: true };
+    if (!res.ok) return { success: false, error: res.error || 'No se pudo guardar la copia de seguridad.' };
+    const audit = auditar({
+      accion: 'copia_seguridad',
+      entidad: 'sistema',
+      entidad_id: 'respaldo',
+      detalle: `Copia de seguridad exportada${res.ruta ? ` en ${res.ruta}` : ''}`,
+    });
+    if (persistir([up('auditoria', audit)])) setAuditoria((prev) => [audit, ...prev]);
+    return { success: true };
+  };
+
+  // Reemplaza los datos de este equipo por los del respaldo (.zip o .json antiguo) y pide entrar de nuevo
+  const importarCopiaSeguridad = async (): Promise<{ success: boolean; error?: string; cancelado?: boolean }> => {
+    const res = await importarRespaldo();
+    if (res.cancelado) return { success: false, cancelado: true };
+    // Si la base se cerró y reabrió, lo que hay en pantalla puede no coincidir: se recarga todo y se entra de nuevo
+    if (res.ok || res.recargar) {
+      logout();
+      await recargarDatos();
+    }
+    if (!res.ok) return { success: false, error: res.error || 'No se pudo recuperar la copia de seguridad.' };
+    return { success: true };
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        currentUser,
+        login,
+        logout,
+        switchRole,
+        activeTab,
+        setActiveTab,
+        empleados,
+        addEmpleado,
+        updateEmpleado,
+        updateEmpleadoAvatar,
+        toggleEmpleadoActivo,
+        categorias,
+        addCategoria,
+        toggleCategoria,
+        productos,
+        unidadesMedida,
+        addUnidadMedida,
+        addProducto,
+        updateProducto,
+        toggleProductoActivo,
+        ajustarStock,
+        clientes,
+        addCliente,
+        updateCliente,
+        mascotas,
+        addMascota,
+        updateMascota,
+        deleteMascota,
+        citas,
+        addCita,
+        updateCita,
+        ventas,
+        registrarVenta,
+        anularVenta,
+        registrarDevolucion,
+        turnoActual,
+        turnos,
+        abrirTurno,
+        cerrarTurno,
+        movimientosFiado,
+        registrarAbonoFiado,
+        registrarDeudor,
+        auditoria,
+        configuracion,
+        updateConfiguracion,
+        getClienteSaldoFiado,
+        getTotalSaldoFiadoPendiente,
+        getStockStatus,
+        stockAlerts,
+        activeAlertModal,
+        setActiveAlertModal,
+        selectedAlertProduct,
+        setSelectedAlertProduct,
+        exportarCopiaSeguridad,
+        importarCopiaSeguridad,
+        estadoDatos,
+        recargarDatos,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+};
