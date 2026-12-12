@@ -15,6 +15,8 @@ npm install --legacy-peer-deps
 npm run electron:dev
 ```
 
+La primera vez tarda un poco más, porque descarga Electron (necesita internet).
+
 Usa la ventana de NUNO que se abre. En el navegador (`localhost:3000`) solo sale un aviso, porque ahí no hay base de datos.
 
 Si tienes instalada la app de NUNO, ciérrala antes: solo puede haber una abierta a la vez y las dos usan los mismos datos.
