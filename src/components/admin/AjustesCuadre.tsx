@@ -99,7 +99,7 @@ export const AjustesCuadre: React.FC = () => {
         <p className="text-sm text-gray-500 leading-relaxed">
           Con esta cuenta la <strong>Agenda</strong> del POS y Nuno-Baños son una sola: las citas se crean, mueven y cancelan en los dos
           lados, y el cuadre suma los baños terminados. Usa una cuenta de trabajadora creada en Nuno-Baños (por ejemplo{' '}
-          <em>cajapos</em>). Necesita internet.
+          <em>cajapos</em>). Las cuentas de administradora no se aceptan en la caja. Necesita internet.
         </p>
         {estado.configurado ? (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#d8f5ef] text-[#00513f] px-4 py-3 text-sm">
