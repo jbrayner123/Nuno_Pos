@@ -339,7 +339,7 @@ export const CuadreView: React.FC = () => {
             valor={formatCOP(r.efectivo.valor)}
             nota={
               r.efectivo.calculado
-                ? `Contado ${formatCOP(r.efectivoContado || 0)} − base ${formatCOP(r.base)}${r.abonos.efectivo ? ` − abonos ${formatCOP(r.abonos.efectivo)}` : ''}`
+                ? `Contado ${formatCOP(r.efectivoContado || 0)} − base ${formatCOP(r.base)}${r.abonos.efectivo ? ` − deudas saldadas ${formatCOP(r.abonos.efectivo)}` : ''}`
                 : 'Lo que registró el sistema (falta contar al cerrar)'
             }
           />
@@ -584,9 +584,9 @@ export const CuadreView: React.FC = () => {
 
       {/* Pagos anteriores */}
       <div className={`${tarjeta} p-5`}>
-        <Titulo icono="history" texto="Pagos anteriores (abonos de deudas)" />
-        <p className="text-xs text-gray-500 mb-2">No cuentan como venta del día. Los que fueron en efectivo se restan del efectivo contado.</p>
-        {abonosDia.length === 0 && <p className="text-sm text-gray-500">Nadie abonó este día.</p>}
+        <Titulo icono="handshake" texto="Deudas saldadas (pagos de fiados)" />
+        <p className="text-xs text-gray-500 mb-2">No cuentan como venta del día: esa venta se contó el día que se fió. Los que fueron en efectivo se restan del efectivo contado para que el día cuadre.</p>
+        {abonosDia.length === 0 && <p className="text-sm text-gray-500">Nadie pagó deudas este día.</p>}
         {abonosDia.map((m) => (
           <Fila key={m.id} texto={nombreCliente(m.cliente_id)} nota={textoMetodo(m.metodo || 'efectivo')} valor={formatCOP(m.monto)} />
         ))}
