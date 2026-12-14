@@ -1,0 +1,525 @@
+// Lector de códigos desde el celular, dentro de la app (reemplaza al NUNO Lector .exe).
+//
+// El celular (app NUNO Lector o el navegador) lee el código con la cámara y lo manda:
+//   - Wi-Fi local:  wss://<ip del PC>:8443/ws
+//   - Cable USB:    wss://localhost:8443/ws (con "adb reverse")
+//   - Internet:     por el relay de Cloudflare (wss://<relay>/pc/<sala>), sin abrir puertos
+// Aquí el código no se "teclea": se entrega directo a la Caja con alLeer().
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const https = require('https');
+const crypto = require('crypto');
+const { execFile } = require('child_process');
+const { WebSocketServer, WebSocket } = require('ws');
+
+const PUERTO = 8443; // la app del celular solo vincula este puerto
+const RELAY_POR_DEFECTO = 'https://nuno-relay.nuno-pos.workers.dev';
+const MAX_CODIGO = 128;
+const KEEPALIVE_MS = 25000;
+const MUERTO_MS = 70000;
+
+const TIPOS = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+};
+
+/** IPs v4 de este PC en la red (Wi-Fi, cable, punto de acceso). */
+function ipsLocales() {
+  const ips = [];
+  for (const lista of Object.values(os.networkInterfaces())) {
+    for (const i of lista || []) {
+      if (i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')) ips.push(i.address);
+    }
+  }
+  return [...new Set(ips)];
+}
+
+/** La IP que más probablemente es la del Wi-Fi de la tienda. */
+function ipPrincipal(ips) {
+  return ips.find((ip) => ip.startsWith('192.168.')) || ips.find((ip) => ip.startsWith('10.')) || ips.find((ip) => ip.startsWith('172.')) || ips[0] || '127.0.0.1';
+}
+
+/** Código limpio: sin saltos de línea ni caracteres de control, y no muy largo. */
+function limpiarCodigo(valor) {
+  return String(valor ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CODIGO);
+}
+
+function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, relayUrl, puerto = PUERTO, carpetaViejo }) {
+  fs.mkdirSync(carpeta, { recursive: true });
+  const archivoConfig = path.join(carpeta, 'lector.json');
+
+  const leerConfig = () => {
+    try {
+      return JSON.parse(fs.readFileSync(archivoConfig, 'utf8'));
+    } catch {
+      return {};
+    }
+  };
+  const guardarConfig = (cambios) => {
+    const nueva = { ...leerConfig(), ...cambios };
+    fs.writeFileSync(archivoConfig, JSON.stringify(nueva, null, 2));
+    return nueva;
+  };
+
+  // Secreto de la sala del relay. Si en este PC ya estaba el NUNO Lector .exe, se usa el
+  // mismo secreto: los celulares que ya estaban vinculados siguen funcionando sin volver a escanear.
+  const secreto = () => {
+    let { secreto: s } = leerConfig();
+    if (!s && carpetaViejo) {
+      try {
+        const viejo = JSON.parse(fs.readFileSync(path.join(carpetaViejo, 'relay.json'), 'utf8'));
+        if (typeof viejo.pc_secret === 'string' && /^[a-f0-9]{64}$/.test(viejo.pc_secret)) {
+          s = viejo.pc_secret;
+          guardarConfig({ secreto: s, secretoDelExe: true });
+        }
+      } catch {
+        /* no estaba el .exe */
+      }
+    }
+    if (!s) {
+      s = crypto.randomBytes(32).toString('hex');
+      guardarConfig({ secreto: s });
+    }
+    return s;
+  };
+  const sala = () => crypto.createHash('sha256').update(secreto()).digest('hex').slice(0, 32);
+  const relay = () => (relayUrl ?? leerConfig().relay ?? RELAY_POR_DEFECTO).trim().replace(/\/+$/, '');
+
+  // ---------------- Estado que ve la pantalla "Lector celular" ----------------
+  const estado = {
+    encendido: leerConfig().encendido !== false,
+    servidor: 'apagado', // apagado | encendiendo | listo | ocupado | error
+    error: '',
+    puerto,
+    ips: [],
+    ip: '',
+    relay: 'apagado', // apagado | conectando | conectado | sin-conexion
+    celulares: { wifi: 0, usb: 0, internet: 0 },
+    ultimos: [],
+    adb: leerConfig().adb || '',
+    usb: '',
+  };
+  const avisar = () => {
+    try {
+      alCambiar?.(ver());
+    } catch {
+      /* ventana cerrada */
+    }
+  };
+  const ver = () => ({ ...estado, celulares: { ...estado.celulares }, ultimos: [...estado.ultimos], secretoDelExe: !!leerConfig().secretoDelExe });
+
+  const recibir = (data, origen, responder) => {
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'PING') {
+      responder({ type: 'PONG', client_time: data.client_time || 0, server_time: Date.now() });
+    } else if (data.type === 'SCAN') {
+      const codigo = limpiarCodigo(data.code);
+      if (!codigo) return;
+      const formato = limpiarCodigo(data.format || 'CODE').slice(0, 24);
+      estado.ultimos = [{ codigo, formato, origen, hora: Date.now() }, ...estado.ultimos].slice(0, 12);
+      try {
+        alLeer?.({ codigo, formato, origen });
+      } catch {
+        /* la ventana no está lista */
+      }
+      responder({ type: 'SCAN_ACK', code: codigo, status: 'OK' });
+      avisar();
+    } else if (data.type === 'SET_SUFFIX') {
+      // La app no "teclea": el código siempre llega completo
+      responder({ type: 'CONFIG_SYNC', suffix: 'enter' });
+    }
+  };
+
+  // ---------------- Certificado propio (el celular lo acepta sin preguntar) ----------------
+  const certificado = (ips) => {
+    const archivoCert = path.join(carpeta, 'lector-cert.pem');
+    const archivoClave = path.join(carpeta, 'lector-clave.pem');
+    const cfg = leerConfig();
+    const cubre = Array.isArray(cfg.certIps) && ips.every((ip) => cfg.certIps.includes(ip));
+    const vigente = typeof cfg.certVence === 'number' && cfg.certVence - Date.now() > 7 * 864e5;
+    if (cubre && vigente && fs.existsSync(archivoCert) && fs.existsSync(archivoClave)) {
+      return { cert: fs.readFileSync(archivoCert), key: fs.readFileSync(archivoClave) };
+    }
+    const selfsigned = require('selfsigned');
+    const todas = [...new Set([...(cfg.certIps || []), ...ips])];
+    const altNames = [
+      { type: 2, value: 'localhost' },
+      { type: 7, ip: '127.0.0.1' },
+      ...todas.map((ip) => ({ type: 7, ip })),
+    ];
+    const hecho = selfsigned.generate([{ name: 'commonName', value: 'NUNO Pet Shop - Lector' }], {
+      days: 825,
+      keySize: 2048,
+      algorithm: 'sha256',
+      extensions: [{ name: 'subjectAltName', altNames }],
+    });
+    fs.writeFileSync(archivoCert, hecho.cert);
+    fs.writeFileSync(archivoClave, hecho.private, { mode: 0o600 });
+    guardarConfig({ certIps: todas, certVence: Date.now() + 820 * 864e5 });
+    return { cert: hecho.cert, key: hecho.private };
+  };
+
+  // ---------------- Servidor para Wi-Fi y cable USB ----------------
+  let servidor = null;
+  let wss = null;
+
+  const enviarArchivo = (req, res) => {
+    const url = new URL(req.url, 'https://x');
+    if (url.pathname === '/api/status') {
+      res.writeHead(200, { 'content-type': TIPOS['.json'], 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ status: 'online', port: puerto, suffix: 'enter', connected_clients: estado.celulares.wifi + estado.celulares.usb + estado.celulares.internet }));
+      return;
+    }
+    let ruta = decodeURIComponent(url.pathname);
+    if (ruta === '/' || ruta === '') ruta = '/index.html';
+    if (ruta.startsWith('/static/')) ruta = ruta.slice('/static'.length);
+    const archivo = path.resolve(carpetaWeb, '.' + ruta);
+    if (!archivo.startsWith(path.resolve(carpetaWeb) + path.sep) || !TIPOS[path.extname(archivo)] || !fs.existsSync(archivo)) {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('No encontrado');
+      return;
+    }
+    res.writeHead(200, { 'content-type': TIPOS[path.extname(archivo)], 'cache-control': 'no-cache' });
+    fs.createReadStream(archivo).pipe(res);
+  };
+
+  const encenderServidor = () =>
+    new Promise((resolver) => {
+      estado.servidor = 'encendiendo';
+      estado.error = '';
+      estado.ips = ipsLocales();
+      estado.ip = ipPrincipal(estado.ips);
+      avisar();
+      let llaves;
+      try {
+        llaves = certificado(estado.ips);
+      } catch (e) {
+        estado.servidor = 'error';
+        estado.error = `No se pudo preparar el certificado: ${e.message}`;
+        avisar();
+        return resolver(false);
+      }
+      const s = https.createServer(llaves, enviarArchivo);
+      const w = new WebSocketServer({ server: s, path: '/ws', maxPayload: 16 * 1024 });
+      w.on('error', () => {}); // el error del puerto ya lo atiende s.once('error')
+      w.on('connection', (socket, req) => {
+        const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+        const origen = ip === '127.0.0.1' || ip === '::1' ? 'usb' : 'wifi';
+        estado.celulares[origen] += 1;
+        avisar();
+        const responder = (msg) => {
+          if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+        };
+        responder({ type: 'CONFIG_SYNC', suffix: 'enter' });
+        socket.on('message', (crudo) => {
+          let data;
+          try {
+            data = JSON.parse(crudo.toString());
+          } catch {
+            return;
+          }
+          recibir(data, origen, responder);
+        });
+        socket.on('close', () => {
+          estado.celulares[origen] = Math.max(0, estado.celulares[origen] - 1);
+          avisar();
+        });
+        socket.on('error', () => {});
+      });
+      s.once('error', (e) => {
+        estado.servidor = e.code === 'EADDRINUSE' ? 'ocupado' : 'error';
+        estado.error = e.code === 'EADDRINUSE' ? `El puerto ${puerto} lo está usando otro programa (¿el NUNO Lector .exe sigue abierto?).` : e.message;
+        try {
+          w.close();
+        } catch {
+          /* nada */
+        }
+        avisar();
+        resolver(false);
+      });
+      s.listen(puerto, '0.0.0.0', () => {
+        servidor = s;
+        wss = w;
+        estado.servidor = 'listo';
+        avisar();
+        resolver(true);
+      });
+    });
+
+  const apagarServidor = () =>
+    new Promise((resolver) => {
+      if (wss) for (const c of wss.clients) c.terminate();
+      try {
+        wss?.close();
+      } catch {
+        /* nada */
+      }
+      wss = null;
+      const s = servidor;
+      servidor = null;
+      estado.celulares.wifi = 0;
+      estado.celulares.usb = 0;
+      estado.servidor = 'apagado';
+      if (!s) return resolver();
+      s.close(() => resolver());
+      setTimeout(resolver, 1500);
+    });
+
+  // ---------------- Relay por Internet (Cloudflare) ----------------
+  let relaySocket = null;
+  let relayActivo = false;
+  let relayEspera = null;
+  let relayPausa = 2000;
+  const telefonosRelay = new Set();
+
+  const conectarRelay = () => {
+    if (!relayActivo) return;
+    const base = relay();
+    if (!base) {
+      estado.relay = 'apagado';
+      avisar();
+      return;
+    }
+    estado.relay = 'conectando';
+    avisar();
+    const url = base.replace(/^http/, 'ws') + '/pc/' + sala();
+    const inicio = Date.now();
+    let ultimoMensaje = Date.now();
+    let latido = null;
+    const ws = new WebSocket(url, { headers: { 'X-Nuno-Secret': secreto() }, handshakeTimeout: 15000, maxPayload: 64 * 1024 });
+    relaySocket = ws;
+    const enviar = (to, data) => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ to, data }));
+    };
+    ws.on('open', () => {
+      estado.relay = 'conectado';
+      telefonosRelay.clear();
+      estado.celulares.internet = 0;
+      avisar();
+      latido = setInterval(() => {
+        if (Date.now() - ultimoMensaje > MUERTO_MS) return ws.terminate();
+        try {
+          ws.send('ping');
+        } catch {
+          /* se reconecta solo */
+        }
+      }, KEEPALIVE_MS);
+    });
+    ws.on('message', (crudo) => {
+      ultimoMensaje = Date.now();
+      const texto = crudo.toString();
+      if (texto === 'pong') return;
+      let env;
+      try {
+        env = JSON.parse(texto);
+      } catch {
+        return;
+      }
+      const tel = env && env.from;
+      if (typeof tel !== 'string') return;
+      if (env.event === 'join') {
+        telefonosRelay.add(tel);
+        enviar(tel, { type: 'CONFIG_SYNC', suffix: 'enter' });
+      } else if (env.event === 'leave') {
+        telefonosRelay.delete(tel);
+      } else if (env.event === 'msg') {
+        telefonosRelay.add(tel);
+        recibir(env.data, 'internet', (msg) => enviar(tel, msg));
+      }
+      if (estado.celulares.internet !== telefonosRelay.size) {
+        estado.celulares.internet = telefonosRelay.size;
+        avisar();
+      }
+    });
+    const cerrado = () => {
+      if (latido) clearInterval(latido);
+      latido = null;
+      if (relaySocket !== ws) return;
+      relaySocket = null;
+      telefonosRelay.clear();
+      estado.celulares.internet = 0;
+      if (!relayActivo) {
+        estado.relay = 'apagado';
+        avisar();
+        return;
+      }
+      estado.relay = 'sin-conexion';
+      avisar();
+      if (Date.now() - inicio > 60000) relayPausa = 2000;
+      relayEspera = setTimeout(conectarRelay, relayPausa);
+      relayPausa = Math.min(relayPausa * 2, 60000);
+    };
+    ws.on('close', cerrado);
+    ws.on('error', () => {});
+  };
+
+  const encenderRelay = () => {
+    relayActivo = true;
+    relayPausa = 2000;
+    if (!relaySocket) conectarRelay();
+  };
+  const apagarRelay = () => {
+    relayActivo = false;
+    if (relayEspera) clearTimeout(relayEspera);
+    relayEspera = null;
+    const ws = relaySocket;
+    relaySocket = null;
+    telefonosRelay.clear();
+    estado.celulares.internet = 0;
+    estado.relay = 'apagado';
+    try {
+      ws?.terminate();
+    } catch {
+      /* nada */
+    }
+  };
+
+  // ---------------- Cable USB (adb reverse) ----------------
+  const candidatosAdb = () => {
+    const lista = [];
+    const cfg = leerConfig();
+    if (cfg.adb) lista.push(cfg.adb);
+    if (process.platform === 'win32') {
+      const local = process.env.LOCALAPPDATA || '';
+      lista.push(
+        'C:\\NUNO Lector\\adb\\adb.exe',
+        'C:\\NUNO Lector\\NUNO_Lector_POS_Cliente\\adb\\adb.exe',
+        'C:\\adb\\adb.exe',
+        'C:\\platform-tools\\adb.exe',
+        path.join(local, 'Android', 'Sdk', 'platform-tools', 'adb.exe')
+      );
+    }
+    return lista.filter((r) => r && fs.existsSync(r)).concat(['adb']);
+  };
+  const correr = (programa, args) =>
+    new Promise((resolver) => {
+      execFile(programa, args, { timeout: 8000, windowsHide: true }, (err, stdout, stderr) =>
+        resolver({ ok: !err, salida: String(stdout || ''), error: String(stderr || (err && err.message) || '') })
+      );
+    });
+
+  const conectarUsb = async () => {
+    for (const adb of candidatosAdb()) {
+      const lista = await correr(adb, ['devices']);
+      if (!lista.ok) continue;
+      const equipos = lista.salida.split(/\r?\n/).slice(1).filter((l) => /\tdevice$/.test(l.trim().replace(/\s+/, '\t')));
+      if (!equipos.length) {
+        estado.usb = 'No se ve ningún celular por cable. Revisa el cable y que la "Depuración USB" esté activada.';
+        avisar();
+        return { ok: false, mensaje: estado.usb };
+      }
+      const r = await correr(adb, ['reverse', `tcp:${puerto}`, `tcp:${puerto}`]);
+      estado.usb = r.ok ? 'Celular conectado por cable. Ya puedes escanear.' : `No se pudo conectar por cable: ${r.error.trim()}`;
+      avisar();
+      return { ok: r.ok, mensaje: estado.usb };
+    }
+    estado.usb = 'No se encontró "adb" en este computador. Usa el botón "Buscar adb.exe" y elige el archivo (viene en la carpeta del NUNO Lector, dentro de "adb").';
+    avisar();
+    return { ok: false, mensaje: estado.usb, sinAdb: true };
+  };
+
+  const elegirAdb = (ruta) => {
+    if (!ruta || !fs.existsSync(ruta)) return ver();
+    guardarConfig({ adb: ruta });
+    estado.adb = ruta;
+    avisar();
+    return ver();
+  };
+
+  // ---------------- Lo que usa la app ----------------
+  const encender = async () => {
+    if (servidor || estado.servidor === 'encendiendo') return ver();
+    const ok = await encenderServidor();
+    // Si el .exe sigue abierto no se conecta al relay: los dos se quitarían la sala uno al otro
+    if (ok) encenderRelay();
+    if (ok) correr(candidatosAdb()[0], ['reverse', `tcp:${puerto}`, `tcp:${puerto}`]).catch(() => {});
+    return ver();
+  };
+
+  const apagar = async () => {
+    apagarRelay();
+    await apagarServidor();
+    avisar();
+    return ver();
+  };
+
+  const cambiarEncendido = async (si) => {
+    estado.encendido = !!si;
+    guardarConfig({ encendido: estado.encendido });
+    return si ? encender() : apagar();
+  };
+
+  const qr = async (modo, ip) => {
+    let texto;
+    if (modo === 'internet') texto = relay() ? `${relay()}/phone/${sala()}?pair=nuno` : '';
+    else if (modo === 'usb') texto = `https://localhost:${puerto}?pair=nuno`;
+    else texto = `https://${ip && estado.ips.includes(ip) ? ip : estado.ip || ipPrincipal(ipsLocales())}:${puerto}?pair=nuno`;
+    if (!texto) return { texto: '', imagen: '' };
+    const QR = require('qrcode');
+    const imagen = await QR.toDataURL(texto, { margin: 1, width: 520, errorCorrectionLevel: 'M', color: { dark: '#1C1C1E', light: '#FFFFFF' } });
+    return { texto, imagen };
+  };
+
+  // Un QR nuevo para Internet: los celulares vinculados antes dejan de poder mandar códigos
+  const nuevaVinculacion = async () => {
+    guardarConfig({ secreto: crypto.randomBytes(32).toString('hex'), secretoDelExe: false });
+    if (relayActivo) {
+      apagarRelay();
+      encenderRelay();
+    }
+    avisar();
+    return ver();
+  };
+
+  const reintentar = async () => {
+    await apagar();
+    if (estado.encendido) await encender();
+    return ver();
+  };
+
+  return { encender, apagar, cambiarEncendido, qr, nuevaVinculacion, conectarUsb, elegirAdb, reintentar, estado: ver, sala };
+}
+
+/** Conecta el lector con la ventana: avisos a la pantalla y botones de la pantalla "Lector celular". */
+function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb }) {
+  const enviar = (canal, dato) => {
+    const v = getVentana();
+    if (v && !v.isDestroyed()) v.webContents.send(canal, dato);
+  };
+  const lector = crearLector({
+    carpeta,
+    carpetaWeb,
+    carpetaViejo: process.env.APPDATA ? path.join(process.env.APPDATA, 'NUNO-Lector') : undefined,
+    relayUrl: process.env.NUNO_RELAY_URL,
+    puerto: Number(process.env.NUNO_LECTOR_PUERTO) || PUERTO,
+    alLeer: (lectura) => enviar('lector:codigo', lectura),
+    alCambiar: (estado) => enviar('lector:estado', estado),
+  });
+
+  ipcMain.handle('lector:estado', () => lector.estado());
+  ipcMain.handle('lector:encendido', (_e, si) => lector.cambiarEncendido(si));
+  ipcMain.handle('lector:qr', (_e, modo, ip) => lector.qr(String(modo), ip ? String(ip) : undefined));
+  ipcMain.handle('lector:nuevaVinculacion', () => lector.nuevaVinculacion());
+  ipcMain.handle('lector:usb', () => lector.conectarUsb());
+  ipcMain.handle('lector:reintentar', () => lector.reintentar());
+  ipcMain.handle('lector:buscarAdb', async () => {
+    const r = await dialog.showOpenDialog(getVentana(), {
+      title: 'Busca el archivo adb.exe',
+      properties: ['openFile'],
+      filters: process.platform === 'win32' ? [{ name: 'adb', extensions: ['exe'] }] : [],
+    });
+    return r.canceled || !r.filePaths[0] ? lector.estado() : lector.elegirAdb(r.filePaths[0]);
+  });
+
+  if (lector.estado().encendido) lector.encender();
+  app.on('will-quit', () => {
+    lector.apagar();
+  });
+  return lector;
+}
+
+module.exports = { crearLector, registrarLector, limpiarCodigo, ipPrincipal, PUERTO, RELAY_POR_DEFECTO };

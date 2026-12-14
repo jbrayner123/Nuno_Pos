@@ -6,6 +6,7 @@ import { ViewTab, Role } from '../../types';
 import nunoLogo from '../../assets/nuno-logo.png';
 import { AvatarModal } from './AvatarModal';
 import { resolveAvatarUrl } from '../../utils/avatarHelper';
+import { celularesConectados, usarEstadoLector } from '../../services/lector';
 
 interface SidebarProps {
   isCollapsed?: boolean;
@@ -42,6 +43,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   };
 
+  const [estadoLector] = usarEstadoLector();
+  const celulares = celularesConectados(estadoLector);
+
   const isAdmin = currentUser?.rol === 'administrador';
   const brandName = isAdmin ? 'NUNO Admin' : 'NUNO Pet Shop';
 
@@ -63,6 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'fiados', label: 'Fiados', icon: 'payments' },
     { id: 'cuadre', label: 'Cuadre del día', icon: 'calculate' },
     { id: 'dashboard', label: 'Dashboard', icon: 'monitoring', adminOnly: true },
+    { id: 'lector', label: 'Lector celular', icon: 'barcode_reader' },
     { id: 'administracion', label: 'Administración', icon: 'admin_panel_settings' },
   ];
 
@@ -201,6 +206,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 </AnimatePresence>
               </div>
+
+              {/* Celulares conectados al lector */}
+              {item.id === 'lector' && celulares > 0 && (
+                <span
+                  title={celulares === 1 ? '1 celular conectado' : `${celulares} celulares conectados`}
+                  className={`bg-[#86f2e4] text-[#00201d] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
+                >
+                  {!isCollapsed && celulares}
+                </span>
+              )}
 
               {/* Stock alert pill */}
               {item.id === 'inventario' && stockAlerts.length > 0 && (

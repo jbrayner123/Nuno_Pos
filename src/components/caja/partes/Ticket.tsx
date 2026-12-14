@@ -279,7 +279,7 @@ export const Ticket: React.FC<{
             </div>
           )}
         </div>
-        <button type="button" onClick={c.nueva} title="Abrir otro ticket" aria-label="Abrir otro ticket" className="w-8 h-8 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] flex items-center justify-center cursor-pointer shrink-0">
+        <button type="button" onClick={c.nueva} title="Abrir otro ticket (F6)" aria-label="Abrir otro ticket" className="w-8 h-8 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] flex items-center justify-center cursor-pointer shrink-0">
           <span className="material-symbols-outlined text-lg">add</span>
         </button>
       </div>
@@ -298,7 +298,7 @@ export const Ticket: React.FC<{
 
       {/* Cliente */}
       <div className="shrink-0 p-3 flex gap-2 items-center relative z-20">
-        <ElegirCliente clientes={clientes} mascotas={mascotas} elegido={cuenta.selectedClienteId} verTelefono={verTelefono} saldo={saldo} onElegir={c.cliente} onNuevo={onNuevoCliente} />
+        <ElegirCliente clientes={clientes} mascotas={mascotas} elegido={cuenta.selectedClienteId} verTelefono={verTelefono} saldo={saldo} onElegir={c.cliente} onNuevo={onNuevoCliente} conAtajo />
         <button type="button" onClick={onNuevoCliente} title="Nuevo cliente" aria-label="Nuevo cliente" className="w-10 h-10 rounded-full bg-[#fbcfe8] hover:bg-[#ffd8ed] text-[#2c1325] flex items-center justify-center shrink-0 cursor-pointer">
           <span className="material-symbols-outlined text-lg">person_add</span>
         </button>
@@ -417,6 +417,7 @@ export const Ticket: React.FC<{
             type="button"
             onClick={onCobrar}
             disabled={cuenta.cart.length === 0}
+            title="Cobrar (F12)"
             className="h-12 rounded-full bg-[#006a61] hover:bg-[#00504a] disabled:bg-gray-200 disabled:text-gray-400 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed transition-colors"
           >
             <span className="material-symbols-outlined text-xl">payments</span>

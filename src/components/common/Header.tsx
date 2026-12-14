@@ -54,6 +54,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
       subtitle: 'Cómo van las ventas, los baños y los gastos',
       icon: 'monitoring',
     },
+    lector: {
+      title: 'Lector celular',
+      subtitle: 'Escanea con el celular y entra solo a la Caja',
+      icon: 'barcode_reader',
+    },
     administracion: {
       title: 'Administración',
       subtitle: 'Tu equipo, copias de seguridad y movimientos',

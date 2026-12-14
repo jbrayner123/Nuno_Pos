@@ -7,6 +7,7 @@ const { crearClienteBanos, registrarIpcBanos } = require('./banos.cjs');
 const { registrarIpcExcel } = require('./excel/ipc.cjs');
 const { registrarVoz } = require('./voz.cjs');
 const { registrarImpresora } = require('./impresora.cjs');
+const { registrarLector } = require('./lector/lector.cjs');
 const fs = require('fs');
 
 // Las fotos guardadas en datos/imagenes/ se muestran con nuno-img://
@@ -127,6 +128,19 @@ app.whenReady().then(() => {
   registrarIpcBanos({ ipcMain, cliente: crearClienteBanos({ carpetaDatos, safeStorage }) });
   registrarIpcExcel({ ipcMain, dialog, getVentana: () => mainWindow });
   registrarImpresora({ ipcMain, BrowserWindow, getVentana: () => mainWindow });
+  // Lector de códigos con el celular (lo que antes hacía el NUNO Lector .exe)
+  try {
+    registrarLector({
+      ipcMain,
+      dialog,
+      app,
+      getVentana: () => mainWindow,
+      carpeta: process.env.NUNO_LECTOR_DIR || path.join(app.getPath('userData'), 'lector'),
+      carpetaWeb: path.join(__dirname, 'lector', 'web'),
+    });
+  } catch (err) {
+    console.error('No se pudo iniciar el lector del celular:', err);
+  }
 
   protocol.handle('nuno-img', (request) => {
     const ruta = rutaDesdeUrl(carpetaDatos, request.url);

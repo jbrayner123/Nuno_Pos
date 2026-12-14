@@ -18,8 +18,11 @@ import { ResizableSplit } from '../common/ResizableSplit';
 import { articulos, descuentoLinea, totalesDe } from './partes/tipos';
 import { usarCuentas } from './partes/usarCuentas';
 import { usarLector } from './partes/usarLector';
+import { EVENTO_ELEGIR_CLIENTE, usarAtajosCaja, type AccionCaja } from './partes/atajos';
+import { ListaAtajos } from './partes/ListaAtajos';
+import { esComun } from './partes/tipos';
 
-type Ventanita = null | 'cobrar' | 'cliente' | 'clienteFiado' | 'comun' | 'ventas';
+type Ventanita = null | 'cobrar' | 'cliente' | 'clienteFiado' | 'comun' | 'ventas' | 'atajos';
 
 /** Alto disponible para que el total y el botón Cobrar siempre se vean. */
 const usarAlto = () => {
@@ -123,7 +126,67 @@ export const CajaView: React.FC = () => {
     if (agregar(elegido)) setTexto('');
   };
 
-  usarLector({ pausado: ventana !== null || recibo !== null, onCodigo: procesarCodigo, onAnterior: c.anterior, onSiguiente: c.siguiente });
+  usarLector({
+    pausado: ventana !== null || recibo !== null,
+    onCodigo: procesarCodigo,
+    onAnterior: c.anterior,
+    onSiguiente: c.siguiente,
+    onPausado: () => {
+      pitido('aviso');
+      setAviso('Llegó un código del celular: cierra la ventana de encima para seguir vendiendo.');
+    },
+  });
+
+  // Atajos de teclado (F1 muestra la lista)
+  const atajo = (a: AccionCaja) => {
+    const ultima = cuenta.cart[cuenta.cart.length - 1];
+    switch (a) {
+      case 'ayuda':
+        return setVentana('atajos');
+      case 'buscar': {
+        const b = document.getElementById('pos-buscar') as HTMLInputElement | null;
+        b?.focus();
+        b?.select();
+        return;
+      }
+      case 'comun':
+        return cajaAbierta ? setVentana('comun') : pedirAbrirCaja();
+      case 'borrarUltimo':
+        if (ultima) c.quitar(ultima.producto.id);
+        return;
+      case 'mas':
+        if (!ultima) return;
+        if (!esComun(ultima.producto) && ultima.cantidad >= ultima.producto.stock_actual) {
+          pitido('aviso');
+          setAviso(`${ultima.producto.nombre}: solo quedan ${ultima.producto.stock_actual}.`);
+          return;
+        }
+        return c.sumar(ultima.producto.id, 1);
+      case 'menos':
+        if (ultima) c.sumar(ultima.producto.id, -1);
+        return;
+      case 'cliente':
+        window.dispatchEvent(new Event(EVENTO_ELEGIR_CLIENTE));
+        return;
+      case 'cobrar':
+        if (!cajaAbierta) return pedirAbrirCaja();
+        if (cuenta.cart.length === 0) {
+          pitido('aviso');
+          setAviso('El ticket está vacío: agrega un producto antes de cobrar.');
+          return;
+        }
+        return setVentana('cobrar');
+      case 'siguiente':
+        if (c.cuentas.length > 1) c.setActiva(c.cuentas[(c.indice + 1) % c.cuentas.length].id);
+        return;
+      case 'nuevo': {
+        const n = c.nueva();
+        setAviso(cuenta.cart.length > 0 ? `Caja ${n} abierta. La Caja ${cuenta.numero} queda en espera.` : `Caja ${n} abierta.`);
+        return;
+      }
+    }
+  };
+  usarAtajosCaja({ pausado: ventana !== null || recibo !== null, hacer: atajo });
 
   const t = totalesDe(cuenta);
 
@@ -177,6 +240,7 @@ export const CajaView: React.FC = () => {
         onEnter={procesarCodigo}
         onProductoComun={() => (cajaAbierta ? setVentana('comun') : pedirAbrirCaja())}
         onMostrarRapidos={panel.visible ? undefined : panel.cambiar}
+        onAtajos={() => setVentana('atajos')}
       />
       <div className="flex-1 min-h-[560px] lg:min-h-0">
         <Ticket
@@ -247,6 +311,7 @@ export const CajaView: React.FC = () => {
         />
       )}
       {ventana === 'ventas' && <VentasDelDia onCerrar={() => setVentana(null)} />}
+      {ventana === 'atajos' && <ListaAtajos onCerrar={() => setVentana(null)} />}
       {recibo && <Recibo venta={recibo.venta} recibido={recibo.recibido} nueva onCerrar={() => setRecibo(null)} />}
     </div>
   );

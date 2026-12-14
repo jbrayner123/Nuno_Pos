@@ -18,6 +18,9 @@ import { FiadosView } from './components/fiados/FiadosView';
 import { AdminView } from './components/admin/AdminView';
 import { CuadreView } from './components/cuadre/CuadreView';
 import { DashboardView } from './components/cuadre/DashboardView';
+import { LectorView } from './components/lector/LectorView';
+import { RepartidorLector } from './components/lector/RepartidorLector';
+import { hayVentanaEncima } from './components/caja/partes/atajos';
 import { WindowControls } from './components/common/WindowControls';
 import { ViewTab, Producto } from './types';
 
@@ -29,6 +32,7 @@ const TAB_ORDER: ViewTab[] = [
   'fiados',
   'cuadre',
   'dashboard',
+  'lector',
   'administracion',
 ];
 
@@ -126,6 +130,18 @@ const MainApp: React.FC = () => {
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, []);
+  // F3 = Inventario y F4 = Agenda, desde cualquier pantalla (si no hay una ventana encima)
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      if (e.key !== 'F3' && e.key !== 'F4') return;
+      if (!currentUser || hayVentanaEncima()) return;
+      e.preventDefault();
+      setActiveTab(e.key === 'F3' ? 'inventario' : 'agenda');
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [currentUser, setActiveTab]);
   const [isNuevoProductoOpen, setIsNuevoProductoOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<Producto | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -223,6 +239,7 @@ const MainApp: React.FC = () => {
                 { id: 'fiados', label: 'Fiados', icon: 'payments' },
                 { id: 'cuadre', label: 'Cuadre del día', icon: 'calculate' },
                 ...(isAdmin ? [{ id: 'dashboard', label: 'Dashboard', icon: 'monitoring' }] : []),
+                { id: 'lector', label: 'Lector celular', icon: 'barcode_reader' },
                 { id: 'administracion', label: 'Administración', icon: 'admin_panel_settings' },
               ].map((item) => (
                 <button
@@ -283,6 +300,7 @@ const MainApp: React.FC = () => {
               {activeTab === 'fiados' && <FiadosView />}
               {activeTab === 'cuadre' && <CuadreView />}
               {activeTab === 'dashboard' && (isAdmin ? <DashboardView /> : <CuadreView />)}
+              {activeTab === 'lector' && <LectorView />}
               {activeTab === 'administracion' && <AdminView />}
             </motion.div>
           </AnimatePresence>
@@ -323,6 +341,7 @@ const MainApp: React.FC = () => {
         productToEdit={productToEdit}
       />
       <EmailAlertModal />
+      <RepartidorLector />
     </div>
   );
 };

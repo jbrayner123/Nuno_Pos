@@ -1,5 +1,5 @@
 // Ventana para cobrar el ticket: efectivo, transferencia, datáfono, mixto o fiado.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Cliente, Mascota, MetodoPago } from '../../../types';
 import { formatCOP } from '../../../utils/formatters';
 import { Aviso, CampoPrecio, Segmentos, Ventana, botonPrincipal, botonSuave, campo, etiqueta } from '../../common/formulario';
@@ -42,6 +42,7 @@ export const Cobrar: React.FC<{
   const [otro, setOtro] = useState<'transferencia' | 'datafono'>('transferencia');
   const [referencia, setReferencia] = useState('');
   const [error, setError] = useState('');
+  const formulario = useRef<HTMLFormElement>(null);
 
   const elegir = (m: MetodoCobro) => {
     setMetodo(m);
@@ -52,6 +53,26 @@ export const Cobrar: React.FC<{
       setRecibido('');
     }
   };
+
+  // F1-F5 eligen la forma de pago y F12 confirma (solo si esta es la ventana de encima)
+  const elegirRef = useRef(elegir);
+  elegirRef.current = elegir;
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      const i = ['F1', 'F2', 'F3', 'F4', 'F5'].indexOf(e.key);
+      if (i < 0 && e.key !== 'F12') return;
+      const todas = document.querySelectorAll('[data-ventana-nuno]');
+      const yo = formulario.current?.closest('[data-ventana-nuno]');
+      if (!yo || todas[todas.length - 1] !== yo || document.querySelector('.nuno-dialogo, .nuno-flotante')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (i >= 0) elegirRef.current(METODOS[i].id);
+      else formulario.current?.requestSubmit();
+    };
+    window.addEventListener('keydown', tecla, true);
+    return () => window.removeEventListener('keydown', tecla, true);
+  }, []);
 
   const efectivoMixto = Math.min(total, n(enEfectivo));
   const restoMixto = total - efectivoMixto;
@@ -92,7 +113,7 @@ export const Cobrar: React.FC<{
 
   return (
     <Ventana titulo="Cobrar" subtitulo={unidades} icono="payments" onCerrar={onCerrar} ancho="max-w-lg">
-      <form onSubmit={confirmar} className="flex flex-col gap-5">
+      <form ref={formulario} onSubmit={confirmar} className="flex flex-col gap-5">
         <div className="rounded-3xl bg-[#0e1c2e] text-white px-5 py-4 flex items-center justify-between">
           <span className="text-sm text-white/70">Total a cobrar</span>
           <span className="font-display font-bold text-3xl">{formatCOP(total)}</span>
@@ -177,6 +198,7 @@ export const Cobrar: React.FC<{
           <button type="submit" className={`${botonPrincipal} flex-1`}>
             <span className="material-symbols-outlined text-lg">check</span>
             {textoBoton}
+            <span className="text-[11px] font-mono opacity-70">F12</span>
           </button>
         </div>
       </form>

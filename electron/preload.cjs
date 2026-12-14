@@ -34,6 +34,25 @@ contextBridge.exposeInMainWorld('electronAPI', {
     subirFoto: (petId, bytes) => ipcRenderer.invoke('banos:subirFoto', petId, bytes),
     enlaceWeb: (ruta) => ipcRenderer.invoke('banos:enlaceWeb', ruta),
   },
+  lector: {
+    estado: () => ipcRenderer.invoke('lector:estado'),
+    encendido: (si) => ipcRenderer.invoke('lector:encendido', si),
+    qr: (modo, ip) => ipcRenderer.invoke('lector:qr', modo, ip),
+    nuevaVinculacion: () => ipcRenderer.invoke('lector:nuevaVinculacion'),
+    usb: () => ipcRenderer.invoke('lector:usb'),
+    buscarAdb: () => ipcRenderer.invoke('lector:buscarAdb'),
+    reintentar: () => ipcRenderer.invoke('lector:reintentar'),
+    onCodigo: (callback) => {
+      const handler = (_event, lectura) => callback(lectura);
+      ipcRenderer.on('lector:codigo', handler);
+      return () => ipcRenderer.removeListener('lector:codigo', handler);
+    },
+    onEstado: (callback) => {
+      const handler = (_event, estado) => callback(estado);
+      ipcRenderer.on('lector:estado', handler);
+      return () => ipcRenderer.removeListener('lector:estado', handler);
+    },
+  },
   voz: {
     estado: () => ipcRenderer.invoke('voz:estado'),
   },

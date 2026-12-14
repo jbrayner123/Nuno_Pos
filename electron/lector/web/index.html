@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#19232d">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>NUNO Lector POS</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="libs/html5-qrcode.min.js"></script>
+</head>
+<body>
+
+  <!-- ==============================================
+       ONBOARDING / BIENVENIDA (solo primera vez)
+       ============================================== -->
+  <div class="onboarding" id="onboarding" hidden>
+    <button class="onboarding-skip" id="onboarding-skip">Omitir</button>
+
+    <div class="onboarding-track" id="onboarding-track">
+      <section class="onboarding-slide">
+        <div class="onboarding-art" aria-hidden="true">
+          <svg class="blob secondary" viewBox="0 0 200 200"><path d="M43.6,-58.7C55.4,-49.2,63.1,-34.8,67.6,-19.3C72.1,-3.8,73.3,12.8,67.2,26.2C61.1,39.6,47.6,49.8,33.2,57.6C18.8,65.4,3.4,70.8,-12.6,69.6C-28.6,68.4,-45.3,60.7,-56.9,48.1C-68.5,35.5,-75,18,-74.4,1.4C-73.8,-15.2,-66.1,-30.9,-54.6,-40.6C-43.1,-50.3,-27.8,-54,-12.7,-58.5C2.4,-63,31.8,-68.2,43.6,-58.7Z" transform="translate(100 100)"/></svg>
+          <svg class="blob" viewBox="0 0 200 200"><path d="M47.3,-61.6C59.6,-53.4,66.6,-37.1,70.6,-20.4C74.6,-3.7,75.6,13.3,68.9,26.4C62.2,39.5,47.8,48.7,33,56.4C18.2,64.1,3,70.3,-13.5,69.6C-30,68.9,-47.8,61.3,-59.7,48.1C-71.6,34.9,-77.6,16.1,-75.4,-1.3C-73.2,-18.7,-62.8,-34.7,-49.3,-43.1C-35.8,-51.5,-19.2,-52.3,-1.5,-50.4C16.2,-48.5,35,-69.8,47.3,-61.6Z" transform="translate(100 100)"/></svg>
+          <svg class="art-icon" viewBox="0 0 48 48">
+            <path d="M6 15V10a4 4 0 0 1 4-4h5M33 6h5a4 4 0 0 1 4 4v5M42 33v5a4 4 0 0 1-4 4h-5M15 42h-5a4 4 0 0 1-4-4v-5"/>
+            <path d="M14 15v18M18 15v18M23 15v18M27 15v18M31 15v18M35 15v18" stroke-width="2"/>
+            <path class="art-laser" d="M9 24h30"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="onboarding-title">Bienvenido a <span>NUNO</span> Lector</h1>
+          <p class="onboarding-text">Convierte tu teléfono en una pistola lectora de códigos de barras para la caja.</p>
+        </div>
+      </section>
+
+      <section class="onboarding-slide">
+        <div class="onboarding-art" aria-hidden="true">
+          <svg class="blob" viewBox="0 0 200 200"><path d="M39.9,-51.4C52.6,-45.5,64.3,-35.1,69.4,-21.7C74.5,-8.3,73,8.1,66.7,22C60.4,35.9,49.3,47.3,36.3,55.5C23.3,63.7,8.4,68.7,-6.7,68.3C-21.8,67.9,-37.1,62.1,-49.5,52.1C-61.9,42.1,-71.4,27.9,-73.4,12.6C-75.4,-2.7,-69.9,-19.1,-60.3,-31C-50.7,-42.9,-37,-50.3,-23.8,-55.8C-10.6,-61.3,2.1,-64.9,14.6,-62.6C27.1,-60.3,27.2,-57.3,39.9,-51.4Z" transform="translate(100 100)"/></svg>
+          <svg class="art-icon" viewBox="0 0 48 48">
+            <rect x="15" y="5" width="18" height="30" rx="4"/>
+            <path d="M21 30h6"/>
+            <path d="M8 40h32M24 35v5"/>
+            <path class="art-laser" d="M10 17c3-3 3-7 0-10M38 17c-3-3-3-7 0-10" stroke-width="2"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="onboarding-title">Envío <span>instantáneo</span> a la caja</h1>
+          <p class="onboarding-text">Cada código leído llega al computador por Wi-Fi o cable USB, como si lo escribieras con el teclado.</p>
+        </div>
+      </section>
+
+      <section class="onboarding-slide">
+        <div class="onboarding-art" aria-hidden="true">
+          <svg class="blob" viewBox="0 0 200 200"><path d="M47.3,-61.6C59.6,-53.4,66.6,-37.1,70.6,-20.4C74.6,-3.7,75.6,13.3,68.9,26.4C62.2,39.5,47.8,48.7,33,56.4C18.2,64.1,3,70.3,-13.5,69.6C-30,68.9,-47.8,61.3,-59.7,48.1C-71.6,34.9,-77.6,16.1,-75.4,-1.3C-73.2,-18.7,-62.8,-34.7,-49.3,-43.1C-35.8,-51.5,-19.2,-52.3,-1.5,-50.4C16.2,-48.5,35,-69.8,47.3,-61.6Z" transform="translate(100 100)"/></svg>
+          <svg class="art-icon" viewBox="0 0 48 48">
+            <circle cx="24" cy="24" r="17"/>
+            <path d="M24 14v10l7 4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="onboarding-title">Tu <span>historial</span> siempre a mano</h1>
+          <p class="onboarding-text">Permite el acceso a la cámara para empezar. Podrás revisar y reenviar cualquier código leído.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="onboarding-dots" id="onboarding-dots"><span class="active"></span><span></span><span></span></div>
+    <div class="onboarding-footer">
+      <button class="btn-primary" id="onboarding-next">Siguiente</button>
+    </div>
+  </div>
+
+  <div id="app-container">
+
+    <!-- Franja superior oscura con branding -->
+    <header class="top-bar">
+      <div class="brand-section">
+        <img src="logo.png" alt="Nuno Pet Shop" class="brand-logo-img">
+        <div class="brand-text-group">
+          <span class="brand-title">NUNO</span>
+          <span class="brand-subtitle">Pet Shop POS</span>
+        </div>
+      </div>
+
+      <div class="top-actions-group">
+        <div id="connection-status" class="status-badge connecting" title="Toca para cambiar IP" role="button">
+          <span class="status-dot"></span>
+          <span id="status-text">Conectando...</span>
+        </div>
+        <button id="btn-host-config" class="btn-top-action" title="Ajustes de conexión" aria-label="Ajustes">
+          <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="views-wrapper">
+
+      <!-- ==============================================
+           VISTA 1: ESCÁNER (sheet base)
+           ============================================== -->
+      <section id="view-scanner" class="view-page active">
+        <div class="sheet-handle-zone" id="scanner-handle"><span class="sheet-handle"></span></div>
+
+        <div class="sheet-header">
+          <h1 class="pro-header-title" id="scanner-title">Escanear código de barras</h1>
+          <p class="pro-header-desc" id="scanner-desc">Alinea el código dentro del marco y mantén el teléfono estable</p>
+          <button class="sheet-corner-btn" id="nav-history" aria-label="Ver historial" title="Historial">
+            <svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 2.06 4.94l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+            <span class="dock-badge" id="dock-history-badge" hidden>0</span>
+          </button>
+        </div>
+
+        <div class="viewfinder-section" id="viewfinder">
+          <video id="camera-video" playsinline muted autoplay></video>
+          <div id="html5-fallback-scanner"></div>
+
+          <div class="reticle-container">
+            <div class="reticle-frame">
+              <span class="corner tl"></span>
+              <span class="corner tr"></span>
+              <span class="corner bl"></span>
+              <span class="corner br"></span>
+              <div class="laser-track"><div id="laser-beam" class="laser-beam dormant"></div></div>
+            </div>
+          </div>
+
+          <div id="focus-ring" class="focus-ring"><span class="focus-dot"></span></div>
+
+          <!-- Controles de cámara flotantes -->
+          <div class="camera-controls">
+            <button id="btn-zoom" class="cam-btn" title="Zoom macro" aria-label="Zoom macro">
+              <span class="btn-zoom-text" id="zoom-label">1x</span>
+            </button>
+            <button id="btn-focus" class="cam-btn" title="Re-enfocar cámara" aria-label="Re-enfocar">
+              <svg viewBox="0 0 24 24"><path d="M5 15H3v4a2 2 0 0 0 2 2h4v-2H5v-4zM5 5h4V3H5a2 2 0 0 0-2 2v4h2V5zm14-2h-4v2h4v4h2V5a2 2 0 0 0-2-2zm0 16h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+            </button>
+            <button id="btn-audio" class="cam-btn active" title="Sonido de pistola" aria-label="Sonido">
+              <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>
+            </button>
+            <button id="btn-mode-toggle" class="cam-btn" title="Cambiar a modo continuo" aria-label="Modo de escaneo">
+              <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 6 6c0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-6-6c0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="viewfinder-indicator" id="viewfinder-indicator" aria-live="polite">Toca para enfocar • Alinea el código</div>
+
+        <div class="last-scan-preview" id="last-scan-card">
+          <div class="last-scan-icon">
+            <svg viewBox="0 0 24 24"><path d="M4 6h2v12H4zm3 0h1v12H7zm3 0h2v12h-2zm3 0h3v12h-3zm4 0h1v12h-1zm2 0h2v12h-2z"/></svg>
+          </div>
+          <div class="last-scan-meta">
+            <span class="last-scan-label">Último código enviado <span class="last-scan-time" id="last-scan-time"></span></span>
+            <span class="last-scan-code is-empty" id="last-scan-text">Esperando escaneo...</span>
+          </div>
+          <span class="card-badge" id="last-scan-badge">LISTO</span>
+        </div>
+
+        <!-- Barra de herramientas -->
+        <div class="quick-actions-bar">
+          <button id="btn-gallery" class="tool-btn" aria-label="Leer desde galería">
+            <span class="tool-icon"><svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5V5h14v14zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11l-3.54-4.71zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg></span>
+            <span class="tool-label">Galería</span>
+          </button>
+          <button id="btn-manual" class="tool-btn" aria-label="Ingresar código manualmente">
+            <span class="tool-icon"><svg viewBox="0 0 24 24"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 12H4V7h16v10zM11 8h2v2h-2zm0 3h2v2h-2zM8 8h2v2H8zm0 3h2v2H8zm-3 0h2v2H5zm0-3h2v2H5zm3 6h8v2H8zm6-3h2v2h-2zm0-3h2v2h-2zm3 3h2v2h-2zm0-3h2v2h-2z"/></svg></span>
+            <span class="tool-label">Manual</span>
+          </button>
+          <button id="btn-torch" class="tool-btn" aria-label="Linterna" style="display:none">
+            <span class="tool-icon"><svg viewBox="0 0 24 24"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg></span>
+            <span class="tool-label">Linterna</span>
+          </button>
+        </div>
+
+        <div class="trigger-zone">
+          <button id="btn-trigger" class="trigger-btn">
+            <span class="trigger-label" id="trigger-label">TOCAR PARA ESCANEAR</span>
+            <span class="trigger-hint" id="trigger-hint">Un toque: busca hasta leer el producto</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==============================================
+           VISTA 2: HISTORIAL (sheet desplegable)
+           ============================================== -->
+      <section id="view-history" class="view-page" aria-label="Historial">
+        <div class="sheet-handle-zone" id="history-handle"><span class="sheet-handle"></span></div>
+
+        <div class="sheet-header">
+          <h1 class="pro-header-title">Historial de escaneos</h1>
+          <p class="pro-header-desc">Registro en tiempo real de los productos enviados al POS. Toca ↻ para reenviar.</p>
+          <button class="sheet-corner-btn" id="nav-scan" aria-label="Volver al escáner" title="Escáner">
+            <svg viewBox="0 0 24 24"><path d="M3 5v4h2V5h4V3H5a2 2 0 0 0-2 2zm2 10H3v4a2 2 0 0 0 2 2h4v-2H5v-4zm14 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5a2 2 0 0 0-2-2zM7 8h1.5v8H7zm2.5 0h1v8h-1zm2 0H13v8h-1.5zm2.5 0h1v8h-1zm2 0h1v8h-1z"/></svg>
+          </button>
+        </div>
+
+        <div class="segmented-pills-bar">
+          <div class="segmented-pills" id="segmented-pills" data-active="today">
+            <span class="seg-indicator" aria-hidden="true"></span>
+            <button class="seg-pill active" id="filter-today">Hoy</button>
+            <button class="seg-pill" id="filter-all">Todos</button>
+          </div>
+        </div>
+
+        <div class="history-cards-container" id="history-list">
+          <div class="history-empty">
+            <span class="empty-blob"><svg viewBox="0 0 24 24"><path d="M4 6h2v12H4zm3 0h1v12H7zm3 0h2v12h-2zm3 0h3v12h-3zm4 0h1v12h-1zm2 0h2v12h-2z"/></svg></span>
+            Ningún código escaneado en esta sesión.
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- SHEET: CONEXIÓN Y AJUSTES -->
+    <div class="overlay-notice" id="host-modal">
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="host-modal-title">
+        <span class="sheet-handle"></span>
+        <img src="logo.png" alt="" class="modal-badge-logo">
+        <div class="notice-title" id="host-modal-title">Conexión a Caja NUNO</div>
+        <div class="link-status" id="link-status" data-state="none">
+          <span class="link-dot"></span><span id="link-status-text">Sin caja vinculada</span>
+        </div>
+
+        <button class="btn-pair" id="btn-start-pairing">
+          <span class="btn-pair-icon"><svg viewBox="0 0 24 24"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13-2h-2v3h-3v2h3v3h2v-3h3v-2h-3v-3z"/></svg></span>
+          <span class="btn-pair-text">
+            <strong>Vincular con la caja</strong>
+            <small>Escanea el QR que muestra el PC</small>
+          </span>
+          <svg class="btn-pair-chevron" viewBox="0 0 24 24"><path d="M9.3 6.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4l-4.6 4.6a1 1 0 1 1-1.4-1.4l3.9-3.9-3.9-3.9a1 1 0 0 1 0-1.4z"/></svg>
+        </button>
+
+        <span class="modal-section-label">Conexión manual (Wi-Fi local o USB)</span>
+        <input type="text" id="input-host" class="modal-input" placeholder="192.168.1.4:8443" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="modal-buttons">
+          <button class="btn-primary" id="btn-save-host">CONECTAR WI-FI</button>
+          <button class="btn-secondary" id="btn-set-usb-host">CABLE USB</button>
+        </div>
+        <span class="modal-section-label">Teclado</span>
+        <div class="suffix-bar">
+          <span class="suffix-title">Tecla tras código</span>
+          <div class="suffix-options">
+            <button class="suffix-pill active" data-suffix="enter">Enter</button>
+            <button class="suffix-pill" data-suffix="tab">Tab</button>
+            <button class="suffix-pill" data-suffix="none">Ninguna</button>
+          </div>
+        </div>
+        <button class="btn-close-text" id="btn-close-host-modal">Cerrar</button>
+      </div>
+    </div>
+
+    <!-- SHEET: INGRESO MANUAL -->
+    <div class="overlay-notice" id="manual-modal">
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="manual-modal-title">
+        <span class="sheet-handle"></span>
+        <span class="modal-icon-blob"><svg viewBox="0 0 24 24"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 12H4V7h16v10zM11 8h2v2h-2zm0 3h2v2h-2zM8 8h2v2H8zm0 3h2v2H8zm-3 0h2v2H5zm0-3h2v2H5zm3 6h8v2H8zm6-3h2v2h-2zm0-3h2v2h-2zm3 3h2v2h-2zm0-3h2v2h-2z"/></svg></span>
+        <div class="notice-title" id="manual-modal-title">Ingresar código</div>
+        <div class="notice-desc">Escribe el código si la etiqueta está dañada o no se puede leer.</div>
+        <input type="text" id="input-manual-code" class="modal-input" placeholder="7501234567890" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="send">
+        <div class="modal-buttons">
+          <button class="btn-secondary" id="btn-close-manual">Cancelar</button>
+          <button class="btn-primary" id="btn-send-manual">ENVIAR A CAJA</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHEET: PERMISO DE CÁMARA -->
+    <div class="overlay-notice" id="permission-notice">
+      <div class="modal-dialog" role="dialog" aria-modal="true">
+        <span class="sheet-handle"></span>
+        <span class="modal-icon-blob"><svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg></span>
+        <div class="notice-title">Acceso a la cámara</div>
+        <div class="notice-desc">Para escanear códigos de barras en la caja, permite el uso de la cámara trasera.</div>
+        <button class="btn-primary" id="btn-request-cam" style="width: 100%; flex: none;">ACTIVAR CÁMARA</button>
+      </div>
+    </div>
+
+    <input type="file" id="gallery-input" accept="image/*" class="visually-hidden" tabindex="-1" aria-hidden="true">
+    <div id="gallery-decoder" class="visually-hidden" aria-hidden="true"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

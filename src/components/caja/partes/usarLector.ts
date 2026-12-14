@@ -2,12 +2,15 @@
 // La pistola "escribe" muy rápido y termina con Enter; eso se reconoce aunque
 // no haya ningún campo seleccionado.
 import { useEffect, useRef } from 'react';
+import { EVENTO_CODIGO_CELULAR, type Lectura } from '../../../services/lector';
 
 export const usarLector = (op: {
   pausado: boolean; // hay una ventana abierta encima de la Caja
   onCodigo: (codigo: string) => void;
   onAnterior: () => void;
   onSiguiente: () => void;
+  /** Llegó un código del celular con una ventana abierta encima */
+  onPausado?: () => void;
 }) => {
   const ultimo = useRef(op);
   ultimo.current = op;
@@ -59,9 +62,18 @@ export const usarLector = (op: {
         }, 110);
       }
     };
+    // Códigos del celular: llegan completos, sin teclear, aunque la ventana no tenga el foco
+    const celular = (e: Event) => {
+      const o = ultimo.current;
+      e.preventDefault(); // la Caja está abierta: es suyo
+      if (o.pausado) return o.onPausado?.();
+      o.onCodigo((e as CustomEvent<Lectura>).detail.codigo);
+    };
     window.addEventListener('keydown', tecla);
+    window.addEventListener(EVENTO_CODIGO_CELULAR, celular);
     return () => {
       window.removeEventListener('keydown', tecla);
+      window.removeEventListener(EVENTO_CODIGO_CELULAR, celular);
       if (espera) clearTimeout(espera);
     };
   }, []);

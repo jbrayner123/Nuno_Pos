@@ -276,7 +276,7 @@ export interface Configuracion {
   copias_error?: string;
 }
 
-export type ViewTab = 'inventario' | 'caja' | 'agenda' | 'clientes' | 'fiados' | 'cuadre' | 'dashboard' | 'administracion';
+export type ViewTab = 'inventario' | 'caja' | 'agenda' | 'clientes' | 'fiados' | 'cuadre' | 'dashboard' | 'administracion' | 'lector';
 
 // ---------- Base de datos local (SQLite en el proceso principal de Electron) ----------
 

@@ -1,5 +1,6 @@
 // Elegir el cliente del ticket (o a quién se le fía). Busca por nombre, teléfono o mascota.
 import React, { useEffect, useRef, useState } from 'react';
+import { EVENTO_ELEGIR_CLIENTE } from './atajos';
 import type { Cliente, Mascota } from '../../../types';
 import { formatCOP, plural } from '../../../utils/formatters';
 
@@ -14,7 +15,9 @@ export const ElegirCliente: React.FC<{
   /** Sin "Cliente de paso" (para fiar hace falta alguien). */
   obligatorio?: boolean;
   grande?: boolean;
-}> = ({ clientes, mascotas, elegido, verTelefono, saldo, onElegir, onNuevo, obligatorio = false, grande = false }) => {
+  /** Se abre con F2 (solo el del ticket). */
+  conAtajo?: boolean;
+}> = ({ clientes, mascotas, elegido, verTelefono, saldo, onElegir, onNuevo, obligatorio = false, grande = false, conAtajo = false }) => {
   const [abierto, setAbierto] = useState(false);
   const [filtro, setFiltro] = useState('');
   const caja = useRef<HTMLDivElement>(null);
@@ -24,6 +27,16 @@ export const ElegirCliente: React.FC<{
     document.addEventListener('mousedown', fuera);
     return () => document.removeEventListener('mousedown', fuera);
   }, []);
+
+  useEffect(() => {
+    if (!conAtajo) return;
+    const abrir = () => {
+      setAbierto(true);
+      setFiltro('');
+    };
+    window.addEventListener(EVENTO_ELEGIR_CLIENTE, abrir);
+    return () => window.removeEventListener(EVENTO_ELEGIR_CLIENTE, abrir);
+  }, [conAtajo]);
 
   const mascotasDe = (id: string) => mascotas.filter((m) => m.cliente_id === id).map((m) => m.nombre);
   const q = filtro.trim().toLowerCase();

@@ -27,7 +27,8 @@ export const Buscador: React.FC<{
   onProductoComun: () => void;
   /** Solo cuando el panel de lo que más se vende está escondido: lo vuelve a mostrar. */
   onMostrarRapidos?: () => void;
-}> = ({ productos, categorias, enTicket, cajaAbierta, estadoStock, texto, onTexto, onElegir, onEnter, onProductoComun, onMostrarRapidos }) => {
+  onAtajos?: () => void;
+}> = ({ productos, categorias, enTicket, cajaAbierta, estadoStock, texto, onTexto, onElegir, onEnter, onProductoComun, onMostrarRapidos, onAtajos }) => {
   const [categoria, setCategoria] = useState('all');
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
@@ -62,9 +63,21 @@ export const Buscador: React.FC<{
               }
             }}
             placeholder="Busca o escanea un producto…"
+            title="Buscar (F10)"
             aria-label="Buscar producto"
             className="w-full h-11 pl-11 pr-10 rounded-full bg-[#f5f7fb] border border-[#e6e9f0] text-sm text-[#0e1c2e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4]"
           />
+          {!texto && onAtajos && (
+            <button
+              type="button"
+              onClick={onAtajos}
+              title="Atajos de teclado (F1)"
+              aria-label="Ver los atajos de teclado"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full hover:bg-[#e6e9f0] text-gray-400 hover:text-[#0e1c2e] flex items-center justify-center cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-lg">keyboard</span>
+            </button>
+          )}
           {texto && (
             <button
               type="button"
@@ -89,7 +102,7 @@ export const Buscador: React.FC<{
         <button
           type="button"
           onClick={onProductoComun}
-          title="Vender algo que no está en el inventario"
+          title="Vender algo que no está en el inventario (Ctrl + P)"
           className="h-11 px-4 rounded-full bg-[#f8db42] hover:bg-[#f0d12c] text-[#0e1c2e] text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
         >
           <span className="material-symbols-outlined text-lg">post_add</span>
