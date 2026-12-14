@@ -4,6 +4,8 @@ import { Producto, MetodoPago, Venta, TurnoCaja } from '../../types';
 import { formatCOP, formatFechaLargaCaja, formatDateConHora } from '../../utils/formatters';
 import { DogIcon, CatIcon, PetSpeciesIcon } from '../common/PetIcons';
 import { NeoSelect } from '../common/NeoSelect';
+import { avisar, confirmar } from '../../utils/dialogos';
+import { CampoConSugerencias } from '../common/CampoConSugerencias';
 
 interface CartItem {
   producto: Producto;
@@ -378,7 +380,7 @@ export const CajaView: React.FC = () => {
     setHoldToast('Tickets reiniciados. Empiezas de nuevo en Caja 1.');
   };
 
-  const handleCerrarCuenta = (cuentaId: string, e?: React.MouseEvent) => {
+  const handleCerrarCuenta = async (cuentaId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const target = cuentas.find((c) => c.id === cuentaId);
     if (!target) return;
@@ -392,8 +394,9 @@ export const CajaView: React.FC = () => {
     }
 
     if (target.cart.length > 0) {
-      const ok = window.confirm(
-        `La Cuenta #${target.numero} tiene ${target.cart.length} producto(s) en espera. ¿Seguro que deseas descartarla?`
+      const ok = await confirmar(
+        `La Cuenta #${target.numero} tiene ${target.cart.length} producto(s) en espera. Si la descartas se pierden.`,
+        { titulo: '¿Descartar la cuenta?', aceptar: 'Descartar', peligro: true }
       );
       if (!ok) return;
     }
@@ -1159,7 +1162,7 @@ export const CajaView: React.FC = () => {
                       disabled={isOutOfStock}
                       onClick={() => {
                         if (!isShiftOpen) {
-                          alert('La caja está cerrada. Ábrela con el botón "Abrir Caja" de arriba para empezar a vender.');
+                          void avisar('Ábrela con el botón "Abrir Caja" de arriba para empezar a vender.', { titulo: 'La caja está cerrada' });
                           return;
                         }
                         addToCart(prod);
@@ -3034,7 +3037,7 @@ export const CajaView: React.FC = () => {
                       .filter((i) => i.cantidad > 0);
 
                     if (items.length === 0) {
-                      alert('Selecciona al menos 1 unidad para devolver.');
+                      void avisar('Selecciona al menos 1 unidad para devolver.', { titulo: 'Falta un dato' });
                       return;
                     }
 
@@ -3205,15 +3208,15 @@ export const CajaView: React.FC = () => {
                 <label className="font-mono font-bold block mb-1">
                   ¿Qué vas a vender? *
                 </label>
-                <input
+                <CampoConSugerencias
                   type="text"
                   required
                   autoFocus
-                  list="comun-history-list"
+                  id="comun-nombre"
                   placeholder="Ej. Juguete artesanal, Snack a granel, Servicio..."
                   value={comunNombre}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  sugerencias={comunHistorial.map((h) => ({ valor: h.nombre, detalle: formatCOP(h.precio) }))}
+                  onChange={(val) => {
                     setComunNombre(val);
                     const match = comunHistorial.find((h) => h.nombre.toLowerCase() === val.trim().toLowerCase());
                     if (match && !comunPrecio) {
@@ -3222,13 +3225,6 @@ export const CajaView: React.FC = () => {
                   }}
                   className="w-full bg-[#FBFBF9] border-2 border-[#0e1c2e] p-2.5 font-body text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#006a61]"
                 />
-                <datalist id="comun-history-list">
-                  {comunHistorial.map((h) => (
-                    <option key={h.id} value={h.nombre}>
-                      {formatCOP(h.precio)}
-                    </option>
-                  ))}
-                </datalist>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -5,6 +5,9 @@ import { formatCOP, formatTelefono, formatDateConHora } from '../../utils/format
 import { DogIcon, CatIcon, PetSpeciesIcon } from '../common/PetIcons';
 import { ResizableSplit } from '../common/ResizableSplit';
 import { PinGate } from '../common/PinGate';
+import { NeoDatePicker } from '../common/NeoDatePicker';
+import { hoyLocal as hoyTexto } from '../../utils/cuadre';
+import { avisar, confirmar } from '../../utils/dialogos';
 
 export const ClientesView: React.FC = () => {
   const {
@@ -242,7 +245,7 @@ export const ClientesView: React.FC = () => {
       // Create new client
       const validPets = clientPets.filter((p) => p.nombre.trim().length > 0);
       if (validPets.length === 0) {
-        alert('Por favor ingresa al menos el nombre de una mascota para registrar al cliente.');
+        void avisar('Por favor ingresa al menos el nombre de una mascota para registrar al cliente.', { titulo: 'Falta un dato' });
         return;
       }
 
@@ -289,8 +292,14 @@ export const ClientesView: React.FC = () => {
     setIsPetModalOpen(true);
   };
 
-  const handleDeletePet = (petId: string, petNombre: string) => {
-    if (window.confirm(`¿Estás seguro de eliminar la mascota "${petNombre}" de este cliente?`)) {
+  const handleDeletePet = async (petId: string, petNombre: string) => {
+    if (
+      await confirmar(`Se quitará "${petNombre}" de este cliente.`, {
+        titulo: '¿Eliminar la mascota?',
+        aceptar: 'Eliminar',
+        peligro: true,
+      })
+    ) {
       deleteMascota(petId);
     }
   };
@@ -1333,11 +1342,13 @@ export const ClientesView: React.FC = () => {
                 <label className="font-mono font-bold block mb-1 text-[11px] uppercase text-[#0e1c2e]">
                   Fecha de Nacimiento (Opcional)
                 </label>
-                <input
-                  type="date"
+                <NeoDatePicker
                   value={petNacimiento}
-                  onChange={(e) => setPetNacimiento(e.target.value)}
-                  className="w-full bg-[#FBFBF9] border-2 border-[#0e1c2e] p-2 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#006a61]"
+                  onChange={setPetNacimiento}
+                  maxDate={hoyTexto()}
+                  permitirVacio
+                  placeholder="Sin fecha"
+                  ariaLabel="Fecha de nacimiento"
                 />
               </div>
 

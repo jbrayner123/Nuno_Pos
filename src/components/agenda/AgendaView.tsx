@@ -7,6 +7,7 @@ import { NeoDatePicker } from '../common/NeoDatePicker';
 import { NeoTimePicker } from '../common/NeoTimePicker';
 import { NeoSelect } from '../common/NeoSelect';
 import { ResizableSplit } from '../common/ResizableSplit';
+import { avisar } from '../../utils/dialogos';
 
 const formatLocalDate = (d: Date = new Date()): string => {
   const y = d.getFullYear();
@@ -351,15 +352,15 @@ export const AgendaView: React.FC = () => {
   const handleSaveCita = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedClienteId) {
-      alert('Por favor selecciona el dueño/cliente.');
+      void avisar('Por favor selecciona el dueño/cliente.', { titulo: 'Falta un dato' });
       return;
     }
     if (selectedPetIds.length === 0) {
-      alert('Por favor selecciona al menos una mascota para agendar el servicio.');
+      void avisar('Por favor selecciona al menos una mascota para agendar el servicio.', { titulo: 'Falta un dato' });
       return;
     }
     if (serviciosSeleccionados.length === 0) {
-      alert('Por favor selecciona al menos un servicio de spa.');
+      void avisar('Por favor selecciona al menos un servicio de spa.', { titulo: 'Falta un dato' });
       return;
     }
 

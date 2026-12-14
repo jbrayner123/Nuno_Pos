@@ -12,6 +12,7 @@ interface NeoSelectProps {
   className?: string;
   size?: 'sm' | 'md';
   icon?: string;
+  id?: string;
 }
 
 /**
@@ -25,6 +26,7 @@ export const NeoSelect: React.FC<NeoSelectProps> = ({
   className = '',
   size = 'md',
   icon,
+  id,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -57,7 +59,10 @@ export const NeoSelect: React.FC<NeoSelectProps> = ({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
+        id={id}
         type="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full ${heightClass} rounded-xl bg-[#f5f7fb] border border-[#e6e9f0] font-medium text-[#0e1c2e] flex items-center justify-between gap-2 cursor-pointer transition-all hover:bg-white ${
           isOpen ? 'bg-white ring-2 ring-[#86f2e4]' : ''

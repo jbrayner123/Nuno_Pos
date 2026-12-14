@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { formatCOP, formatTelefono, formatDateConHora } from '../../utils/formatters';
 import { PinGate } from '../common/PinGate';
+import { avisar } from '../../utils/dialogos';
 
 export const FiadosView: React.FC = () => {
   const {
@@ -106,7 +107,7 @@ export const FiadosView: React.FC = () => {
     if (!formNombre.trim() || !formTelefono.trim()) return;
 
     if (!selectedClienteId && !formMascotaNombre.trim()) {
-      alert('Por favor ingresa el nombre de la mascota para el nuevo cliente.');
+      void avisar('Por favor ingresa el nombre de la mascota para el nuevo cliente.', { titulo: 'Falta un dato' });
       return;
     }
 

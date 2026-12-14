@@ -6,7 +6,10 @@ import { sumarDias } from '../../utils/historial';
 import { textoMetodo } from '../../utils/excelCuadre';
 import { usarBanos } from './usarBanos';
 import { exportarCuadreExcel } from './exportar';
+import { NeoDatePicker } from '../common/NeoDatePicker';
+import { NeoSelect } from '../common/NeoSelect';
 import type { CajaProveedor, MetodoProveedor } from '../../types';
+import { confirmar } from '../../utils/dialogos';
 
 const tarjeta =
   'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
@@ -230,13 +233,12 @@ export const CuadreView: React.FC = () => {
               <button type="button" className={botonSuave} aria-label="Día anterior" onClick={() => cambiarFecha(sumarDias(fecha, -1))}>
                 <span className="material-symbols-outlined text-lg">chevron_left</span>
               </button>
-              <input
+              <NeoDatePicker
                 id="fecha-cuadre"
-                type="date"
                 value={fecha}
-                max={hoyLocal()}
-                onChange={(e) => cambiarFecha(e.target.value)}
-                className={`${campo.replace('w-full', 'w-44')}`}
+                maxDate={hoyLocal()}
+                onChange={(d) => d && cambiarFecha(d)}
+                className="w-52"
               />
               <button
                 type="button"
@@ -474,7 +476,7 @@ export const CuadreView: React.FC = () => {
                   type="button"
                   aria-label={`Borrar gasto ${g.detalle}`}
                   className="w-8 h-8 rounded-full hover:bg-[#ffe1e1] text-[#8a1010] flex items-center justify-center cursor-pointer"
-                  onClick={() => window.confirm(`¿Borrar el gasto "${g.detalle}"?`) && borrarGasto(g.id)}
+                  onClick={async () => (await confirmar(`Se borrará "${g.detalle}" de los gastos del día.`, { titulo: '¿Borrar el gasto?', aceptar: 'Borrar', peligro: true })) && borrarGasto(g.id)}
                 >
                   <span className="material-symbols-outlined text-base">delete</span>
                 </button>
@@ -486,8 +488,8 @@ export const CuadreView: React.FC = () => {
 
         <div className={`${tarjeta} p-5`}>
           <Titulo icono="local_shipping" texto="Pagos a proveedores" />
-          <form onSubmit={agregarProveedor} className="grid grid-cols-2 sm:grid-cols-[1fr_110px_140px_110px_auto] gap-2 items-end mb-3">
-            <div className="col-span-2 sm:col-span-1">
+          <form onSubmit={agregarProveedor} className="grid grid-cols-2 sm:grid-cols-[1fr_1.2fr_1fr_auto] gap-2 items-end mb-3">
+            <div className="col-span-2 sm:col-span-4">
               <label className={etiqueta} htmlFor="p-nombre">
                 Proveedor
               </label>
@@ -497,20 +499,30 @@ export const CuadreView: React.FC = () => {
               <label className={etiqueta} htmlFor="p-caja">
                 Caja
               </label>
-              <select id="p-caja" value={pCaja} onChange={(e) => setPCaja(e.target.value as CajaProveedor)} className={campo}>
-                <option value="menor">Menor</option>
-                <option value="mayor">Mayor</option>
-              </select>
+              <NeoSelect
+                id="p-caja"
+                value={pCaja}
+                onChange={(v) => setPCaja(v as CajaProveedor)}
+                options={[
+                  { value: 'menor', label: 'Menor' },
+                  { value: 'mayor', label: 'Mayor' },
+                ]}
+              />
             </div>
             <div>
               <label className={etiqueta} htmlFor="p-metodo">
                 Cómo se pagó
               </label>
-              <select id="p-metodo" value={pMetodo} onChange={(e) => setPMetodo(e.target.value as MetodoProveedor)} className={campo}>
-                <option value="efectivo">Efectivo</option>
-                <option value="credito">Crédito</option>
-                <option value="transferencia">Transferencia</option>
-              </select>
+              <NeoSelect
+                id="p-metodo"
+                value={pMetodo}
+                onChange={(v) => setPMetodo(v as MetodoProveedor)}
+                options={[
+                  { value: 'efectivo', label: 'Efectivo' },
+                  { value: 'credito', label: 'Crédito' },
+                  { value: 'transferencia', label: 'Transferencia' },
+                ]}
+              />
             </div>
             <div>
               <label className={etiqueta} htmlFor="p-valor">
@@ -538,7 +550,7 @@ export const CuadreView: React.FC = () => {
                   type="button"
                   aria-label={`Borrar pago a ${p.proveedor}`}
                   className="w-8 h-8 rounded-full hover:bg-[#ffe1e1] text-[#8a1010] flex items-center justify-center cursor-pointer"
-                  onClick={() => window.confirm(`¿Borrar el pago a "${p.proveedor}"?`) && borrarPagoProveedor(p.id)}
+                  onClick={async () => (await confirmar(`Se borrará el pago a "${p.proveedor}".`, { titulo: '¿Borrar el pago?', aceptar: 'Borrar', peligro: true })) && borrarPagoProveedor(p.id)}
                 >
                   <span className="material-symbols-outlined text-base">delete</span>
                 </button>

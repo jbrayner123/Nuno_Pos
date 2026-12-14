@@ -6,6 +6,7 @@ import { formatCOP, formatDateConHora, formatHoraSolo, formatFechaLegible, forma
 import { MascotBadge } from '../common/MascotBadge';
 import { esAdmin, tieneAccesoTotal } from '../../utils/permissions';
 import { AvatarModal } from '../common/AvatarModal';
+import { confirmar } from '../../utils/dialogos';
 
 export const AdminView: React.FC = () => {
   const {
@@ -156,8 +157,9 @@ export const AdminView: React.FC = () => {
   };
 
   const handleBackupImport = async () => {
-    const ok = window.confirm(
-      'Esto reemplazará todos los datos de este equipo por los del respaldo. Se guardará una copia de los actuales. ¿Continuar?'
+    const ok = await confirmar(
+      'Esto reemplazará todos los datos de este equipo por los del respaldo. Se guardará una copia de los actuales.',
+      { titulo: '¿Cargar la copia de seguridad?', aceptar: 'Sí, cargar', peligro: true }
     );
     if (!ok) return;
     const res = await importarCopiaSeguridad();

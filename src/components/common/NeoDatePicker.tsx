@@ -1,255 +1,320 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Flotante } from './Flotante';
 
 interface NeoDatePickerProps {
-  value: string; // YYYY-MM-DD
+  value: string; // YYYY-MM-DD, o '' si no hay fecha
   onChange: (dateStr: string) => void;
   className?: string;
   minDate?: string;
+  maxDate?: string;
+  id?: string;
+  /** Muestra el botón "Borrar" para dejar la fecha vacía. */
+  permitirVacio?: boolean;
+  placeholder?: string;
+  ariaLabel?: string;
 }
 
-const MONTH_NAMES = [
+const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
+const DIAS = ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'];
+const DIAS_LARGOS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
-const DAY_LABELS = ['DO', 'LU', 'MA', 'MI', 'JU', 'VI', 'SA'];
+const dos = (n: number) => String(n).padStart(2, '0');
+const aTexto = (y: number, m: number, d: number) => `${y}-${dos(m + 1)}-${dos(d)}`;
+const hoyTexto = () => {
+  const t = new Date();
+  return aTexto(t.getFullYear(), t.getMonth(), t.getDate());
+};
+const leer = (str: string) => {
+  const [y, m, d] = (str || '').split('-').map(Number);
+  return y && m && d ? { y, m: m - 1, d } : null;
+};
 
+/** Texto del botón: "Dom, 13 dic 2026". */
+export const textoFecha = (str: string) => {
+  const f = leer(str);
+  if (!f) return '';
+  const dia = DIAS_LARGOS[new Date(f.y, f.m, f.d).getDay()].slice(0, 3);
+  return `${dia}, ${f.d} ${MESES[f.m].slice(0, 3).toLowerCase()} ${f.y}`;
+};
+
+type Vista = 'dias' | 'meses' | 'anios';
+
+/**
+ * Calendario con el diseño de la app, en lugar del calendario de Windows.
+ */
 export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
   value,
   onChange,
   className = '',
   minDate,
+  maxDate,
+  id,
+  permitirVacio = false,
+  placeholder = 'Elegir fecha',
+  ariaLabel,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [abierto, setAbierto] = useState(false);
+  const boton = useRef<HTMLButtonElement>(null);
+  const base = leer(value) ?? leer(hoyTexto())!;
+  const [anio, setAnio] = useState(base.y);
+  const [mes, setMes] = useState(base.m);
+  const [vista, setVista] = useState<Vista>('dias');
 
-  // Parse current value or fallback to today
-  const parseDate = (str: string): Date => {
-    if (!str) return new Date();
-    const [y, m, d] = str.split('-').map(Number);
-    if (!y || !m || !d) return new Date();
-    return new Date(y, m - 1, d);
-  };
-
-  const selectedDate = parseDate(value);
-  const [viewYear, setViewYear] = useState(() => selectedDate.getFullYear());
-  const [viewMonth, setViewMonth] = useState(() => selectedDate.getMonth());
-
-  // Keep view in sync when value changes externally
+  // Al abrir, mostrar el mes de la fecha elegida
   useEffect(() => {
-    const d = parseDate(value);
-    setViewYear(d.getFullYear());
-    setViewMonth(d.getMonth());
-  }, [value]);
+    if (!abierto) return;
+    const f = leer(value) ?? leer(hoyTexto())!;
+    setAnio(f.y);
+    setMes(f.m);
+    setVista('dias');
+  }, [abierto, value]);
 
-  // Click outside to close
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
+  const cerrar = useCallback(() => setAbierto(false), []);
+  const hoy = hoyTexto();
+  const fueraDeRango = (s: string) => (!!minDate && s < minDate) || (!!maxDate && s > maxDate);
+  // Un mes entero queda fuera si su último día es antes del mínimo o su primero después del máximo
+  const mesFuera = (y: number, m: number) =>
+    (!!minDate && aTexto(y, m, new Date(y, m + 1, 0).getDate()) < minDate) ||
+    (!!maxDate && aTexto(y, m, 1) > maxDate);
+  const anioFuera = (y: number) =>
+    (!!minDate && `${y}-12-31` < minDate) || (!!maxDate && `${y}-01-01` > maxDate);
 
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-  const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay(); // 0 is Sunday
-  const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
-
-  const prevMonth = () => {
-    if (viewMonth === 0) {
-      setViewMonth(11);
-      setViewYear((y) => y - 1);
-    } else {
-      setViewMonth((m) => m - 1);
-    }
+  const elegir = (s: string) => {
+    onChange(s);
+    setAbierto(false);
+    boton.current?.focus();
   };
 
-  const nextMonth = () => {
-    if (viewMonth === 11) {
-      setViewMonth(0);
-      setViewYear((y) => y + 1);
-    } else {
-      setViewMonth((m) => m + 1);
-    }
+  const moverMes = (delta: number) => {
+    const d = new Date(anio, mes + delta, 1);
+    setAnio(d.getFullYear());
+    setMes(d.getMonth());
   };
 
-  const handleSelectDay = (day: number) => {
-    const m = String(viewMonth + 1).padStart(2, '0');
-    const d = String(day).padStart(2, '0');
-    const dateStr = `${viewYear}-${m}-${d}`;
-    onChange(dateStr);
-    setIsOpen(false);
-  };
+  const primerDia = new Date(anio, mes, 1).getDay();
+  const diasMes = new Date(anio, mes + 1, 0).getDate();
+  const diasMesAnterior = new Date(anio, mes, 0).getDate();
+  // 6 semanas siempre, para que el calendario no cambie de alto
+  const celdas = Array.from({ length: 42 }, (_, i) => {
+    const n = i - primerDia + 1;
+    if (n < 1) return { dia: diasMesAnterior + n, propio: false, fecha: '' };
+    if (n > diasMes) return { dia: n - diasMes, propio: false, fecha: '' };
+    return { dia: n, propio: true, fecha: aTexto(anio, mes, n) };
+  });
 
-  const handleSelectToday = () => {
-    const today = new Date();
-    const y = today.getFullYear();
-    const m = String(today.getMonth() + 1).padStart(2, '0');
-    const d = String(today.getDate()).padStart(2, '0');
-    onChange(`${y}-${m}-${d}`);
-    setViewYear(y);
-    setViewMonth(today.getMonth());
-    setIsOpen(false);
-  };
+  const inicioDecada = anio - (anio % 12);
+  const flecha =
+    'w-8 h-8 rounded-full flex items-center justify-center text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-default disabled:hover:bg-transparent';
 
-  // Format label for display
-  const formatDisplay = (str: string) => {
-    if (!str) return 'Seleccionar fecha';
-    const [y, m, d] = str.split('-').map(Number);
-    if (!y || !m || !d) return str;
-    const dateObj = new Date(y, m - 1, d);
-    const dayName = dateObj.toLocaleDateString('es-ES', { weekday: 'short' });
-    const capitalizedDay = dayName.charAt(0).toUpperCase() + dayName.slice(1);
-    return `${capitalizedDay}, ${d} ${MONTH_NAMES[m - 1].slice(0, 3)} ${y}`;
-  };
+  const titulo =
+    vista === 'dias'
+      ? `${MESES[mes]} ${anio}`
+      : vista === 'meses'
+        ? String(anio)
+        : `${inicioDecada} – ${inicioDecada + 11}`;
 
-  const todayStr = (() => {
-    const t = new Date();
-    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-  })();
+  const anterior = () => {
+    if (vista === 'dias') moverMes(-1);
+    else if (vista === 'meses') setAnio((a) => a - 1);
+    else setAnio((a) => a - 12);
+  };
+  const siguiente = () => {
+    if (vista === 'dias') moverMes(1);
+    else if (vista === 'meses') setAnio((a) => a + 1);
+    else setAnio((a) => a + 12);
+  };
+  const sinAnterior =
+    vista === 'dias'
+      ? mesFuera(new Date(anio, mes - 1, 1).getFullYear(), new Date(anio, mes - 1, 1).getMonth())
+      : vista === 'meses'
+        ? anioFuera(anio - 1)
+        : anioFuera(inicioDecada - 1);
+  const sinSiguiente =
+    vista === 'dias'
+      ? mesFuera(new Date(anio, mes + 1, 1).getFullYear(), new Date(anio, mes + 1, 1).getMonth())
+      : vista === 'meses'
+        ? anioFuera(anio + 1)
+        : anioFuera(inicioDecada + 12);
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
-      {/* Trigger Button */}
+    <div className={`relative ${className}`}>
       <button
+        ref={boton}
+        id={id}
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className={`w-full h-11 bg-[#FBFBF9] border-2 border-[#0e1c2e] px-3 font-mono text-xs flex items-center justify-between gap-2 cursor-pointer transition-all box-border ${
-          isOpen ? 'ring-2 ring-[#006a61] bg-white' : 'hover:bg-white'
+        aria-label={ariaLabel}
+        aria-haspopup="dialog"
+        aria-expanded={abierto}
+        onClick={() => setAbierto((a) => !a)}
+        className={`w-full h-11 px-3.5 rounded-xl bg-[#f5f7fb] border border-[#e6e9f0] text-sm font-medium flex items-center justify-between gap-2 cursor-pointer transition-all hover:bg-white ${
+          abierto ? 'bg-white ring-2 ring-[#86f2e4]' : ''
         }`}
       >
-        <div className="flex items-center gap-2 truncate">
-          <span className="material-symbols-outlined text-base text-[#006a61] shrink-0">
-            calendar_month
+        <span className="flex items-center gap-2 truncate">
+          <span className="material-symbols-outlined text-lg text-[#006a61] shrink-0">calendar_month</span>
+          <span className={`truncate ${value ? 'text-[#0e1c2e]' : 'text-gray-400'}`}>
+            {value ? textoFecha(value) : placeholder}
           </span>
-          <span className="font-bold text-[#0e1c2e] truncate">
-            {formatDisplay(value)}
-          </span>
-        </div>
-        <span
-          className={`material-symbols-outlined text-base text-gray-500 transition-transform ${
-            isOpen ? 'rotate-180' : ''
-          }`}
-        >
+        </span>
+        <span className={`material-symbols-outlined text-base text-gray-500 transition-transform ${abierto ? 'rotate-180' : ''}`}>
           expand_more
         </span>
       </button>
 
-      {/* Neobrutalist Popover Calendar */}
-      {isOpen && (
-        <div className="absolute z-50 top-full left-0 mt-1 w-[280px] bg-white border-[3px] border-[#0e1c2e] neo-shadow-lg p-3 font-mono select-none">
-          {/* Header Month / Year & Navigation */}
-          <div className="flex items-center justify-between pb-2 mb-2 border-b-2 border-[#0e1c2e]/15">
-            <button
-              type="button"
-              onClick={prevMonth}
-              className="w-7 h-7 bg-white hover:bg-[#86f2e4] border-2 border-[#0e1c2e] flex items-center justify-center cursor-pointer font-black transition-colors"
-              title="Mes anterior"
-            >
-              <span className="material-symbols-outlined text-sm">chevron_left</span>
-            </button>
+      <Flotante ancla={boton} abierto={abierto} onCerrar={cerrar} ancho={300} etiqueta="Calendario">
+        <div className="flex items-center justify-between gap-1 mb-2">
+          <button type="button" className={flecha} onClick={anterior} disabled={sinAnterior} aria-label="Anterior">
+            <span className="material-symbols-outlined text-xl">chevron_left</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setVista(vista === 'dias' ? 'meses' : vista === 'meses' ? 'anios' : 'dias')}
+            className="flex items-center gap-0.5 px-3 h-8 rounded-full text-sm font-semibold text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer transition-colors"
+            aria-label="Cambiar mes o año"
+          >
+            {titulo}
+            <span className="material-symbols-outlined text-base text-[#006a61]">
+              {vista === 'anios' ? 'expand_less' : 'expand_more'}
+            </span>
+          </button>
+          <button type="button" className={flecha} onClick={siguiente} disabled={sinSiguiente} aria-label="Siguiente">
+            <span className="material-symbols-outlined text-xl">chevron_right</span>
+          </button>
+        </div>
 
-            <div className="text-center">
-              <span className="font-headline font-black text-xs uppercase text-[#0e1c2e] tracking-tight block">
-                {MONTH_NAMES[viewMonth]} {viewYear}
-              </span>
+        {vista === 'dias' && (
+          <>
+            <div className="grid grid-cols-7 mb-1">
+              {DIAS.map((d) => (
+                <span key={d} className="h-7 flex items-center justify-center text-[11px] font-semibold text-gray-400">
+                  {d}
+                </span>
+              ))}
             </div>
+            <div className="grid grid-cols-7 gap-y-0.5">
+              {celdas.map((c, i) => {
+                if (!c.propio) {
+                  return (
+                    <span key={i} className="h-9 flex items-center justify-center text-xs text-gray-300">
+                      {c.dia}
+                    </span>
+                  );
+                }
+                const elegido = c.fecha === value;
+                const esHoy = c.fecha === hoy;
+                const bloqueado = fueraDeRango(c.fecha);
+                return (
+                  <span key={i} className="h-9 flex items-center justify-center">
+                    <button
+                      type="button"
+                      disabled={bloqueado}
+                      onClick={() => elegir(c.fecha)}
+                      aria-label={`${c.dia} de ${MESES[mes].toLowerCase()} de ${anio}`}
+                      aria-pressed={elegido}
+                      className={`w-9 h-9 rounded-full text-[13px] flex items-center justify-center transition-colors ${
+                        elegido
+                          ? 'bg-[#006a61] text-white font-semibold'
+                          : bloqueado
+                            ? 'text-gray-300 cursor-default'
+                            : esHoy
+                              ? 'text-[#006a61] font-semibold ring-1 ring-inset ring-[#86f2e4] bg-[#86f2e4]/25 hover:bg-[#86f2e4]/50 cursor-pointer'
+                              : 'text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer'
+                      }`}
+                    >
+                      {c.dia}
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          </>
+        )}
 
-            <button
-              type="button"
-              onClick={nextMonth}
-              className="w-7 h-7 bg-white hover:bg-[#86f2e4] border-2 border-[#0e1c2e] flex items-center justify-center cursor-pointer font-black transition-colors"
-              title="Mes siguiente"
-            >
-              <span className="material-symbols-outlined text-sm">chevron_right</span>
-            </button>
-          </div>
-
-          {/* Days of week header */}
-          <div className="grid grid-cols-7 gap-1 mb-1 text-center">
-            {DAY_LABELS.map((d) => (
-              <span
-                key={d}
-                className="text-[10px] font-bold text-[#0e1c2e]/60 py-0.5"
-              >
-                {d}
-              </span>
-            ))}
-          </div>
-
-          {/* Days Grid */}
-          <div className="grid grid-cols-7 gap-1">
-            {/* Prev month fill days */}
-            {Array.from({ length: firstDayOfWeek }).map((_, idx) => {
-              const dayNum = daysInPrevMonth - firstDayOfWeek + idx + 1;
-              return (
-                <div
-                  key={`prev-${idx}`}
-                  className="w-8 h-8 flex items-center justify-center text-[11px] text-gray-300 font-medium"
-                >
-                  {dayNum}
-                </div>
-              );
-            })}
-
-            {/* Current month days */}
-            {Array.from({ length: daysInMonth }).map((_, idx) => {
-              const day = idx + 1;
-              const mStr = String(viewMonth + 1).padStart(2, '0');
-              const dStr = String(day).padStart(2, '0');
-              const cellDateStr = `${viewYear}-${mStr}-${dStr}`;
-              const isSelected = cellDateStr === value;
-              const isToday = cellDateStr === todayStr;
-
+        {vista === 'meses' && (
+          <div className="grid grid-cols-3 gap-1.5 py-1">
+            {MESES.map((nombre, m) => {
+              const bloqueado = mesFuera(anio, m);
+              const actual = leer(value);
+              const elegido = actual?.y === anio && actual.m === m;
               return (
                 <button
-                  key={`day-${day}`}
+                  key={nombre}
                   type="button"
-                  onClick={() => handleSelectDay(day)}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold cursor-pointer transition-all ${
-                    isSelected
-                      ? 'bg-[#006a61] text-white border-2 border-[#0e1c2e] neo-shadow-xs font-black'
-                      : isToday
-                      ? 'bg-[#86f2e4] text-[#00201d] border-2 border-[#0e1c2e] font-black'
-                      : 'hover:bg-[#f0f3ff] text-[#0e1c2e]'
+                  disabled={bloqueado}
+                  onClick={() => {
+                    setMes(m);
+                    setVista('dias');
+                  }}
+                  className={`h-11 rounded-xl text-[13px] transition-colors ${
+                    elegido
+                      ? 'bg-[#006a61] text-white font-semibold'
+                      : bloqueado
+                        ? 'text-gray-300 cursor-default'
+                        : 'text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer'
                   }`}
                 >
-                  {day}
+                  {nombre.slice(0, 3)}
                 </button>
               );
             })}
           </div>
+        )}
 
-          {/* Bottom Bar: Quick "Hoy" & Close */}
-          <div className="mt-3 pt-2 border-t-2 border-[#0e1c2e]/15 flex items-center justify-between text-[11px]">
-            <button
-              type="button"
-              onClick={handleSelectToday}
-              className="text-[#006a61] hover:underline font-bold flex items-center gap-1 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-xs">today</span>
-              <span>Ir a Hoy</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="text-gray-500 hover:text-[#0e1c2e] hover:underline cursor-pointer"
-            >
-              Cerrar
-            </button>
+        {vista === 'anios' && (
+          <div className="grid grid-cols-3 gap-1.5 py-1">
+            {Array.from({ length: 12 }, (_, i) => inicioDecada + i).map((y) => {
+              const bloqueado = anioFuera(y);
+              const elegido = leer(value)?.y === y;
+              return (
+                <button
+                  key={y}
+                  type="button"
+                  disabled={bloqueado}
+                  onClick={() => {
+                    setAnio(y);
+                    setVista('meses');
+                  }}
+                  className={`h-11 rounded-xl text-[13px] transition-colors ${
+                    elegido
+                      ? 'bg-[#006a61] text-white font-semibold'
+                      : bloqueado
+                        ? 'text-gray-300 cursor-default'
+                        : 'text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer'
+                  }`}
+                >
+                  {y}
+                </button>
+              );
+            })}
           </div>
+        )}
+
+        <div className="mt-2 pt-2 border-t border-[#eef0f5] flex items-center justify-between">
+          {permitirVacio ? (
+            <button
+              type="button"
+              onClick={() => elegir('')}
+              className="px-3 h-8 rounded-full text-xs font-semibold text-gray-500 hover:bg-[#f5f7fb] hover:text-[#ba1a1a] cursor-pointer transition-colors"
+            >
+              Borrar
+            </button>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            disabled={fueraDeRango(hoy)}
+            onClick={() => elegir(hoy)}
+            className="px-3 h-8 rounded-full text-xs font-semibold text-[#006a61] hover:bg-[#86f2e4]/35 cursor-pointer transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-default"
+          >
+            <span className="material-symbols-outlined text-sm">today</span>
+            Hoy
+          </button>
         </div>
-      )}
+      </Flotante>
     </div>
   );
 };

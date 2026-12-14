@@ -53,6 +53,7 @@ import { nuevoId } from '../utils/ids';
 import { leerLocalStorageLegado, mensajeOmitidas } from '../services/legado';
 import { pinCorrecto, pinesFijados } from '../utils/pin';
 import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
+import { avisar } from '../utils/dialogos';
 
 interface AppContextType {
   currentUser: Empleado | null;
@@ -191,7 +192,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!clean || unidadesMedida.includes(clean)) return;
     const res = guardar([{ tipo: 'upsert', tabla: 'unidades_medida', fila: { nombre: clean } }]);
     if (!res.ok) {
-      if (typeof window !== 'undefined') window.alert('No se pudo guardar. Intenta de nuevo.');
+      void avisar('No se pudo guardar. Intenta de nuevo.', { titulo: 'Algo falló', peligro: true });
       return;
     }
     setUnidadesMedida((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
@@ -264,7 +265,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const res = await migrarLegado(crudo);
           if (!res.ok) throw new Error(res.error || 'No se pudieron pasar los datos anteriores');
           const aviso = mensajeOmitidas(res.omitidas);
-          if (aviso) window.alert(aviso);
+          if (aviso) await avisar(aviso);
         } else {
           const res = await sembrar(semillaInicial());
           if (!res.ok) throw new Error(res.error || 'No se pudieron preparar los datos iniciales');
@@ -376,7 +377,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const ERROR_GUARDAR = 'No se pudo guardar. Intenta de nuevo.';
   const persistir = (ops: Operacion[]): boolean => guardar(ops).ok;
   const avisarError = () => {
-    if (typeof window !== 'undefined') window.alert(ERROR_GUARDAR);
+    void avisar(ERROR_GUARDAR, { titulo: 'Algo falló', peligro: true });
   };
   const auditar = (
     campos: Omit<AuditoriaLog, 'id' | 'empleado_id' | 'empleado_nombre' | 'creado_en'>,

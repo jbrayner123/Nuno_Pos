@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { estadoBanos, guardarCuentaBanos, olvidarCuentaBanos } from '../../services/banos';
 import { BASE_CAJA_POR_DEFECTO } from '../../utils/billetes';
 import { formatCOP } from '../../utils/formatters';
+import { confirmar } from '../../utils/dialogos';
 
 const card =
   'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
@@ -49,7 +50,14 @@ export const AjustesCuadre: React.FC = () => {
   };
 
   const desconectar = async () => {
-    if (!window.confirm('¿Desconectar la cuenta de Nuno-Baños? Los baños tendrán que escribirse a mano.')) return;
+    if (
+      !(await confirmar('Los baños tendrán que escribirse a mano en el cuadre.', {
+        titulo: '¿Desconectar Nuno-Baños?',
+        aceptar: 'Desconectar',
+        peligro: true,
+      }))
+    )
+      return;
     await olvidarCuentaBanos();
     setEstado(await estadoBanos());
     setMensaje(null);
