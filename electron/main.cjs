@@ -1,8 +1,10 @@
-const { app, BrowserWindow, shell, ipcMain, dialog, protocol, net } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, dialog, protocol, net, safeStorage } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { crearServicioDatos, registrarIpc } = require('./db/ipc.cjs');
 const { rutaDesdeUrl } = require('./db/imagenes.cjs');
+const { crearClienteBanos, registrarIpcBanos } = require('./banos.cjs');
+const { registrarIpcExcel } = require('./excel/ipc.cjs');
 
 // Las fotos guardadas en datos/imagenes/ se muestran con nuno-img://
 protocol.registerSchemesAsPrivileged([
@@ -117,6 +119,8 @@ app.whenReady().then(() => {
     return;
   }
   registrarIpc({ ipcMain, dialog, getVentana: () => mainWindow, servicio: servicioDatos });
+  registrarIpcBanos({ ipcMain, cliente: crearClienteBanos({ carpetaDatos, safeStorage }) });
+  registrarIpcExcel({ ipcMain, dialog, getVentana: () => mainWindow });
 
   protocol.handle('nuno-img', (request) => {
     const ruta = rutaDesdeUrl(carpetaDatos, request.url);

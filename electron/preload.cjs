@@ -16,6 +16,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
     exportarRespaldo: () => ipcRenderer.invoke('db:exportarRespaldo'),
     importarRespaldo: () => ipcRenderer.invoke('db:importarRespaldo'),
   },
+  banos: {
+    estado: () => ipcRenderer.invoke('banos:estado'),
+    guardarCuenta: (usuario, password) => ipcRenderer.invoke('banos:guardarCuenta', usuario, password),
+    olvidarCuenta: () => ipcRenderer.invoke('banos:olvidarCuenta'),
+    citas: (desde, hasta) => ipcRenderer.invoke('banos:citas', desde, hasta),
+  },
+  excel: {
+    exportarCuadres: (libro) => ipcRenderer.invoke('excel:exportarCuadres', libro),
+  },
   onMaximizeChange: (callback) => {
     const handler = (_event, isMax) => callback(isMax);
     ipcRenderer.on('window-maximized-state', handler);
