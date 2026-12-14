@@ -25,7 +25,9 @@ export const Buscador: React.FC<{
   onElegir: (p: Producto) => void;
   onEnter: (texto: string) => void;
   onProductoComun: () => void;
-}> = ({ productos, categorias, enTicket, cajaAbierta, estadoStock, texto, onTexto, onElegir, onEnter, onProductoComun }) => {
+  /** Solo cuando el panel de lo que más se vende está escondido: lo vuelve a mostrar. */
+  onMostrarRapidos?: () => void;
+}> = ({ productos, categorias, enTicket, cajaAbierta, estadoStock, texto, onTexto, onElegir, onEnter, onProductoComun, onMostrarRapidos }) => {
   const [categoria, setCategoria] = useState('all');
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
@@ -42,7 +44,7 @@ export const Buscador: React.FC<{
   return (
     <div ref={caja} className="relative z-30 shrink-0 bg-white rounded-[26px] shadow-sm p-3">
       <div className="flex flex-wrap gap-2.5 items-stretch">
-        <div className="relative flex-1 min-w-[240px]">
+        <div className="relative flex-1 min-w-[180px]">
           <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xl pointer-events-none">search</span>
           <input
             id="pos-buscar"
@@ -80,7 +82,7 @@ export const Buscador: React.FC<{
             setCategoria(v);
             setAbierto(true);
           }}
-          className="w-52"
+          className="w-44 xl:w-52"
           icon="pets"
           options={[{ value: 'all', label: 'Todas las categorías' }, ...categorias.map((c) => ({ value: c.id, label: c.nombre }))]}
         />
@@ -93,6 +95,18 @@ export const Buscador: React.FC<{
           <span className="material-symbols-outlined text-lg">post_add</span>
           Producto común
         </button>
+        {onMostrarRapidos && (
+          <button
+            type="button"
+            onClick={onMostrarRapidos}
+            title="Mostrar lo que más se vende"
+            aria-label="Mostrar lo que más se vende"
+            className="h-11 px-4 rounded-full bg-[#e6faf7] hover:bg-[#cdf5ef] text-[#00201d] text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+          >
+            <span className="material-symbols-outlined text-lg">right_panel_open</span>
+            Lo más vendido
+          </button>
+        )}
       </div>
 
       {abierto && (texto.trim() !== '' || categoria !== 'all') && (

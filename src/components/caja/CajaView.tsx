@@ -1,4 +1,5 @@
-// Pantalla de Caja: buscador y botones de lo que más se vende a la izquierda, el ticket a la derecha.
+// Pantalla de Caja: buscador y ticket como protagonistas; a la derecha, lo que más se vende
+// en un panel que se puede agrandar, achicar o esconder (como el de la Agenda).
 // Cada parte vive en ./partes para que este archivo solo las junte.
 import React, { useEffect, useRef, useState } from 'react';
 import type { Producto, Venta } from '../../types';
@@ -13,6 +14,7 @@ import { Recibo } from './partes/Recibo';
 import { Ticket } from './partes/Ticket';
 import { VentasDelDia } from './partes/VentasDelDia';
 import { pitido } from './partes/sonido';
+import { ResizableSplit } from '../common/ResizableSplit';
 import { articulos, descuentoLinea, totalesDe } from './partes/tipos';
 import { usarCuentas } from './partes/usarCuentas';
 import { usarLector } from './partes/usarLector';
@@ -36,6 +38,27 @@ const usarAlto = () => {
   return { ref, alto };
 };
 
+/** Si el panel de lo que más se vende está visible; se recuerda entre sesiones. */
+const usarPanelRapidos = () => {
+  const [visible, setVisible] = useState(() => {
+    try {
+      return localStorage.getItem('nuno_caja_rapidos') !== 'oculto';
+    } catch {
+      return true;
+    }
+  });
+  const cambiar = () =>
+    setVisible((v) => {
+      try {
+        localStorage.setItem('nuno_caja_rapidos', v ? 'oculto' : 'visible');
+      } catch {
+        // sin almacenamiento: solo dura esta sesión
+      }
+      return !v;
+    });
+  return { visible, cambiar };
+};
+
 export const CajaView: React.FC = () => {
   const { productos, categorias, clientes, mascotas, ventas, turnoActual, registrarVenta, currentUser, getStockStatus, getClienteSaldoFiado } = useApp();
   const cajaAbierta = turnoActual?.estado === 'abierto';
@@ -43,6 +66,7 @@ export const CajaView: React.FC = () => {
   const c = usarCuentas();
   const { cuenta } = c;
   const { ref, alto } = usarAlto();
+  const panel = usarPanelRapidos();
 
   const [texto, setTexto] = useState('');
   const [ventana, setVentana] = useState<Ventanita>(null);
@@ -126,40 +150,35 @@ export const CajaView: React.FC = () => {
     return null;
   };
 
-  return (
-    <div ref={ref} className="font-body flex flex-col lg:flex-row gap-4 lg:h-[var(--alto)]" style={{ ['--alto' as string]: `${alto}px` }}>
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-4">
-        {!cajaAbierta && (
-          <div className="anim-subir shrink-0 rounded-[22px] bg-[#ffdad6] text-[#93000a] px-4 py-3 flex flex-wrap items-center gap-3">
-            <span className="material-symbols-outlined text-2xl">lock</span>
-            <div className="flex-1 min-w-[200px]">
-              <p className="font-bold text-sm">La caja está cerrada</p>
-              <p className="text-xs">Para vender, primero ábrela con la plata con la que empiezas el día.</p>
-            </div>
-            <button type="button" onClick={() => window.dispatchEvent(new Event('nuno:abrir-caja'))} className="h-10 px-4 rounded-full bg-[#93000a] hover:bg-[#6e0007] text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer">
-              <span className="material-symbols-outlined text-lg">lock_open</span>
-              Abrir caja
-            </button>
+  const principal = (
+    <div className="h-full min-w-0 min-h-0 flex flex-col gap-4">
+      {!cajaAbierta && (
+        <div className="anim-subir shrink-0 rounded-[22px] bg-[#ffdad6] text-[#93000a] px-4 py-3 flex flex-wrap items-center gap-3">
+          <span className="material-symbols-outlined text-2xl">lock</span>
+          <div className="flex-1 min-w-[200px]">
+            <p className="font-bold text-sm">La caja está cerrada</p>
+            <p className="text-xs">Para vender, primero ábrela con la plata con la que empiezas el día.</p>
           </div>
-        )}
-        <Buscador
-          productos={productos}
-          categorias={categorias}
-          enTicket={enTicket}
-          cajaAbierta={!!cajaAbierta}
-          estadoStock={getStockStatus}
-          texto={texto}
-          onTexto={setTexto}
-          onElegir={(p) => agregar(p)}
-          onEnter={procesarCodigo}
-          onProductoComun={() => (cajaAbierta ? setVentana('comun') : pedirAbrirCaja())}
-        />
-        <div className="flex-1 min-h-[280px]">
-          <Rapidos productos={productos} ventas={ventas} categorias={categorias} enTicket={enTicket} onElegir={(p) => agregar(p)} />
+          <button type="button" onClick={() => window.dispatchEvent(new Event('nuno:abrir-caja'))} className="h-10 px-4 rounded-full bg-[#93000a] hover:bg-[#6e0007] text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer">
+            <span className="material-symbols-outlined text-lg">lock_open</span>
+            Abrir caja
+          </button>
         </div>
-      </div>
-
-      <div className="lg:w-[430px] shrink-0 min-h-[560px] lg:min-h-0">
+      )}
+      <Buscador
+        productos={productos}
+        categorias={categorias}
+        enTicket={enTicket}
+        cajaAbierta={!!cajaAbierta}
+        estadoStock={getStockStatus}
+        texto={texto}
+        onTexto={setTexto}
+        onElegir={(p) => agregar(p)}
+        onEnter={procesarCodigo}
+        onProductoComun={() => (cajaAbierta ? setVentana('comun') : pedirAbrirCaja())}
+        onMostrarRapidos={panel.visible ? undefined : panel.cambiar}
+      />
+      <div className="flex-1 min-h-[560px] lg:min-h-0">
         <Ticket
           c={c}
           clientes={clientes}
@@ -174,6 +193,26 @@ export const CajaView: React.FC = () => {
           onVentasDelDia={() => setVentana('ventas')}
         />
       </div>
+    </div>
+  );
+
+  return (
+    <div ref={ref} className="font-body lg:h-[var(--alto)]" style={{ ['--alto' as string]: `${alto}px` }}>
+      <ResizableSplit
+        storageKey="nuno_caja_rapidos_ancho"
+        defaultRightWidth={340}
+        minRightWidth={240}
+        minLeftWidth={640}
+        className="h-full"
+        left={principal}
+        right={
+          panel.visible ? (
+            <div className="h-full min-h-[280px]">
+              <Rapidos productos={productos} ventas={ventas} categorias={categorias} enTicket={enTicket} onElegir={(p) => agregar(p)} onEsconder={panel.cambiar} />
+            </div>
+          ) : null
+        }
+      />
 
       {(ventana === 'cobrar' || ventana === 'clienteFiado') && (
         <Cobrar

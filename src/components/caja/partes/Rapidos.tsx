@@ -25,15 +25,30 @@ export const Rapidos: React.FC<{
   categorias: Categoria[];
   enTicket: (id: string) => number;
   onElegir: (p: Producto) => void;
-}> = ({ productos, ventas, categorias, enTicket, onElegir }) => {
+  /** Esconde el panel para que el ticket tenga todo el espacio. */
+  onEsconder?: () => void;
+}> = ({ productos, ventas, categorias, enTicket, onElegir, onEsconder }) => {
   const lista = useMemo(() => masVendidos(productos, ventas, 12), [productos, ventas]);
   const colorDe = (p: Producto) => p.color_etiqueta || categorias.find((c) => c.id === p.categoria_id)?.color_etiqueta || '#fbcfe8';
 
   return (
     <section className="h-full min-h-0 bg-white rounded-[26px] shadow-sm p-4 flex flex-col gap-3">
-      <div className="flex items-baseline justify-between">
-        <h3 className="font-display font-bold text-base text-[#0e1c2e]">Lo que más se vende</h3>
-        <span className="text-xs text-gray-500">Toca uno para agregarlo</span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-display font-bold text-base text-[#0e1c2e]">Lo que más se vende</h3>
+          <p className="text-xs text-gray-500">Toca uno para agregarlo</p>
+        </div>
+        {onEsconder && (
+          <button
+            type="button"
+            onClick={onEsconder}
+            title="Esconder este panel (el ticket se ve más grande)"
+            aria-label="Esconder lo que más se vende"
+            className="shrink-0 w-9 h-9 rounded-full hover:bg-[#f5f7fb] flex items-center justify-center text-[#0e1c2e] cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-xl">right_panel_close</span>
+          </button>
+        )}
       </div>
       {lista.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center gap-1 text-gray-500">
