@@ -89,3 +89,88 @@ test('olvidar la cuenta borra el archivo', async () => {
   c.olvidarCuenta();
   assert.equal(c.estado().configurado, false);
 });
+
+// Servidor falso con funciones de escritura
+const servidorCitas = ({ responderRpc }) => {
+  const llamadas = [];
+  let tokenVigente = 'tok-1';
+  const fetchFn = async (url, opciones) => {
+    llamadas.push({ url, opciones });
+    const cuerpo = JSON.parse(opciones.body || '{}');
+    const responder = (status, datos) => ({ ok: status < 400, status, json: async () => datos });
+    if (url.includes('/auth/v1/token')) return responder(200, { access_token: tokenVigente, expires_in: 3600 });
+    if (opciones.headers.Authorization !== `Bearer ${tokenVigente}`) return responder(401, { message: 'JWT expired' });
+    if (url.includes('/rest/v1/service_types')) return responder(200, [{ id: 'a', name: 'Baño' }, { id: 'b', name: 'Corte' }]);
+    const nombre = url.split('/rpc/')[1];
+    return responderRpc(nombre, cuerpo, responder);
+  };
+  return { fetchFn, llamadas, vencerSesion: () => (tokenVigente = 'tok-2') };
+};
+
+const conectado = async (servidor) => {
+  const c = crearClienteBanos({ carpetaDatos: carpetaTemporal(), safeStorage, fetchFn: servidor.fetchFn });
+  await c.guardarCuenta('cajapos', 'secreta');
+  return c;
+};
+
+test('crear cita: llama create_appointment y devuelve el id', async () => {
+  const s = servidorCitas({ responderRpc: (n, _c, r) => (n === 'create_appointment' ? r(200, 'cita-9') : r(404, {})) });
+  const c = await conectado(s);
+  const res = await c.rpc('create_appointment', { p_pet_id: 'p1', p_price: 40000 });
+  assert.deepEqual(res, { ok: true, datos: 'cita-9' });
+});
+
+test('solo se permiten las funciones de la lista', async () => {
+  const s = servidorCitas({ responderRpc: (_n, _c, r) => r(200, null) });
+  const c = await conectado(s);
+  const res = await c.rpc('admin_delete_user', { p_user_id: 'x' });
+  assert.equal(res.ok, false);
+  assert.ok(!s.llamadas.some((l) => l.url.includes('admin_delete_user')));
+});
+
+test('cruce de horario: se avisa con la mascota y la hora', async () => {
+  const s = servidorCitas({
+    responderRpc: (_n, _c, r) => r(400, { code: 'P0001', message: 'cruce:Luna|1765551600|1765555200' }),
+  });
+  const c = await conectado(s);
+  const res = await c.rpc('create_appointment', {});
+  assert.equal(res.ok, false);
+  assert.equal(res.cruce.mascota, 'Luna');
+  assert.equal(res.cruce.inicio, new Date(1765551600 * 1000).toISOString());
+});
+
+test('los mensajes propios de Nuno-Baños se muestran tal cual', async () => {
+  const s = servidorCitas({
+    responderRpc: (_n, _c, r) => r(400, { code: 'P0001', message: 'Max está en baño. Pásala a "Listo" antes.' }),
+  });
+  const c = await conectado(s);
+  const res = await c.rpc('set_appointment_status', { p_id: '1', p_status: 'in_bath' });
+  assert.equal(res.error, 'Max está en baño. Pásala a "Listo" antes.');
+});
+
+test('un error al crear NO se repite (para no duplicar citas); la sesión vencida sí', async () => {
+  let intentos = 0;
+  const s = servidorCitas({
+    responderRpc: (_n, _c, r) => {
+      intentos += 1;
+      return r(500, { message: 'falla' });
+    },
+  });
+  const c = await conectado(s);
+  await c.rpc('create_appointment', {});
+  assert.equal(intentos, 1);
+
+  intentos = 0;
+  const s2 = servidorCitas({ responderRpc: (_n, _c, r) => (intentos++, r(200, 'ok')) });
+  const c2 = await conectado(s2);
+  s2.vencerSesion();
+  const res = await c2.rpc('create_appointment', {});
+  assert.deepEqual(res, { ok: true, datos: 'ok' });
+  assert.equal(intentos, 1);
+});
+
+test('trae la lista de servicios de Nuno-Baños', async () => {
+  const s = servidorCitas({ responderRpc: (_n, _c, r) => r(404, {}) });
+  const c = await conectado(s);
+  assert.deepEqual(await c.servicios(), { ok: true, servicios: ['Baño', 'Corte'] });
+});

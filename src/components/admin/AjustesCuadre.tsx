@@ -97,8 +97,9 @@ export const AjustesCuadre: React.FC = () => {
       <section className={`${card} p-5 flex flex-col gap-4`}>
         {titulo('shower', 'Conexión con Nuno-Baños')}
         <p className="text-sm text-gray-500 leading-relaxed">
-          La caja solo <strong>lee</strong> los baños terminados para el cuadre. Usa una cuenta de trabajadora creada en Nuno-Baños (por
-          ejemplo <em>cajapos</em>). Necesita internet.
+          Con esta cuenta la <strong>Agenda</strong> del POS y Nuno-Baños son una sola: las citas se crean, mueven y cancelan en los dos
+          lados, y el cuadre suma los baños terminados. Usa una cuenta de trabajadora creada en Nuno-Baños (por ejemplo{' '}
+          <em>cajapos</em>). Necesita internet.
         </p>
         {estado.configurado ? (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#d8f5ef] text-[#00513f] px-4 py-3 text-sm">

@@ -1,7 +1,9 @@
-// Conexión de SOLO LECTURA con Nuno-Baños (su base de datos está en Supabase).
+// Conexión con Nuno-Baños (su base de datos está en Supabase).
 // La caja entra con una cuenta de trabajadora de Nuno-Baños (por ejemplo "cajapos")
-// y pide los baños de un día con la misma función que usa esa app: get_appointments.
-// No escribe nada en Nuno-Baños.
+// y usa las MISMAS funciones que usa esa app: get_appointments para leer, y
+// create_appointment / update_appointment / set_appointment_status para que la
+// Agenda del POS y Nuno-Baños sean una sola agenda. Solo se permiten las
+// funciones de la lista RPC_PERMITIDAS.
 //
 // La contraseña se guarda cifrada con la protección de Windows (safeStorage) en
 // datos/banos-cuenta.json. Ese archivo NO entra en las copias de seguridad.
@@ -22,16 +24,50 @@ const correoDe = (usuario) => {
   return u.includes('@') ? u : `${u}@${DOMINIO_CORREO}`;
 };
 
-const mensajeError = (status, cuerpo) => {
+// Funciones de Nuno-Baños que el POS puede llamar (nada más)
+const RPC_PERMITIDAS = new Set([
+  'get_appointments',
+  'search_pets',
+  'client_pets',
+  'find_client_by_phone',
+  'create_client_with_pet',
+  'add_pet_to_client',
+  'create_appointment',
+  'update_appointment',
+  'set_appointment_status',
+  'breed_minutes',
+]);
+
+// Las funciones de Nuno-Baños avisan un cruce de horario así: 'cruce:Luna|inicio|fin'
+const leerCruce = (mensaje) => {
+  const m = /^cruce:(.*)\|(\d+)\|(\d+)$/.exec(String(mensaje || '').trim());
+  if (!m) return null;
+  return { mascota: m[1], inicio: new Date(Number(m[2]) * 1000).toISOString(), fin: new Date(Number(m[3]) * 1000).toISOString() };
+};
+
+const errorCon = (mensaje, extra = {}) => Object.assign(new Error(mensaje), extra);
+
+const mensajeError = (status, cuerpo, esFuncion) => {
+  if (esFuncion && cuerpo && typeof cuerpo.message === 'string') {
+    if (leerCruce(cuerpo.message)) return 'Ese horario se cruza con otra cita.';
+    // P0001 = mensajes propios de Nuno-Baños, ya escritos en español claro
+    if (cuerpo.code === 'P0001') return cuerpo.message;
+  }
   const texto = JSON.stringify(cuerpo || {}).toLowerCase();
   if (status === 400 && texto.includes('invalid')) return 'Usuario o contraseña de Nuno-Baños incorrectos.';
   if (texto.includes('not confirmed')) return 'La cuenta de Nuno-Baños no está confirmada.';
   if (status === 401 || status === 403 || texto.includes('permiso') || texto.includes('staff'))
-    return 'Esa cuenta no tiene permiso para ver los baños. Revisa que sea una trabajadora activa en Nuno-Baños.';
+    return 'Esa cuenta no tiene permiso en Nuno-Baños. Revisa que sea una trabajadora activa.';
   return `Nuno-Baños respondió con un error (${status}).`;
 };
 
-const crearClienteBanos = ({ carpetaDatos, safeStorage, fetchFn = globalThis.fetch, url = SUPABASE_URL, clave = SUPABASE_KEY }) => {
+const crearClienteBanos = ({
+  carpetaDatos,
+  safeStorage,
+  fetchFn = (...args) => globalThis.fetch(...args),
+  url = SUPABASE_URL,
+  clave = SUPABASE_KEY,
+}) => {
   const ruta = path.join(carpetaDatos, ARCHIVO);
   let sesion = null; // { token, vence }
 
@@ -69,7 +105,7 @@ const crearClienteBanos = ({ carpetaDatos, safeStorage, fetchFn = globalThis.fet
         signal: AbortSignal.timeout(15000),
       });
     } catch {
-      throw new Error('No hay conexión con Nuno-Baños. Revisa el internet o escribe el total de baños a mano.');
+      throw errorCon('No hay conexión con Nuno-Baños. Revisa el internet.', { sinRed: true });
     }
     let datos = null;
     try {
@@ -77,7 +113,14 @@ const crearClienteBanos = ({ carpetaDatos, safeStorage, fetchFn = globalThis.fet
     } catch {
       datos = null;
     }
-    if (!res.ok) throw new Error(mensajeError(res.status, datos));
+    if (!res.ok) {
+      const esFuncion = camino.startsWith('/rest/');
+      throw errorCon(mensajeError(res.status, datos, esFuncion), {
+        status: res.status,
+        cruce: esFuncion && datos ? leerCruce(datos.message) : null,
+        sesionVencida: res.status === 401 || /jwt/i.test(JSON.stringify(datos || {})),
+      });
+    }
     return datos;
   };
 
@@ -124,20 +167,45 @@ const crearClienteBanos = ({ carpetaDatos, safeStorage, fetchFn = globalThis.fet
       return { ok: true };
     },
 
-    // Citas de Nuno-Baños entre dos instantes (ISO)
-    async citas(desde, hasta) {
+    // Llama una función permitida de Nuno-Baños. Si la sesión venció se entra
+    // de nuevo y se repite UNA vez (solo en ese caso, para no crear citas dobles).
+    async rpc(nombre, params = {}) {
+      if (!RPC_PERMITIDAS.has(nombre)) return { ok: false, error: 'Esa acción no está permitida desde el POS.' };
+      const camino = `/rest/v1/rpc/${nombre}`;
       try {
-        let t = await token();
         let datos;
         try {
-          datos = await pedir('/rest/v1/rpc/get_appointments', { token: t, cuerpo: { p_from: desde, p_to: hasta } });
+          datos = await pedir(camino, { token: await token(), cuerpo: params });
         } catch (err) {
-          // La sesión pudo vencer: se intenta una vez más con sesión nueva
+          if (!err.sesionVencida) throw err;
           sesion = null;
-          t = await token();
-          datos = await pedir('/rest/v1/rpc/get_appointments', { token: t, cuerpo: { p_from: desde, p_to: hasta } });
+          datos = await pedir(camino, { token: await token(), cuerpo: params });
         }
-        return { ok: true, citas: Array.isArray(datos) ? datos : [] };
+        return { ok: true, datos };
+      } catch (err) {
+        return { ok: false, error: err.message, cruce: err.cruce || null, sinRed: Boolean(err.sinRed) };
+      }
+    },
+
+    // Citas de Nuno-Baños entre dos instantes (ISO)
+    async citas(desde, hasta) {
+      const res = await this.rpc('get_appointments', { p_from: desde, p_to: hasta });
+      return res.ok ? { ok: true, citas: Array.isArray(res.datos) ? res.datos : [] } : { ok: false, error: res.error };
+    },
+
+    // Lista de servicios ("Baño", "Baño y corte"...) que usa Nuno-Baños al agendar
+    async servicios() {
+      const camino = '/rest/v1/service_types?select=id,name&order=created_at';
+      try {
+        let datos;
+        try {
+          datos = await pedir(camino, { metodo: 'GET', token: await token() });
+        } catch (err) {
+          if (!err.sesionVencida) throw err;
+          sesion = null;
+          datos = await pedir(camino, { metodo: 'GET', token: await token() });
+        }
+        return { ok: true, servicios: Array.isArray(datos) ? datos.map((d) => String(d.name)) : [] };
       } catch (err) {
         return { ok: false, error: err.message };
       }
@@ -150,6 +218,8 @@ const registrarIpcBanos = ({ ipcMain, cliente }) => {
   ipcMain.handle('banos:guardarCuenta', (_e, usuario, password) => cliente.guardarCuenta(usuario, password));
   ipcMain.handle('banos:olvidarCuenta', () => cliente.olvidarCuenta());
   ipcMain.handle('banos:citas', (_e, desde, hasta) => cliente.citas(desde, hasta));
+  ipcMain.handle('banos:rpc', (_e, nombre, params) => cliente.rpc(String(nombre), params && typeof params === 'object' ? params : {}));
+  ipcMain.handle('banos:servicios', () => cliente.servicios());
 };
 
-module.exports = { crearClienteBanos, registrarIpcBanos, correoDe };
+module.exports = { crearClienteBanos, registrarIpcBanos, correoDe, leerCruce, RPC_PERMITIDAS };

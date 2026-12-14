@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     guardarCuenta: (usuario, password) => ipcRenderer.invoke('banos:guardarCuenta', usuario, password),
     olvidarCuenta: () => ipcRenderer.invoke('banos:olvidarCuenta'),
     citas: (desde, hasta) => ipcRenderer.invoke('banos:citas', desde, hasta),
+    rpc: (nombre, params) => ipcRenderer.invoke('banos:rpc', nombre, params),
+    servicios: () => ipcRenderer.invoke('banos:servicios'),
   },
   excel: {
     exportarCuadres: (libro) => ipcRenderer.invoke('excel:exportarCuadres', libro),

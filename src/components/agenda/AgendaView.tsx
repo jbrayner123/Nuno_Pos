@@ -8,6 +8,9 @@ import { NeoTimePicker } from '../common/NeoTimePicker';
 import { NeoSelect } from '../common/NeoSelect';
 import { ResizableSplit } from '../common/ResizableSplit';
 import { avisar } from '../../utils/dialogos';
+import { usarAgendaBanos } from './usarAgendaBanos';
+import { NuevaCitaBanos, GestionCitaBanos } from './CitasBanosModales';
+import { ETIQUETA_ESTADO_BANOS, type CitaVista } from '../../utils/agendaBanos';
 
 const formatLocalDate = (d: Date = new Date()): string => {
   const y = d.getFullYear();
@@ -137,6 +140,29 @@ export const AgendaView: React.FC = () => {
 
   const currentWeekDays = getWeekDays(selectedDate);
 
+  // Citas de Nuno-Baños del mes visible (con una semana de margen) y de la semana elegida
+  const rangoDesde = (() => {
+    const d = formatLocalDate(new Date(currentYear, currentMonth, -6));
+    return currentWeekDays[0].dateStr < d ? currentWeekDays[0].dateStr : d;
+  })();
+  const rangoHasta = (() => {
+    const d = formatLocalDate(new Date(currentYear, currentMonth + 1, 7));
+    return currentWeekDays[6].dateStr > d ? currentWeekDays[6].dateStr : d;
+  })();
+  const banos = usarAgendaBanos(rangoDesde, rangoHasta);
+  const [nuevaBanos, setNuevaBanos] = useState<{ fecha: string; hora: string } | null>(null);
+  const [gestionBanos, setGestionBanos] = useState<CitaVista | null>(null);
+
+  // Una sola agenda: las citas de Nuno-Baños y las que quedaron guardadas solo en el POS
+  const todas: CitaVista[] = [
+    ...citas.map((c) => ({ ...c, origen: 'pos' as const })),
+    ...(banos.conectada ? banos.citas : []),
+  ];
+  const abrirCita = (c: CitaVista) => {
+    if (c.origen === 'banos') setGestionBanos(c);
+    else setManageCita(c);
+  };
+
   // Hourly slots for Day View (08:00 - 18:00)
   const HOURS_OF_DAY = [
     '08:00',
@@ -153,7 +179,7 @@ export const AgendaView: React.FC = () => {
   ];
 
   // Appointments on selected date sorted by hour
-  const citasDelDia = citas
+  const citasDelDia = todas
     .filter((c) => c.fecha === selectedDate)
     .sort((a, b) => a.hora.localeCompare(b.hora));
 
@@ -277,6 +303,10 @@ export const AgendaView: React.FC = () => {
   };
 
   const handleOpenAdd = (date?: string, hora?: string) => {
+    if (banos.conectada) {
+      setNuevaBanos({ fecha: date || selectedDate, hora: hora || '10:00' });
+      return;
+    }
     setCitaFecha(date || selectedDate);
     setCitaHora(hora || '10:00');
     setServiciosSeleccionados(['Baño Completo']);
@@ -414,11 +444,13 @@ export const AgendaView: React.FC = () => {
     setNuevoCliPets([{ nombre: '', especie: 'perro', raza: '' }]);
   };
 
-  const getClientName = (cliId: string) => {
-    return clientes.find((c) => c.id === cliId)?.nombre_completo || 'Cliente';
+  const getClientName = (cliId: string, c?: CitaVista) => {
+    if (c?.remoto) return c.remoto.cliente;
+    return clientes.find((x) => x.id === cliId)?.nombre_completo || 'Cliente';
   };
 
-  const getPetName = (c: Cita) => {
+  const getPetName = (c: CitaVista | Cita) => {
+    if ('remoto' in c && c.remoto) return c.remoto.raza ? `${c.remoto.mascota} (${c.remoto.raza})` : c.remoto.mascota;
     const masc = mascotas.find((m) => m.id === c.mascota_id);
     if (masc) return `${masc.nombre} (${masc.raza})`;
     return 'Mascota';
@@ -461,7 +493,7 @@ export const AgendaView: React.FC = () => {
 
   const renderTimeGrid = (days: typeof currentWeekDays) => {
     const dayCitasMap = days.map((d) =>
-      citas.filter((c) => c.fecha === d.dateStr).sort((a, b) => a.hora.localeCompare(b.hora))
+      todas.filter((c) => c.fecha === d.dateStr).sort((a, b) => a.hora.localeCompare(b.hora))
     );
     const allCitas = dayCitasMap.flat();
     const startHour = Math.min(8, ...allCitas.map((c) => Math.floor(toMinutes(c.hora) / 60)));
@@ -568,7 +600,7 @@ export const AgendaView: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setManageCita(c);
+                          abrirCita(c);
                         }}
                         className={`absolute rounded-xl border-l-4 px-2.5 py-1.5 text-left overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer ${
                           c.estado === 'cancelada' || c.estado === 'no_asistio' ? 'opacity-50' : ''
@@ -633,7 +665,7 @@ export const AgendaView: React.FC = () => {
             .padStart(2, '0')}`;
           const isSelected = selectedDate === dateStr;
           const isToday = dateStr === todayStr;
-          const dayCitas = citas
+          const dayCitas = todas
             .filter((c) => c.fecha === dateStr)
             .sort((a, b) => a.hora.localeCompare(b.hora));
 
@@ -707,6 +739,35 @@ export const AgendaView: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
+                {banos.conectada !== null && (
+                  <button
+                    type="button"
+                    onClick={banos.recargar}
+                    title={
+                      !banos.conectada
+                        ? 'La Agenda está guardando solo en este computador. Conecta Nuno-Baños en Administración.'
+                        : banos.error
+                          ? `${banos.error} Toca para intentar de nuevo.`
+                          : `Conectada con Nuno-Baños${
+                              banos.actualizadoEn
+                                ? ` · actualizada a las ${banos.actualizadoEn.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`
+                                : ''
+                            }. Toca para actualizar.`
+                    }
+                    className={`h-8 px-3 rounded-full text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      !banos.conectada
+                        ? 'bg-[#f5f7fb] text-gray-500 hover:bg-[#eef1f7]'
+                        : banos.error
+                          ? 'bg-[#ffdad6] text-[#93000a] hover:bg-[#ffc9c3]'
+                          : 'bg-[#86f2e4]/30 text-[#006a61] hover:bg-[#86f2e4]/50'
+                    }`}
+                  >
+                    <span className={`material-symbols-outlined text-base ${banos.cargando ? 'animate-spin' : ''}`}>
+                      {!banos.conectada ? 'cloud_off' : banos.error ? 'sync_problem' : banos.cargando ? 'progress_activity' : 'cloud_done'}
+                    </span>
+                    {!banos.conectada ? 'Solo este equipo' : banos.error ? 'Sin conexión' : 'Nuno-Baños'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={goToday}
@@ -784,7 +845,7 @@ export const AgendaView: React.FC = () => {
                   const isSelected = selectedDate === dateStr;
                   const isToday = dateStr === todayStr;
                   const inWeek = viewMode === 'semana' && currentWeekDays.some((w) => w.dateStr === dateStr);
-                  const hasCitas = citas.some((c) => c.fecha === dateStr);
+                  const hasCitas = todas.some((c) => c.fecha === dateStr && c.estado !== 'cancelada');
 
                   return (
                     <div
@@ -1570,15 +1631,37 @@ export const AgendaView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {nuevaBanos && (
+        <NuevaCitaBanos
+          fecha={nuevaBanos.fecha}
+          hora={nuevaBanos.hora}
+          servicios={banos.servicios}
+          onCerrar={() => setNuevaBanos(null)}
+          onGuardada={() => {
+            setSelectedDate(nuevaBanos.fecha);
+            setNuevaBanos(null);
+            banos.recargar();
+          }}
+        />
+      )}
+      {gestionBanos && (
+        <GestionCitaBanos
+          cita={gestionBanos}
+          servicios={banos.servicios}
+          onCerrar={() => setGestionBanos(null)}
+          onCambio={banos.recargar}
+        />
+      )}
     </div>
   );
 
-  function renderCitaCard(c: Cita) {
+  function renderCitaCard(c: CitaVista) {
     return (
       <article
         key={c.id}
-        onClick={() => setManageCita(c)}
-        title="Toca para cambiar el estado"
+        onClick={() => abrirCita(c)}
+        title="Toca para ver o cambiar la cita"
         className="flex items-center gap-3 p-3 rounded-2xl bg-[#f8fafc] hover:bg-white hover:shadow-md transition-all cursor-pointer"
       >
         <div
@@ -1600,14 +1683,25 @@ export const AgendaView: React.FC = () => {
             {c.hora} · {getPetName(c)}
           </p>
           <p className="text-[11px] text-gray-400 truncate">
-            {getClientName(c.cliente_id)}
-            {c.fecha === todayStr && telVisible(c.cliente_id) && (
-              <span className="text-[#006a61]"> · {clientes.find((x) => x.id === c.cliente_id)?.telefono}</span>
-            )}
+            {getClientName(c.cliente_id, c)}
+            {c.remoto
+              ? c.remoto.telefono && <span className="text-[#006a61]"> · {c.remoto.telefono}</span>
+              : c.fecha === todayStr &&
+                telVisible(c.cliente_id) && (
+                  <span className="text-[#006a61]"> · {clientes.find((x) => x.id === c.cliente_id)?.telefono}</span>
+                )}
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-white text-[10px] font-semibold px-2.5 py-1 text-[#006a61] shadow-sm">
-          {ESTADO_LABEL[c.estado] || c.estado}
+        <span className="shrink-0 flex flex-col items-end gap-1">
+          <span className="rounded-full bg-white text-[10px] font-semibold px-2.5 py-1 text-[#006a61] shadow-sm">
+            {c.remoto ? ETIQUETA_ESTADO_BANOS[c.remoto.estado] : ESTADO_LABEL[c.estado] || c.estado}
+          </span>
+          {banos.conectada && c.origen === 'pos' && (
+            <span className="text-[9px] font-semibold text-gray-400" title="Cita vieja guardada solo en este computador">
+              Solo POS
+            </span>
+          )}
+          {c.remoto?.porConfirmar && <span className="text-[9px] font-semibold text-[#8a6a00]">Por confirmar</span>}
         </span>
       </article>
     );

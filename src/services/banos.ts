@@ -1,4 +1,4 @@
-// Puente con la conexión de solo lectura a Nuno-Baños (electron/banos.cjs).
+// Puente con la conexión a Nuno-Baños (electron/banos.cjs).
 import type { CitaNunoBanos } from '../utils/cuadre';
 
 interface ApiBanos {
@@ -6,6 +6,22 @@ interface ApiBanos {
   guardarCuenta: (usuario: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   olvidarCuenta: () => Promise<{ ok: boolean }>;
   citas: (desde: string, hasta: string) => Promise<{ ok: boolean; citas?: CitaNunoBanos[]; error?: string }>;
+  rpc: (nombre: string, params: Record<string, unknown>) => Promise<RespuestaRpc>;
+  servicios: () => Promise<{ ok: boolean; servicios?: string[]; error?: string }>;
+}
+
+export interface CruceBanos {
+  mascota: string;
+  inicio: string;
+  fin: string;
+}
+
+export interface RespuestaRpc<T = unknown> {
+  ok: boolean;
+  datos?: T;
+  error?: string;
+  cruce?: CruceBanos | null;
+  sinRed?: boolean;
 }
 
 const api = (): ApiBanos | null => {
@@ -36,6 +52,16 @@ export const olvidarCuentaBanos = async () => {
 export const citasBanos = async (desde: string, hasta: string) => {
   const a = api();
   return a ? a.citas(desde, hasta) : SIN_APP;
+};
+
+export const rpcBanos = async <T = unknown>(nombre: string, params: Record<string, unknown> = {}): Promise<RespuestaRpc<T>> => {
+  const a = api();
+  return a ? ((await a.rpc(nombre, params)) as RespuestaRpc<T>) : { ok: false, error: SIN_APP.error };
+};
+
+export const serviciosBanos = async (): Promise<{ ok: boolean; servicios?: string[]; error?: string }> => {
+  const a = api();
+  return a ? a.servicios() : { ok: false, error: SIN_APP.error };
 };
 
 // Excel

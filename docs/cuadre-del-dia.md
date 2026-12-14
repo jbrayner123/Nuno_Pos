@@ -61,13 +61,25 @@ Muestra ventas, baños, ingreso total, días que no cuadraron y gráficas. Al pa
 
 Ten en cuenta:
 
-- La caja **solo lee** los baños. No cambia nada en Nuno-Baños.
+- Con la cuenta conectada, la **Agenda** del POS trabaja directo sobre Nuno-Baños (ver la sección 8).
 - La contraseña se guarda **cifrada** en ese computador (`datos/banos-cuenta.json`) y **no** va en las copias de seguridad.
 - Necesita internet. Sin conexión, el total de baños se escribe a mano en el cuadre.
+
+## 8. Agenda conectada con Nuno-Baños
+
+Cuando Nuno-Baños está conectado, la Agenda del POS y la de Nuno-Baños son **una sola**:
+
+- Se ven las citas de Nuno-Baños (también las que se agendan desde el celular o la página web). Se actualiza sola cada 30 segundos.
+- **Agendar cita** busca la mascota en Nuno-Baños por su nombre, el del dueño o el teléfono. Si no está, se guarda ahí como cliente nuevo.
+- Varias mascotas se agendan una detrás de la otra, porque se baña una a la vez. La duración sale de la raza (o 1 hora).
+- Si el horario se cruza con otro baño, la app avisa y deja **Agendar igual**.
+- Al tocar una cita se puede pasar a **En baño** o **Listo**, cambiar día, hora o precio, o cancelarla con el motivo.
+- Arriba aparece **Nuno-Baños** (conectada), **Sin conexión** (se ve lo último que se trajo) o **Solo este equipo** (sin cuenta: la Agenda guarda en el computador, como antes).
+- Las citas viejas que solo estaban en el POS siguen ahí, marcadas **Solo POS**.
 
 ## Para quien programa
 
 - Cálculo: `src/utils/cuadre.ts`. Historial: `src/utils/historial.ts`. Pruebas en `src/utils/cuadre.test.ts`.
 - Excel: el libro se arma en `src/utils/excelCuadre.ts` y se escribe en `electron/excel/xlsx.cjs`, con gráficas nativas y sin librerías nuevas.
-- Nuno-Baños: `electron/banos.cjs` usa la función `get_appointments` de su Supabase, con sesión de trabajadora.
+- Nuno-Baños: `electron/banos.cjs` entra con sesión de trabajadora y solo puede llamar las funciones de `RPC_PERMITIDAS` (las mismas que usa la app de Nuno-Baños: `get_appointments`, `search_pets`, `create_appointment`, `update_appointment`, `set_appointment_status`…). Si una llamada falla no se repite, salvo cuando venció la sesión, para no crear citas dobles. La traducción de citas está en `src/utils/agendaBanos.ts` y la pantalla en `src/components/agenda/`.
 - Base de datos: versión 2 (`electron/db/esquema.cjs`), con las tablas `gastos`, `pagos_proveedor` y `cuadres`, y las columnas `turnos_caja.conteo_apertura` y `movimientos_fiado.metodo`. Las bases viejas se actualizan solas al abrir la app.
