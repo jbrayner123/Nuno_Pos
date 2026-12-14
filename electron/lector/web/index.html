@@ -71,7 +71,7 @@
 
     <div class="tira" id="tira">
       <button class="tira-cab" id="nav-history" type="button">
-        <b>Ya en la caja</b><span><span id="dock-history-badge">0</span> hoy · ver todo</span>
+        <b>Escaneado hoy</b><span><span id="dock-history-badge">0</span> hoy · ver todo</span>
       </button>
       <div class="tira-filas" id="tira-filas"></div>
       <div class="mandos">
@@ -101,7 +101,7 @@
         <hr class="raya">
         <div class="total"><span id="total-codigos">0 códigos</span><span class="mono" id="total-caja">0 en la caja</span></div>
         <hr class="raya">
-        <p class="pie mono">Lo "anotado" se pasa solo a la caja<br>cuando se abra. No hay que hacer nada.</p>
+        <p class="pie mono">Lo vendido con la caja apagada pasa solo<br>a Ventas cuando la caja se prenda.<br>No hay que hacer nada.</p>
         <button class="enlace borrar-todo" id="btn-borrar-historial" type="button">Borrar esta lista</button>
       </div>
     </div>
@@ -173,6 +173,35 @@
       <button type="button" class="gris" data-k="abc" id="btn-abc">ABC</button><button type="button" data-k="0">0</button><button type="button" class="gris" data-k="borrar" aria-label="Borrar"><i data-ico="borrar"></i></button>
     </div>
     <button class="btn btn-tinta enviar" id="btn-send-manual" type="button">Mandar a la caja <i data-ico="flecha"></i></button>
+  </section>
+
+  <!-- ============ ¿LO COMPRÓ? (caja apagada) ============ -->
+  <section class="pantalla vender" id="vender-modal" aria-label="Precio del producto">
+    <div class="v-fondo" id="vender-fondo"></div>
+    <div class="v-hoja" role="dialog" aria-labelledby="vender-nombre">
+      <span class="v-asa"></span>
+      <p class="v-sub" id="vender-cuando">Precio guardado · caja apagada</p>
+      <h2 class="t" id="vender-nombre"></h2>
+      <p class="v-codigo mono" id="vender-codigo"></p>
+      <div class="v-precio mono" id="vender-precio"></div>
+      <div class="v-fila">
+        <span class="v-lbl">Cuántos</span>
+        <div class="v-cant">
+          <button type="button" id="vender-menos" aria-label="Uno menos">−</button>
+          <b class="mono" id="vender-cant" aria-live="polite">1</b>
+          <button type="button" id="vender-mas" aria-label="Uno más">+</button>
+        </div>
+      </div>
+      <p class="v-total mono" id="vender-total"></p>
+      <p class="v-lbl">Cómo pagó</p>
+      <div class="v-pagos" id="vender-pagos" role="radiogroup" aria-label="Cómo pagó">
+        <button type="button" role="radio" data-metodo="efectivo" class="si" aria-checked="true">Efectivo</button>
+        <button type="button" role="radio" data-metodo="transferencia" aria-checked="false">Transferencia</button>
+        <button type="button" role="radio" data-metodo="datafono" aria-checked="false">Datáfono</button>
+      </div>
+      <button class="btn btn-verde v-si" id="vender-si" type="button"><i data-ico="check"></i> <span id="vender-si-txt">Lo compró</span></button>
+      <button class="btn v-no" id="vender-no" type="button">Solo preguntó</button>
+    </div>
   </section>
 
   <input type="file" id="gallery-input" accept="image/*" hidden>

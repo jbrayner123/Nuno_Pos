@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   Empleado,
   Categoria,
@@ -55,6 +55,7 @@ import { perfilBanos } from '../services/banos';
 import { pinCorrecto, pinesFijados } from '../utils/pin';
 import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
 import { avisar } from '../utils/dialogos';
+import type { VentaDelCelular, ResultadoVentaCelular } from '../services/lector';
 
 interface AppContextType {
   currentUser: Empleado | null;
@@ -105,6 +106,8 @@ interface AppContextType {
     domicilio?: number;
     descuento?: number;
   }) => { success: boolean; venta?: Venta; error?: string };
+  /** Ventas hechas en el celular con la caja apagada (sin luz). Se guardan al conectarse. */
+  registrarVentasCelular: (lista: VentaDelCelular[]) => ResultadoVentaCelular[];
   anularVenta: (ventaId: string, motivo: string) => { success: boolean; error?: string };
   registrarDevolucion: (
     ventaId: string,
@@ -895,6 +898,106 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, venta: nuevaVenta };
   };
 
+  // Ventas que se hicieron en el celular mientras la caja estaba apagada.
+  // Cada una entra con su hora real y descuenta las unidades. Si ya entró antes
+  // (el celular la volvió a mandar) no se repite. Sin turno abierto quedan
+  // esperando en el celular hasta que se abra la caja.
+  const vivos = useRef({ productos, ventas, turnoActual, currentUser });
+  vivos.current = { productos, ventas, turnoActual, currentUser };
+  const registrarVentasCelular = (lista: VentaDelCelular[]): ResultadoVentaCelular[] => {
+    const { turnoActual: turno, currentUser: usuario } = vivos.current;
+    let prods = vivos.current.productos;
+    let todas = vivos.current.ventas;
+    if (!turno || turno.estado !== 'abierto') {
+      return lista.map((v) => ({ id: v.id, estado: 'espera', motivo: 'Falta abrir la caja en el computador' }));
+    }
+    const resultados: ResultadoVentaCelular[] = [];
+    const nuevas: Venta[] = [];
+    const cambiados = new Map<string, Producto>();
+    const ops: Operacion[] = [];
+    const auditorias: AuditoriaLog[] = [];
+    const empleado = usuario?.id || turno.empleado_id || 'emp-anon';
+    for (const v of lista) {
+      const ventaId = `v-cel-${v.id}`;
+      const ya = todas.find((x) => x.id === ventaId);
+      if (ya) {
+        resultados.push({ id: v.id, estado: 'registrada', numero: ya.numero });
+        continue;
+      }
+      const q = v.code.trim().toLowerCase();
+      const coincide = (x: Producto) =>
+        (x.codigo_barras || '').trim().toLowerCase() === q || (x.sku || '').trim().toLowerCase() === q || x.id.toLowerCase() === q;
+      const prod = prods.find((x) => x.activo && coincide(x)) || prods.find(coincide);
+      if (!prod) {
+        resultados.push({ id: v.id, estado: 'error', motivo: 'Ese producto ya no está en la caja' });
+        continue;
+      }
+      const cantidad = Math.max(1, Math.round(v.cantidad));
+      const precio = Math.max(0, Math.round(v.precio));
+      const total = cantidad * precio;
+      const numero = `V-${(todas.length + 41).toString().padStart(4, '0')}`;
+      const fecha = Number.isFinite(v.ts) && v.ts > 0 && v.ts <= Date.now() + 60000 ? new Date(v.ts).toISOString() : ahora();
+      const costo = prod.precio_compra ?? prod.costo;
+      const venta: Venta = {
+        id: ventaId,
+        numero,
+        fecha_hora: fecha,
+        empleado_id: empleado,
+        turno_id: turno.id,
+        total,
+        subtotal: total,
+        descuento: 0,
+        domicilio: 0,
+        estado: 'completada',
+        items: [
+          {
+            id: nuevoId('vi'),
+            venta_id: ventaId,
+            producto_id: prod.id,
+            cantidad,
+            precio_unitario: precio,
+            subtotal: total,
+            nombre_producto: prod.nombre,
+            ...(costo && costo > 0 ? { costo_unitario: costo } : {}),
+          },
+        ],
+        pagos: [{ id: nuevoId('pag'), venta_id: ventaId, metodo: v.metodo, monto: total }],
+      };
+      // Se vendió de verdad: se descuenta aunque el sistema diga que no había
+      const nuevo = { ...prod, stock_actual: Math.max(0, prod.stock_actual - cantidad) };
+      prods = prods.map((x) => (x.id === prod.id ? nuevo : x));
+      cambiados.set(nuevo.id, nuevo);
+      todas = [venta, ...todas];
+      nuevas.push(venta);
+      ops.push(up('ventas', venta));
+      ops.push(up('movimientos_inventario', movInventario(prod.id, 'venta', -cantidad, nuevo.stock_actual, `Venta ${numero} (celular, sin luz)`, ventaId)));
+      auditorias.push(
+        auditar(
+          {
+            accion: 'venta',
+            entidad: 'ventas',
+            entidad_id: numero,
+            monto: total,
+            detalle: `Venta ${numero} hecha en el celular con la caja apagada: ${cantidad} × ${prod.nombre} por $${total.toLocaleString('es-CO')}`,
+          },
+          'Celular'
+        )
+      );
+      resultados.push({ id: v.id, estado: 'registrada', numero, nueva: true });
+    }
+    if (!nuevas.length) return resultados;
+    ops.push(...[...cambiados.values()].map((p) => up('productos', p)), ...auditorias.map((a) => up('auditoria', a)));
+    if (!persistir(ops)) {
+      return lista.map((v) => ({ id: v.id, estado: 'espera', motivo: 'La caja no pudo guardar, se intenta otra vez' }));
+    }
+    vivos.current = { ...vivos.current, productos: prods, ventas: todas };
+    const cambiadosLista = [...cambiados.values()];
+    setProductos((prev) => reemplazar(prev, cambiadosLista));
+    setVentas((prev) => [...nuevas.reverse(), ...prev]);
+    setAuditoria((prev) => [...auditorias, ...prev]);
+    return resultados;
+  };
+
   // Cancel sale (CAJ-09)
   const anularVenta = (ventaId: string, motivo: string) => {
     const venta = ventas.find((v) => v.id === ventaId);
@@ -1376,6 +1479,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateCita,
         ventas,
         registrarVenta,
+        registrarVentasCelular,
         anularVenta,
         registrarDevolucion,
         turnoActual,

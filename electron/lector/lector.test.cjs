@@ -208,3 +208,47 @@ test('lista de precios para el celular: llega por partes y no se repite si no ca
   ws.close();
   await lector.apagar();
 });
+
+test('ventas hechas sin luz: se limpian, la caja contesta por cada una y sin caja quedan en espera', async () => {
+  let recibidas = null;
+  let contestar = true;
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18449,
+    relayUrl: '',
+    registrarVentas: (lista) => {
+      recibidas = lista;
+      return contestar ? lista.map((v, i) => ({ id: v.id, estado: 'registrada', numero: `V-${i}` })) : undefined;
+    },
+  });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18449/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', (m) => r.push(JSON.parse(m.toString())));
+  await new Promise((ok) => ws.on('open', ok));
+
+  ws.send(JSON.stringify({
+    type: 'VENTAS',
+    ventas: [
+      { id: 'a', code: ' 770000 ', cantidad: 2, precio: 8500, metodo: 'transferencia', ts: 1 },
+      { id: 'b', code: '770001', cantidad: 1, precio: 100, metodo: 'fiado', ts: 2 }, // fiado no: queda en efectivo
+      { id: 'c', code: '', cantidad: 1, precio: 1 }, // sin código: no va
+      { id: 'd', code: '1', cantidad: 0, precio: 1 }, // cantidad mala: no va
+    ],
+  }));
+  await esperar(() => r.some((x) => x.type === 'VENTAS_ACK'));
+  assert.deepStrictEqual(recibidas.map((v) => [v.id, v.code, v.cantidad, v.metodo]), [['a', '770000', 2, 'transferencia'], ['b', '770001', 1, 'efectivo']]);
+  assert.deepStrictEqual(r.find((x) => x.type === 'VENTAS_ACK').resultados, [
+    { id: 'a', estado: 'registrada', numero: 'V-0' },
+    { id: 'b', estado: 'registrada', numero: 'V-1' },
+  ]);
+
+  // La ventana no contesta: el celular las guarda para otra vez
+  contestar = false;
+  ws.send(JSON.stringify({ type: 'VENTAS', ventas: [{ id: 'e', code: '770000', cantidad: 1, precio: 1 }] }));
+  await esperar(() => r.filter((x) => x.type === 'VENTAS_ACK').length === 2);
+  assert.strictEqual(r.filter((x) => x.type === 'VENTAS_ACK')[1].resultados[0].estado, 'espera');
+  ws.close();
+  await lector.apagar();
+});

@@ -6,8 +6,10 @@
  * con el nombre y el precio del producto, o dice que no existe.
  *
  * Mensajes:
- *   celular → caja: PING, SCAN {code, format, id}, LOOKUP {code, id}, SET_SUFFIX
+ *   celular → caja: PING, SCAN {code, format, id}, LOOKUP {code, id}, SET_SUFFIX,
+ *                   VENTAS {ventas: [{id, code, nombre, cantidad, precio, metodo, ts}]}
  *   caja → celular: PONG, SCAN_ACK {code, id, producto?}, LOOKUP_RESULT {code, id, producto?},
+ *                   VENTAS_ACK {resultados: [{id, estado: registrada|espera|error, numero?, motivo?}]},
  *                   CONFIG_SYNC, PC_STATUS (relay: la caja se conectó o se apagó)
  *   producto: {nombre, precio, stock} | null (no existe) | ausente (la caja no sabe / versión vieja)
  */
@@ -70,7 +72,9 @@ function vibrar(patron) {
 
 // =============================================================
 // LO QUE SE ESCANEÓ (se guarda en el celular)
-// estado: enviando | ok | no | espera
+// estado: enviando | ok | no | espera | consulta (caja apagada, solo preguntó) | vendido
+// venta (solo si se vendió con la caja apagada): {cantidad, precio, metodo, ts,
+//   estado: pendiente | registrada | error, numero?, motivo?}
 // =============================================================
 const CLAVE_HISTORIAL = 'nuno_lector_historial';
 const historial = {
@@ -107,14 +111,19 @@ const historial = {
   borrar(soloHoy) {
     if (soloHoy) {
       const hoy = diaLocal();
-      this.items = this.items.filter((x) => diaLocal(new Date(x.ts)) !== hoy || x.estado === 'espera');
+      this.items = this.items.filter((x) => diaLocal(new Date(x.ts)) !== hoy || porPasar(x));
     } else {
-      this.items = this.items.filter((x) => x.estado === 'espera');
+      this.items = this.items.filter(porPasar);
     }
     this.guardar();
   },
 };
 historial.cargar();
+
+// Lo que todavía falta mandar a la caja (no se borra con "Borrar esta lista")
+function porPasar(x) {
+  return x.estado === 'espera' || (x.estado === 'vendido' && x.venta && x.venta.estado === 'pendiente');
+}
 
 // =============================================================
 // LISTA DE PRECIOS GUARDADA EN EL CELULAR
@@ -331,6 +340,7 @@ class ScannerEngine {
     const clean = String(code).trim();
     if (!clean) return;
     if (!this.isTriggerActive) return;
+    if (pila.includes('vender-modal')) return; // primero se decide si lo compró
 
     const now = performance.now();
     if (clean === this.lastCode && now - this.lastScanTime < this.COOLDOWN_MS) return;
@@ -392,14 +402,17 @@ class ScannerEngine {
         this.failCount = 0;
         this.pcOnline = true; // con relay, PC_STATUS lo corrige si la caja está apagada
         updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
+        this.vistoConectado = Date.now();
         this.startPing();
         this.flushPendingQueue();
         pedirLista();
+        pasarVentas();
       };
 
       socket.onmessage = (event) => {
         if (event.data === 'pong') {
           this.lastPongAt = performance.now();
+          if (this.pcOnline !== false) this.vistoConectado = Date.now();
           return;
         }
         let data;
@@ -407,25 +420,32 @@ class ScannerEngine {
         if (!data || typeof data !== 'object') return;
         if (data.type === 'PONG') {
           this.latency = Math.round(performance.now() - data.client_time);
+          this.vistoConectado = Date.now();
           if (this.pcOnline === false) {
             this.pcOnline = true;
             this.flushPendingQueue();
             pedirLista();
+            pasarVentas();
           }
           updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
         } else if (data.type === 'PC_STATUS') {
           this.pcOnline = !!data.online;
           if (this.pcOnline) {
+            this.vistoConectado = Date.now();
             updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
             this.flushPendingQueue();
             pedirLista();
+            pasarVentas();
           } else {
+            this.vistoConectado = 0;
             sinCaja('apagada');
           }
         } else if (data.type === 'CATALOG') {
           listaPrecios.recibirParte(data);
         } else if (data.type === 'CATALOG_OK') {
           listaPrecios.confirmar(data);
+        } else if (data.type === 'VENTAS_ACK') {
+          recibirVentasAck(data);
         } else if (data.type === 'SCAN_ACK') {
           recibirConfirmacion(data);
         } else if (data.type === 'LOOKUP_RESULT') {
@@ -574,8 +594,23 @@ function enviarCodigo(code, format) {
     historial.agregar(item);
     esperarConfirmacion(item);
     aviso(`${svgIcono('check', 16, 2.4)} ${nombrePrecio || 'Leído · va para la caja'}`, 'ok', 2600, true);
+  } else if (!microCorte()) {
+    // Caja apagada (p. ej. se fue la luz): el precio sale de la lista guardada y
+    // se decide si lo compró o solo preguntó. No se manda nada a la caja como código.
+    item.estado = 'consulta';
+    scannerEngine.playScannerBeep(guardado ? 'bien' : 'mal');
+    historial.agregar(item);
+    if (guardado) {
+      aviso(`${svgIcono('check', 16, 2.4)} ${nombrePrecio}`, 'ok', 3000, true);
+      abrirVender(item);
+    } else if (listaPrecios.mapa.size) {
+      aviso('No está en la lista guardada', 'no', 3200);
+    } else {
+      aviso('Sin lista de precios: conecta una vez con la caja', 'espera', 3600);
+    }
+    scannerEngine.connectWebSocket();
   } else {
-    // Sin conexión: queda en espera y se manda solo al volver. El precio sale de la lista guardada.
+    // Se cortó hace un momento (la caja sigue prendida): queda en espera y se manda solo al volver.
     item.estado = 'espera';
     scannerEngine.pendingQueue.push(payload);
     scannerEngine.playScannerBeep();
@@ -588,6 +623,121 @@ function enviarCodigo(code, format) {
   pintarTodo(item.id);
   return item;
 }
+
+// ¿Se cortó la conexión hace un momento con la caja prendida? (no es "caja apagada")
+function microCorte() {
+  return statusBadge.dataset.estado !== 'sin-caja' && Date.now() - (scannerEngine.vistoConectado || 0) < 15000;
+}
+
+// =============================================================
+// VENTAS CON LA CAJA APAGADA
+// Se guardan en el celular y pasan solas a la caja cuando se conecta.
+// =============================================================
+let ventasEnCamino = null;
+function ventasPorPasar() {
+  return historial.items.filter((x) => x.estado === 'vendido' && x.venta && x.venta.estado === 'pendiente');
+}
+
+function pasarVentas() {
+  if (ventasEnCamino) return;
+  const lista = ventasPorPasar().slice(0, 50).reverse();
+  if (!lista.length) return;
+  const ok = scannerEngine.send({
+    type: 'VENTAS',
+    ventas: lista.map((x) => ({
+      id: x.id, code: x.code, nombre: x.producto ? x.producto.nombre : '',
+      cantidad: x.venta.cantidad, precio: x.venta.precio, metodo: x.venta.metodo, ts: x.venta.ts,
+    })),
+  });
+  if (!ok) return;
+  ventasEnCamino = setTimeout(() => { ventasEnCamino = null; }, 12000);
+}
+
+function recibirVentasAck(data) {
+  clearTimeout(ventasEnCamino);
+  ventasEnCamino = null;
+  const resultados = Array.isArray(data.resultados) ? data.resultados : [];
+  let pasaron = 0;
+  let motivoEspera = '';
+  resultados.forEach((r) => {
+    const x = historial.items.find((i) => i.id === r.id);
+    if (!x || !x.venta || x.venta.estado !== 'pendiente') return;
+    if (r.estado === 'registrada') {
+      x.venta.estado = 'registrada';
+      x.venta.numero = r.numero || '';
+      delete x.venta.motivo;
+      pasaron++;
+    } else if (r.estado === 'error') {
+      x.venta.estado = 'error';
+      x.venta.motivo = r.motivo || 'La caja no la aceptó';
+    } else {
+      x.venta.motivo = r.motivo || '';
+      motivoEspera = motivoEspera || x.venta.motivo;
+    }
+  });
+  historial.guardar();
+  pintarTodo();
+  if (pasaron) mostrarToast(pasaron === 1 ? 'Se pasó 1 venta a la caja' : `Se pasaron ${pasaron} ventas a la caja`, 3000);
+  else if (motivoEspera) mostrarToast(`Ventas esperando: ${motivoEspera}`, 3200);
+  // Si quedaron más de 50, sigue con las otras
+  if (pasaron && ventasPorPasar().length) setTimeout(pasarVentas, 300);
+}
+
+// ---------- hoja "¿lo compró?" ----------
+let vendiendo = null;
+let vCantidad = 1;
+let vMetodo = 'efectivo';
+
+function pintarVender() {
+  if (!vendiendo) return;
+  const precio = vendiendo.producto.precio;
+  $('vender-cant').textContent = vCantidad;
+  $('vender-menos').disabled = vCantidad <= 1;
+  $('vender-total').textContent = vCantidad > 1 ? `${vCantidad} × ${pesos(precio)} = ${pesos(precio * vCantidad)}` : '';
+  $('vender-si-txt').textContent = `Lo compró · ${pesos(precio * vCantidad)}`;
+  document.querySelectorAll('#vender-pagos button').forEach((b) => {
+    const si = b.dataset.metodo === vMetodo;
+    b.classList.toggle('si', si);
+    b.setAttribute('aria-checked', String(si));
+  });
+}
+
+function abrirVender(item) {
+  if (!item || !item.producto) return;
+  vendiendo = item;
+  vCantidad = 1;
+  vMetodo = 'efectivo';
+  $('vender-nombre').textContent = item.producto.nombre;
+  $('vender-codigo').textContent = item.code;
+  $('vender-precio').textContent = pesos(item.producto.precio);
+  $('vender-cuando').textContent = Date.now() - item.ts < 60000 ? 'Precio guardado · caja apagada' : `Preguntó ${cuandoFue(item.ts)}`;
+  pintarVender();
+  abrir('vender-modal');
+}
+
+function cerrarVender(vendio) {
+  const item = vendiendo;
+  vendiendo = null;
+  if (item && vendio) {
+    item.estado = 'vendido';
+    item.venta = { cantidad: vCantidad, precio: item.producto.precio, metodo: vMetodo, ts: Date.now(), estado: 'pendiente' };
+    historial.guardar();
+    vibrar(40);
+    mostrarToast('Venta guardada · pasa sola a la caja', 2600);
+  }
+  if (pila.includes('vender-modal')) cerrar('vender-modal');
+  pintarTodo();
+  if (item && vendio) pasarVentas();
+}
+
+$('vender-menos').addEventListener('click', () => { if (vCantidad > 1) { vCantidad--; pintarVender(); } });
+$('vender-mas').addEventListener('click', () => { if (vCantidad < 999) { vCantidad++; pintarVender(); } });
+document.querySelectorAll('#vender-pagos button').forEach((b) => b.addEventListener('click', () => { vMetodo = b.dataset.metodo; pintarVender(); }));
+$('vender-si').addEventListener('click', () => cerrarVender(true));
+$('vender-no').addEventListener('click', () => cerrarVender(false));
+$('vender-fondo').addEventListener('click', () => cerrarVender(false));
+
+const NOMBRE_METODO = { efectivo: 'Efectivo', transferencia: 'Transferencia', datafono: 'Datáfono' };
 
 // Si la caja no contesta en 6 s (versión vieja), se da por recibido
 function esperarConfirmacion(item) {
@@ -999,6 +1149,12 @@ function nombreDe(item) {
 function etiquetaDe(item) {
   if (item.estado === 'no') return '<span class="tag no">No existe</span>';
   if (item.estado === 'espera') return '<span class="tag espera">Anotado</span>';
+  if (item.estado === 'consulta') return '<span class="tag consulta">Preguntó</span>';
+  if (item.estado === 'vendido' && item.venta) {
+    if (item.venta.estado === 'registrada') return `<span class="tag vendido-ok">Vendido${item.venta.numero ? ' · ' + escapar(item.venta.numero) : ''}</span>`;
+    if (item.venta.estado === 'error') return '<span class="tag no">Venta no pasó</span>';
+    return '<span class="tag vendido">Vendido · falta pasar</span>';
+  }
   if (item.estado === 'enviando') return '<span class="tag enviando">Enviando</span>';
   return '';
 }
@@ -1017,17 +1173,30 @@ function pintarTira(idNuevo) {
     const hora = ahora - x.ts < 60000 ? 'recién' : horaCorta(x.ts).larga;
     const conPrecio = x.producto && x.estado !== 'no';
     const nueva = i === 0 && (x.id === idNuevo || ahora - x.ts < 60000) ? ' nueva' : '';
-    const codigo = `${escapar(x.code)}${conPrecio && x.estado !== 'ok' ? ' ' + etiquetaDe(x) : ''}`;
-    return `<div class="fila${nueva}"><span class="n${n.sin ? ' sin' : ''}">${escapar(n.texto)}</span><span class="p">${conPrecio ? pesos(x.producto.precio) : etiquetaDe(x)}</span><span class="c">${codigo}</span><span class="h">${hora}</span></div>`;
+    const cant = x.estado === 'vendido' && x.venta && x.venta.cantidad > 1 ? `${x.venta.cantidad} und · ` : '';
+    const codigo = `${cant}${escapar(x.code)}${conPrecio && x.estado !== 'ok' ? ' ' + etiquetaDe(x) : ''}`;
+    const precio = conPrecio ? pesos(x.venta ? x.venta.precio * x.venta.cantidad : x.producto.precio) : etiquetaDe(x);
+    const tocable = x.estado === 'consulta' && x.producto ? ` tocable" data-id="${escapar(x.id)}" role="button" tabindex="0` : '';
+    return `<div class="fila${nueva}${tocable}"><span class="n${n.sin ? ' sin' : ''}">${escapar(n.texto)}</span><span class="p">${precio}</span><span class="c">${codigo}</span><span class="h">${x.estado === 'consulta' && x.producto ? '¿Lo compró? toca' : hora}</span></div>`;
   }).join('');
 }
+
+// Tocar algo que solo preguntó: abre "¿lo compró?" (por si se decidió después)
+tiraFilas.addEventListener('click', (e) => {
+  const f = e.target.closest('.fila.tocable');
+  if (!f) return;
+  abrirVender(historial.items.find((x) => x.id === f.dataset.id));
+});
 
 function pintarHistorial() {
   const lista = activeFilter === 'today' ? historial.deHoy() : historial.items;
   $('papel-fecha').textContent = activeFilter === 'today' ? `Lector · ${fechaLarga()}` : 'Lector · todo lo guardado';
   const enCaja = lista.filter((x) => x.estado === 'ok').length;
+  const vendidos = lista.filter((x) => x.estado === 'vendido' && x.venta && x.venta.estado !== 'error');
   $('total-codigos').textContent = lista.length === 1 ? '1 código' : `${lista.length} códigos`;
-  $('total-caja').textContent = `${enCaja} en la caja`;
+  $('total-caja').textContent = vendidos.length
+    ? `${vendidos.length} ${vendidos.length === 1 ? 'vendido' : 'vendidos'} · ${pesos(vendidos.reduce((s, x) => s + x.venta.precio * x.venta.cantidad, 0))}`
+    : `${enCaja} en la caja`;
   if (!lista.length) {
     historyList.innerHTML = `<p class="vacio">Nada escaneado ${activeFilter === 'today' ? 'hoy' : 'todavía'}.</p>`;
     return;
@@ -1043,15 +1212,36 @@ function pintarHistorial() {
         diaAnterior = dia;
       }
     }
-    const precio = x.producto && x.estado !== 'no' ? pesos(x.producto.precio) : '';
-    const otra = x.estado === 'ok' || x.estado === 'no' ? `<button class="otra" type="button" data-code="${escapar(x.code)}" data-format="${escapar(x.format)}">${x.estado === 'no' ? 'Mandar otra vez' : 'Otra vez'}</button>` : '';
-    return `${cabeza}<div class="r"><span class="h">${horaCorta(x.ts).hm}</span><span class="n${n.sin ? ' sin' : ''}">${escapar(n.texto)}</span><span class="p">${precio}</span><span class="c"><span>${escapar(x.code)}</span>${etiquetaDe(x)}${otra}</span></div>`;
+    const v = x.estado === 'vendido' ? x.venta : null;
+    const precio = x.producto && x.estado !== 'no' ? pesos(v ? v.precio * v.cantidad : x.producto.precio) : '';
+    let otra = x.estado === 'ok' || x.estado === 'no' ? `<button class="otra" type="button" data-code="${escapar(x.code)}" data-format="${escapar(x.format)}">${x.estado === 'no' ? 'Mandar otra vez' : 'Otra vez'}</button>` : '';
+    if (x.estado === 'consulta' && x.producto) otra = `<button class="otra compro" type="button" data-id="${escapar(x.id)}">Lo compró</button>`;
+    if (v && v.estado !== 'registrada') otra = `<button class="otra quitar" type="button" data-id="${escapar(x.id)}">Quitar venta</button>`;
+    const detalle = v
+      ? `<span class="detalle">${v.cantidad} × ${pesos(v.precio)} · ${NOMBRE_METODO[v.metodo] || 'Efectivo'}${v.estado !== 'registrada' && v.motivo ? ' · ' + escapar(v.motivo) : ''}</span>`
+      : '';
+    return `${cabeza}<div class="r"><span class="h">${horaCorta(x.ts).hm}</span><span class="n${n.sin ? ' sin' : ''}">${escapar(n.texto)}</span><span class="p">${precio}</span><span class="c"><span>${escapar(x.code)}</span>${etiquetaDe(x)}${otra}</span>${detalle}</div>`;
   }).join('');
 }
 
 historyList.addEventListener('click', (e) => {
   const b = e.target.closest('.otra');
   if (!b) return;
+  if (b.classList.contains('compro')) {
+    abrirVender(historial.items.find((x) => x.id === b.dataset.id));
+    return;
+  }
+  if (b.classList.contains('quitar')) {
+    const x = historial.items.find((i) => i.id === b.dataset.id);
+    if (!x || !x.venta || x.venta.estado === 'registrada') return;
+    if (!confirm('¿Quitar esta venta? Queda como que solo preguntó y no pasa a la caja.')) return;
+    x.estado = 'consulta';
+    delete x.venta;
+    historial.guardar();
+    pintarTodo();
+    pintarHistorial();
+    return;
+  }
   enviarCodigo(b.dataset.code, b.dataset.format || 'CODE');
   mostrarToast(`Mandado otra vez: ${b.dataset.code}`);
 });
@@ -1087,6 +1277,7 @@ const BARRAS = { // [iconos oscuros arriba, iconos oscuros abajo, color]
   'view-history': [false, false, '#006a61'],
   'host-modal': [true, true, '#fbfbf9'],
   'manual-modal': [true, true, '#fbfbf9'],
+  'vender-modal': [false, true, '#0e1c2e'],
   onboarding: [true, true, '#fbcfe8'],
 };
 
@@ -1121,6 +1312,10 @@ function cerrar(id, desdeAtras = false) {
   pila.splice(i, 1);
   $(id).classList.remove('activa');
   if (id === 'manual-modal') $('input-manual-code').blur();
+  if (id === 'vender-modal' && vendiendo) {
+    vendiendo = null;
+    pintarTodo();
+  }
   barrasDeArriba();
   if (!desdeAtras) {
     try { history.back(); } catch (e) {}
@@ -1500,4 +1695,5 @@ else {
 setInterval(() => pintarTira(), 30000);
 // Mientras esté conectado, la lista se revisa cada 5 minutos (si no cambió, no se manda)
 setInterval(pedirLista, 5 * 60 * 1000);
+setInterval(pasarVentas, 30 * 1000);
 pintarLista();

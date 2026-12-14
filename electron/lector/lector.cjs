@@ -50,7 +50,7 @@ function limpiarCodigo(valor) {
   return String(valor ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CODIGO);
 }
 
-function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, relayUrl, puerto = PUERTO, carpetaViejo }) {
+function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, registrarVentas, relayUrl, puerto = PUERTO, carpetaViejo }) {
   fs.mkdirSync(carpeta, { recursive: true });
   const archivoConfig = path.join(carpeta, 'lector.json');
 
@@ -182,6 +182,59 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     }
   };
 
+  // Ventas que el celular hizo con la caja apagada. La caja contesta por cada una:
+  // registrada (con su número), espera (p. ej. falta abrir la caja) o error.
+  const METODOS = ['efectivo', 'transferencia', 'datafono'];
+  const limpiarVentas = (lista) =>
+    (Array.isArray(lista) ? lista : [])
+      .slice(0, 50)
+      .map((v) => {
+        if (!v || typeof v !== 'object' || typeof v.id !== 'string' || !v.id) return null;
+        const code = limpiarCodigo(v.code);
+        const cantidad = Math.round(Number(v.cantidad));
+        const precio = Math.round(Number(v.precio));
+        if (!code || !(cantidad >= 1 && cantidad <= 9999) || !(precio >= 0 && precio <= 100000000)) return null;
+        return {
+          id: v.id.slice(0, 40),
+          code,
+          nombre: String(v.nombre || '').slice(0, 80),
+          cantidad,
+          precio,
+          metodo: METODOS.includes(v.metodo) ? v.metodo : 'efectivo',
+          ts: Number.isFinite(Number(v.ts)) ? Number(v.ts) : Date.now(),
+        };
+      })
+      .filter(Boolean);
+  const pasarVentas = (lista) =>
+    new Promise((listo) => {
+      const esperar = (motivo) => lista.map((v) => ({ id: v.id, estado: 'espera', motivo }));
+      if (!lista.length) return listo([]);
+      if (typeof registrarVentas !== 'function') return listo(esperar('La caja no contestó'));
+      const reloj = setTimeout(() => listo(esperar('La caja no contestó')), 8000);
+      Promise.resolve()
+        .then(() => registrarVentas(lista))
+        .then(
+          (r) => {
+            clearTimeout(reloj);
+            if (!Array.isArray(r)) return listo(esperar('La caja no contestó'));
+            listo(
+              r
+                .filter((x) => x && typeof x.id === 'string')
+                .map((x) => ({
+                  id: x.id.slice(0, 40),
+                  estado: ['registrada', 'espera', 'error'].includes(x.estado) ? x.estado : 'espera',
+                  ...(x.numero ? { numero: String(x.numero).slice(0, 20) } : {}),
+                  ...(x.motivo ? { motivo: String(x.motivo).slice(0, 120) } : {}),
+                })),
+            );
+          },
+          () => {
+            clearTimeout(reloj);
+            listo(esperar('La caja no contestó'));
+          },
+        );
+    });
+
   const recibir = (data, origen, responder) => {
     if (!data || typeof data !== 'object') return;
     if (data.type === 'PING') {
@@ -209,6 +262,9 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
       buscar(codigo).then((producto) => {
         responder({ type: 'LOOKUP_RESULT', code: codigo, id, ...(producto === undefined ? {} : { producto }) });
       });
+    } else if (data.type === 'VENTAS') {
+      const lista = limpiarVentas(data.ventas);
+      pasarVentas(lista).then((resultados) => responder({ type: 'VENTAS_ACK', resultados }));
     } else if (data.type === 'CATALOG_REQUEST') {
       mandarCatalogo(typeof data.version === 'string' ? data.version.slice(0, 40) : '', responder);
     } else if (data.type === 'SET_SUFFIX') {
@@ -600,15 +656,20 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     const lista = await preguntar('lector:catalogo', {}, 2500);
     return Array.isArray(lista) ? lista : undefined;
   };
+  const registrarVentas = async (ventas) => {
+    const r = await preguntar('lector:ventas', { ventas }, 7000);
+    return Array.isArray(r) ? r : undefined;
+  };
   ipcMain.on('lector:respuesta', (_e, r) => {
     const listo = r && esperando.get(r.id);
     if (!listo) return;
     esperando.delete(r.id);
-    listo('catalogo' in r ? r.catalogo : r.producto);
+    listo('resultados' in r ? r.resultados : 'catalogo' in r ? r.catalogo : r.producto);
   });
   const lector = crearLector({
     buscarProducto,
     pedirCatalogo,
+    registrarVentas,
     carpeta,
     carpetaWeb,
     carpetaViejo: process.env.APPDATA ? path.join(process.env.APPDATA, 'NUNO-Lector') : undefined,
