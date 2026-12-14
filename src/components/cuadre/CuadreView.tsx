@@ -236,7 +236,7 @@ export const CuadreView: React.FC = () => {
                 value={fecha}
                 max={hoyLocal()}
                 onChange={(e) => cambiarFecha(e.target.value)}
-                className={`${campo} w-44`}
+                className={`${campo.replace('w-full', 'w-44')}`}
               />
               <button
                 type="button"
@@ -331,7 +331,7 @@ export const CuadreView: React.FC = () => {
               inputMode="numeric"
               value={transfTexto ?? String(r.transferencias.valor)}
               onChange={(e) => setTransfTexto(e.target.value)}
-              className={`${campo} w-32 text-right font-mono`}
+              className={`${campo.replace('w-full', 'w-32 shrink-0')} text-right font-mono`}
             />
           </div>
           <div className="flex items-center justify-between gap-3 py-2 border-b border-[#eef1f6]">
@@ -344,7 +344,7 @@ export const CuadreView: React.FC = () => {
               inputMode="numeric"
               value={datafonoTexto ?? String(r.datafono.valor)}
               onChange={(e) => setDatafonoTexto(e.target.value)}
-              className={`${campo} w-32 text-right font-mono`}
+              className={`${campo.replace('w-full', 'w-32 shrink-0')} text-right font-mono`}
             />
           </div>
           <Fila texto={`Deben (fiado de hoy) (${r.deben.operaciones})`} valor={formatCOP(r.deben.valor)} />
