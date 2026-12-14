@@ -66,6 +66,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('lector:buscar', handler);
       return () => ipcRenderer.removeListener('lector:buscar', handler);
     },
+    // Lista de precios para el celular: () => [{codigos, nombre, precio}]
+    onCatalogo: (dar) => {
+      const handler = async (_event, pedido) => {
+        let catalogo;
+        try {
+          catalogo = await dar();
+        } catch {
+          catalogo = undefined;
+        }
+        ipcRenderer.send('lector:respuesta', { id: pedido?.id, catalogo });
+      };
+      ipcRenderer.on('lector:catalogo', handler);
+      return () => ipcRenderer.removeListener('lector:catalogo', handler);
+    },
   },
   voz: {
     estado: () => ipcRenderer.invoke('voz:estado'),

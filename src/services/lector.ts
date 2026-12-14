@@ -37,6 +37,14 @@ interface ApiLector {
   onCodigo: (cb: (l: Lectura) => void) => () => void;
   onEstado: (cb: (e: EstadoLector) => void) => () => void;
   onBuscar?: (buscar: (codigo: string) => Promise<ProductoParaCelular | null | undefined> | ProductoParaCelular | null | undefined) => () => void;
+  onCatalogo?: (dar: () => ProductoDeLaLista[] | undefined) => () => void;
+}
+
+/** Un producto de la lista de precios que el celular guarda para usar con la caja apagada. */
+export interface ProductoDeLaLista {
+  codigos: string[];
+  nombre: string;
+  precio: number;
 }
 
 /** Lo que el celular muestra del producto que escaneó. */
@@ -107,4 +115,21 @@ export const escribirEnCampo = (texto: string): boolean => {
     (el.tagName === 'INPUT' && /^(text|search|tel|number|)$/i.test((el as HTMLInputElement).type)) || el.tagName === 'TEXTAREA' || el.isContentEditable;
   if (!esCampo || (el as HTMLInputElement).readOnly || (el as HTMLInputElement).disabled) return false;
   return document.execCommand('insertText', false, texto);
+};
+
+/**
+ * Lista de precios para el celular: solo productos activos con algún código.
+ * Devuelve undefined si los productos aún no cargan, para que el celular no
+ * cambie su copia por una lista vacía.
+ */
+export const catalogoParaCelular = (productos: ProductoBuscable[]): ProductoDeLaLista[] | undefined => {
+  if (!productos.length) return undefined;
+  return productos
+    .filter((p) => p.activo)
+    .map((p) => ({
+      codigos: [p.codigo_barras, p.sku, p.id].map((c) => (c || '').trim()).filter(Boolean),
+      nombre: p.nombre,
+      precio: p.precio_venta,
+    }))
+    .filter((p) => p.codigos.length > 0);
 };

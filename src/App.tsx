@@ -20,6 +20,7 @@ import { CuadreView } from './components/cuadre/CuadreView';
 import { DashboardView } from './components/cuadre/DashboardView';
 import { LectorView } from './components/lector/LectorView';
 import { RepartidorLector } from './components/lector/RepartidorLector';
+import { RespondedorLector } from './components/lector/RespondedorLector';
 import { hayVentanaEncima } from './components/caja/partes/atajos';
 import { WindowControls } from './components/common/WindowControls';
 import { ViewTab, Producto } from './types';
@@ -349,6 +350,7 @@ const MainApp: React.FC = () => {
 export default function App() {
   return (
     <AppProvider>
+      <RespondedorLector />
       <MainApp />
     </AppProvider>
   );

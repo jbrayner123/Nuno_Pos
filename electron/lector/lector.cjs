@@ -50,7 +50,7 @@ function limpiarCodigo(valor) {
   return String(valor ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CODIGO);
 }
 
-function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, relayUrl, puerto = PUERTO, carpetaViejo }) {
+function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, relayUrl, puerto = PUERTO, carpetaViejo }) {
   fs.mkdirSync(carpeta, { recursive: true });
   const archivoConfig = path.join(carpeta, 'lector.json');
 
@@ -140,6 +140,48 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, r
         );
     });
 
+  // Lista de precios para que el celular la guarde y la use con la caja apagada.
+  // Cada producto va como [códigos, nombre, precio]. La versión es una huella del
+  // contenido: si el celular ya la tiene, no se vuelve a mandar.
+  const PRODUCTOS_POR_PARTE = 400;
+  const catalogo = () =>
+    new Promise((listo) => {
+      if (typeof pedirCatalogo !== 'function') return listo(undefined);
+      const reloj = setTimeout(() => listo(undefined), 3000);
+      Promise.resolve()
+        .then(() => pedirCatalogo())
+        .then(
+          (lista) => {
+            clearTimeout(reloj);
+            if (!Array.isArray(lista)) return listo(undefined);
+            const productos = [];
+            for (const p of lista) {
+              if (!p || typeof p !== 'object') continue;
+              const codigos = [...new Set((Array.isArray(p.codigos) ? p.codigos : []).map((c) => limpiarCodigo(c).toLowerCase()).filter(Boolean))].slice(0, 4);
+              if (!codigos.length) continue;
+              productos.push([codigos, String(p.nombre || '').slice(0, 80), Number.isFinite(Number(p.precio)) ? Number(p.precio) : 0]);
+            }
+            const version = crypto.createHash('sha1').update(JSON.stringify(productos)).digest('hex').slice(0, 16);
+            listo({ version, productos });
+          },
+          () => {
+            clearTimeout(reloj);
+            listo(undefined);
+          },
+        );
+    });
+
+  const mandarCatalogo = async (versionCelular, responder) => {
+    const c = await catalogo();
+    if (!c) return; // la caja no sabe todavía: el celular se queda con su copia
+    const total = c.productos.length;
+    if (versionCelular === c.version) return responder({ type: 'CATALOG_OK', version: c.version, total });
+    const partes = Math.max(1, Math.ceil(total / PRODUCTOS_POR_PARTE));
+    for (let i = 0; i < partes; i++) {
+      responder({ type: 'CATALOG', version: c.version, parte: i, partes, total, productos: c.productos.slice(i * PRODUCTOS_POR_PARTE, (i + 1) * PRODUCTOS_POR_PARTE) });
+    }
+  };
+
   const recibir = (data, origen, responder) => {
     if (!data || typeof data !== 'object') return;
     if (data.type === 'PING') {
@@ -167,6 +209,8 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, r
       buscar(codigo).then((producto) => {
         responder({ type: 'LOOKUP_RESULT', code: codigo, id, ...(producto === undefined ? {} : { producto }) });
       });
+    } else if (data.type === 'CATALOG_REQUEST') {
+      mandarCatalogo(typeof data.version === 'string' ? data.version.slice(0, 40) : '', responder);
     } else if (data.type === 'SET_SUFFIX') {
       // La app no "teclea": el código siempre llega completo
       responder({ type: 'CONFIG_SYNC', suffix: 'enter' });
@@ -533,29 +577,38 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     }
     return false;
   };
-  // Preguntas a la ventana "¿qué producto es este código?" (la base de datos vive allá)
+  // Preguntas a la ventana (la base de datos vive allá): "¿qué producto es?" y "¿la lista de precios?"
   const esperando = new Map();
   let siguiente = 0;
-  const buscarProducto = (codigo) =>
+  const preguntar = (canal, dato, ms) =>
     new Promise((listo) => {
       const id = ++siguiente;
       esperando.set(id, listo);
-      if (!enviar('lector:buscar', { id, codigo })) {
+      if (!enviar(canal, { id, ...dato })) {
         esperando.delete(id);
         return listo(undefined);
       }
       setTimeout(() => {
         if (esperando.delete(id)) listo(undefined);
-      }, 1000);
+      }, ms);
     });
+  const buscarProducto = async (codigo) => {
+    const p = await preguntar('lector:buscar', { codigo }, 1000);
+    return p === null ? null : p && typeof p === 'object' ? p : undefined;
+  };
+  const pedirCatalogo = async () => {
+    const lista = await preguntar('lector:catalogo', {}, 2500);
+    return Array.isArray(lista) ? lista : undefined;
+  };
   ipcMain.on('lector:respuesta', (_e, r) => {
     const listo = r && esperando.get(r.id);
     if (!listo) return;
     esperando.delete(r.id);
-    listo(r.producto === null ? null : r.producto && typeof r.producto === 'object' ? r.producto : undefined);
+    listo('catalogo' in r ? r.catalogo : r.producto);
   });
   const lector = crearLector({
     buscarProducto,
+    pedirCatalogo,
     carpeta,
     carpetaWeb,
     carpetaViejo: process.env.APPDATA ? path.join(process.env.APPDATA, 'NUNO-Lector') : undefined,

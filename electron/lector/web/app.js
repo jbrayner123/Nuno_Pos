@@ -117,6 +117,85 @@ const historial = {
 historial.cargar();
 
 // =============================================================
+// LISTA DE PRECIOS GUARDADA EN EL CELULAR
+// La caja la manda cada vez que el celular se conecta (solo si cambió).
+// Sirve para ver nombre y precio aunque la caja esté apagada.
+// =============================================================
+const CLAVE_LISTA = 'nuno_lector_precios';
+const listaPrecios = {
+  version: '',
+  fecha: 0,
+  productos: [],
+  mapa: new Map(),
+  recibiendo: null,
+  cargar() {
+    try {
+      const d = JSON.parse(localStorage.getItem(CLAVE_LISTA) || 'null');
+      if (d && Array.isArray(d.productos)) this.usar(d);
+    } catch (e) {}
+  },
+  usar(d) {
+    this.version = String(d.version || '');
+    this.fecha = Number(d.fecha) || 0;
+    this.productos = d.productos;
+    this.mapa = new Map();
+    for (const fila of d.productos) {
+      if (!Array.isArray(fila)) continue;
+      const [codigos, nombre, precio] = fila;
+      (Array.isArray(codigos) ? codigos : []).forEach((c) => this.mapa.set(String(c).toLowerCase(), { nombre: String(nombre || ''), precio: Number(precio) || 0 }));
+    }
+  },
+  guardar() {
+    try {
+      localStorage.setItem(CLAVE_LISTA, JSON.stringify({ version: this.version, fecha: this.fecha, productos: this.productos }));
+    } catch (e) {}
+  },
+  buscar(code) {
+    return this.mapa.get(String(code || '').trim().toLowerCase()) || null;
+  },
+  // Llega por partes (para no mandar mensajes muy grandes por Internet)
+  recibirParte(m) {
+    const partes = Math.max(1, Math.min(500, Number(m.partes) || 1));
+    const parte = Number(m.parte) || 0;
+    if (!this.recibiendo || this.recibiendo.version !== m.version || this.recibiendo.partes.length !== partes) {
+      this.recibiendo = { version: String(m.version || ''), partes: new Array(partes), llegaron: 0 };
+    }
+    const r = this.recibiendo;
+    if (parte < 0 || parte >= partes || !Array.isArray(m.productos) || r.partes[parte]) return;
+    r.partes[parte] = m.productos;
+    r.llegaron++;
+    if (r.llegaron === partes) {
+      this.recibiendo = null;
+      this.usar({ version: r.version, fecha: Date.now(), productos: [].concat(...r.partes) });
+      this.guardar();
+      pintarLista();
+    }
+  },
+  confirmar(m) {
+    if (m.version !== this.version) return;
+    this.fecha = Date.now();
+    this.guardar();
+    pintarLista();
+  },
+};
+listaPrecios.cargar();
+
+function cuandoFue(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const hora = horaCorta(ts).larga;
+  if (diaLocal(d) === diaLocal()) return `hoy ${hora}`;
+  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  return `${d.getDate()} ${meses[d.getMonth()]}, ${hora}`;
+}
+
+// Pide la lista a la caja (si ya está al día, la caja solo lo confirma)
+function pedirLista() {
+  if (typeof scannerEngine === 'undefined') return;
+  scannerEngine.send({ type: 'CATALOG_REQUEST', version: listaPrecios.version });
+}
+
+// =============================================================
 // CONEXIÓN CON LA CAJA
 // =============================================================
 class ScannerEngine {
@@ -315,6 +394,7 @@ class ScannerEngine {
         updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
         this.startPing();
         this.flushPendingQueue();
+        pedirLista();
       };
 
       socket.onmessage = (event) => {
@@ -330,6 +410,7 @@ class ScannerEngine {
           if (this.pcOnline === false) {
             this.pcOnline = true;
             this.flushPendingQueue();
+            pedirLista();
           }
           updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
         } else if (data.type === 'PC_STATUS') {
@@ -337,9 +418,14 @@ class ScannerEngine {
           if (this.pcOnline) {
             updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
             this.flushPendingQueue();
+            pedirLista();
           } else {
             updateStatusBadge('connecting', 'La caja está apagada');
           }
+        } else if (data.type === 'CATALOG') {
+          listaPrecios.recibirParte(data);
+        } else if (data.type === 'CATALOG_OK') {
+          listaPrecios.confirmar(data);
         } else if (data.type === 'SCAN_ACK') {
           recibirConfirmacion(data);
         } else if (data.type === 'LOOKUP_RESULT') {
@@ -476,20 +562,25 @@ const relojesConfirmacion = new Map();
 function enviarCodigo(code, format) {
   const item = { id: nuevoId(), code, format: String(format || 'CODE'), ts: Date.now(), estado: 'enviando' };
   const payload = { type: 'SCAN', code, format: item.format, id: item.id, timestamp: item.ts };
+  const guardado = listaPrecios.buscar(code);
+  if (guardado) item.producto = { nombre: guardado.nombre, precio: guardado.precio, deLaLista: true };
+  const nombrePrecio = guardado ? `${escapar(guardado.nombre)} · <span class="precio">${pesos(guardado.precio)}</span>` : '';
   flashLaserSuccess();
 
   if (scannerEngine.send(payload)) {
     scannerEngine.playScannerBeep();
     historial.agregar(item);
     esperarConfirmacion(item);
-    aviso(`${svgIcono('check', 16, 2.4)} Leído · va para la caja`, 'ok', 2200, true);
+    aviso(`${svgIcono('check', 16, 2.4)} ${nombrePrecio || 'Leído · va para la caja'}`, 'ok', 2600, true);
   } else {
-    // Sin conexión: queda en espera y se manda solo al volver
+    // Sin conexión: queda en espera y se manda solo al volver. El precio sale de la lista guardada.
     item.estado = 'espera';
     scannerEngine.pendingQueue.push(payload);
     scannerEngine.playScannerBeep();
     historial.agregar(item);
-    aviso(scannerEngine.pcOnline === false ? 'En espera: la caja está apagada' : 'En espera: se manda al conectar', 'espera', 2600);
+    if (nombrePrecio) aviso(`${nombrePrecio} · en espera`, 'espera', 3200, true);
+    else if (listaPrecios.mapa.size) aviso('En espera · no está en la lista guardada', 'espera', 3000);
+    else aviso(scannerEngine.pcOnline === false ? 'En espera: la caja está apagada' : 'En espera: se manda al conectar', 'espera', 2600);
     scannerEngine.connectWebSocket();
   }
   pintarTodo(item.id);
@@ -526,8 +617,10 @@ function recibirConfirmacion(data) {
   } else {
     item.estado = 'ok';
     if (data.producto && typeof data.producto === 'object') {
+      const antes = item.producto;
       item.producto = { nombre: String(data.producto.nombre || ''), precio: Number(data.producto.precio) || 0 };
-      if (esUltimo) aviso(`${svgIcono('check', 16, 2.4)} ${escapar(item.producto.nombre)} · <span class="precio">${pesos(item.producto.precio)}</span>`, 'ok', 2800, true);
+      const igual = antes && antes.nombre === item.producto.nombre && antes.precio === item.producto.precio;
+      if (esUltimo && !igual) aviso(`${svgIcono('check', 16, 2.4)} ${escapar(item.producto.nombre)} · <span class="precio">${pesos(item.producto.precio)}</span>`, 'ok', 2800, true);
     }
   }
   historial.guardar();
@@ -753,8 +846,10 @@ function textoAvisoBase() {
 }
 
 // Mensaje sobre la cámara. html=true solo con texto ya escapado.
+let avisoHasta = 0;
 function aviso(contenido, tipo = '', ms = 0, html = false) {
   clearTimeout(avisoReloj);
+  avisoHasta = ms ? Date.now() + ms : 0;
   viewfinderIndicator.className = 'aviso-leido' + (tipo ? ` ${tipo}` : '');
   if (html) viewfinderIndicator.innerHTML = contenido;
   else viewfinderIndicator.textContent = contenido;
@@ -791,7 +886,8 @@ function updateTriggerUI() {
     btnTrigger.setAttribute('aria-label', activo ? 'Cancelar' : 'Escanear');
     triggerHint.textContent = activo ? 'Apunta al código · toca para cancelar' : 'Toca el botón y apunta al código';
   }
-  aviso(textoAvisoBase());
+  // No borra un mensaje que se está mostrando (p. ej. el nombre y precio recién leído)
+  if (pairingMode || Date.now() >= avisoHasta) aviso(textoAvisoBase());
 }
 
 function setMode(nuevo) {
@@ -910,9 +1006,10 @@ function pintarTira(idNuevo) {
   tiraFilas.innerHTML = filas.map((x, i) => {
     const n = nombreDe(x);
     const hora = ahora - x.ts < 60000 ? 'recién' : horaCorta(x.ts).larga;
-    const derecha = x.estado === 'ok' && x.producto ? pesos(x.producto.precio) : '';
+    const conPrecio = x.producto && x.estado !== 'no';
     const nueva = i === 0 && (x.id === idNuevo || ahora - x.ts < 60000) ? ' nueva' : '';
-    return `<div class="fila${nueva}"><span class="n${n.sin ? ' sin' : ''}">${escapar(n.texto)}</span><span class="p">${derecha || etiquetaDe(x)}</span><span class="c">${escapar(x.code)}</span><span class="h">${hora}</span></div>`;
+    const codigo = `${escapar(x.code)}${conPrecio && x.estado !== 'ok' ? ' ' + etiquetaDe(x) : ''}`;
+    return `<div class="fila${nueva}"><span class="n${n.sin ? ' sin' : ''}">${escapar(n.texto)}</span><span class="p">${conPrecio ? pesos(x.producto.precio) : etiquetaDe(x)}</span><span class="c">${codigo}</span><span class="h">${hora}</span></div>`;
   }).join('');
 }
 
@@ -937,7 +1034,7 @@ function pintarHistorial() {
         diaAnterior = dia;
       }
     }
-    const precio = x.producto && x.estado === 'ok' ? pesos(x.producto.precio) : '';
+    const precio = x.producto && x.estado !== 'no' ? pesos(x.producto.precio) : '';
     const otra = x.estado === 'ok' || x.estado === 'no' ? `<button class="otra" type="button" data-code="${escapar(x.code)}" data-format="${escapar(x.format)}">${x.estado === 'no' ? 'Mandar otra vez' : 'Otra vez'}</button>` : '';
     return `${cabeza}<div class="r"><span class="h">${horaCorta(x.ts).hm}</span><span class="n${n.sin ? ' sin' : ''}">${escapar(n.texto)}</span><span class="p">${precio}</span><span class="c"><span>${escapar(x.code)}</span>${etiquetaDe(x)}${otra}</span></div>`;
   }).join('');
@@ -1083,7 +1180,17 @@ function actualizarVinculo() {
 // El estado de la tarjeta sigue al de la conexión
 new MutationObserver(actualizarVinculo).observe(statusBadge, { attributes: true, attributeFilter: ['data-estado'] });
 
+function pintarLista() {
+  const el = $('lista-texto');
+  if (!el) return;
+  const n = listaPrecios.mapa.size ? listaPrecios.productos.length : 0;
+  el.textContent = n
+    ? `${n.toLocaleString('es-CO')} ${n === 1 ? 'producto' : 'productos'} · al día ${cuandoFue(listaPrecios.fecha)}`
+    : 'Todavía no hay: se baja sola al conectar con la caja';
+}
+
 function openHostModal() {
+  pintarLista();
   inputHost.value = isRelayHost(getTargetHost()) ? '' : (localStorage.getItem('lan_scanner_host') || '');
   marcarForma(formaActual() || 'internet');
   actualizarVinculo();
@@ -1206,7 +1313,14 @@ function revisarManual() {
     const r = await scannerEngine.lookup(v);
     if (ultimaBusqueda !== v || inputManual.value.trim() !== v) return;
     if (!r || !('producto' in r)) {
-      manualEncontrado.hidden = true;
+      const g = listaPrecios.buscar(v);
+      if (g) {
+        manualEncontrado.className = 'encontrado';
+        manualEncontrado.innerHTML = `<b>Coincide con: ${escapar(g.nombre)}</b><span>${pesos(g.precio)}</span>`;
+        manualEncontrado.hidden = false;
+      } else {
+        manualEncontrado.hidden = true;
+      }
     } else if (r.producto === null) {
       manualEncontrado.className = 'encontrado no';
       manualEncontrado.innerHTML = '<b>Ese código no está en la caja</b>';
@@ -1374,3 +1488,6 @@ else {
 }
 // La hora "recién" de la tira se pone al día
 setInterval(() => pintarTira(), 30000);
+// Mientras esté conectado, la lista se revisa cada 5 minutos (si no cambió, no se manda)
+setInterval(pedirLista, 5 * 60 * 1000);
+pintarLista();

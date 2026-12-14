@@ -167,3 +167,44 @@ test('la caja le dice al celular el nombre y el precio (o que no existe)', async
   ws.close();
   await lector.apagar();
 });
+
+test('lista de precios para el celular: llega por partes y no se repite si no cambió', async () => {
+  const lista = Array.from({ length: 950 }, (_, i) => ({ codigos: [`77${i}`, `SKU-${i}`], nombre: `Producto ${i}`, precio: 1000 + i }));
+  lista.push({ codigos: [], nombre: 'sin código', precio: 5 });
+  let lista2 = null;
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18448,
+    relayUrl: '',
+    pedirCatalogo: () => lista2 ?? lista,
+  });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18448/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', (m) => r.push(JSON.parse(m.toString())));
+  await new Promise((ok) => ws.on('open', ok));
+
+  ws.send(JSON.stringify({ type: 'CATALOG_REQUEST', version: '' }));
+  await esperar(() => r.filter((x) => x.type === 'CATALOG').length === 3);
+  const partes = r.filter((x) => x.type === 'CATALOG');
+  assert.strictEqual(partes[0].partes, 3);
+  assert.strictEqual(partes[0].total, 950); // el que no tiene código no va
+  const todos = partes.flatMap((x) => x.productos);
+  assert.strictEqual(todos.length, 950);
+  assert.deepStrictEqual(todos[0], [['770', 'sku-0'], 'Producto 0', 1000]);
+  const version = partes[0].version;
+
+  // Ya la tiene: solo se confirma
+  ws.send(JSON.stringify({ type: 'CATALOG_REQUEST', version }));
+  await esperar(() => r.some((x) => x.type === 'CATALOG_OK'));
+  assert.strictEqual(r.find((x) => x.type === 'CATALOG_OK').version, version);
+
+  // Cambió un precio: llega otra versión
+  lista2 = lista.map((p, i) => (i === 0 ? { ...p, precio: 999 } : p));
+  ws.send(JSON.stringify({ type: 'CATALOG_REQUEST', version }));
+  await esperar(() => r.filter((x) => x.type === 'CATALOG').length === 6);
+  assert.notStrictEqual(r.filter((x) => x.type === 'CATALOG')[3].version, version);
+  ws.close();
+  await lector.apagar();
+});
