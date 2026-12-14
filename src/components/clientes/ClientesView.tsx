@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Cliente, Mascota } from '../../types';
 import { formatCOP, formatTelefono, formatDateConHora } from '../../utils/formatters';
 import { DogIcon, CatIcon, PetSpeciesIcon } from '../common/PetIcons';
 import { ResizableSplit } from '../common/ResizableSplit';
+import { JuntoALaFila } from '../common/JuntoALaFila';
 import { PinGate } from '../common/PinGate';
 import { NeoDatePicker } from '../common/NeoDatePicker';
 import { hoyLocal as hoyTexto } from '../../utils/cuadre';
@@ -38,6 +39,7 @@ export const ClientesView: React.FC = () => {
 
   // Detail Drawer / Panel
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
+  const listaRef = useRef<HTMLElement>(null);
   useEffect(() => {
     try {
       const id = sessionStorage.getItem('nuno_open_cliente_id');
@@ -386,7 +388,7 @@ export const ClientesView: React.FC = () => {
         minLeftWidth={380}
         className="lg:items-start"
         left={
-          <section className={`${card} overflow-hidden`}>
+          <section ref={listaRef} className={`${card} overflow-hidden`}>
             <div className="px-5 py-4 flex items-center justify-between">
               <h3 className="font-display font-bold text-base text-[#0e1c2e]">Tus clientes</h3>
               <span className="rounded-full bg-[#f5f7fb] px-3 py-1 text-xs font-semibold text-gray-600">
@@ -435,6 +437,7 @@ export const ClientesView: React.FC = () => {
                   return (
                     <div
                       key={c.id}
+                      data-fila={c.id}
                       onClick={() => setSelectedCliente(c)}
                       className={`relative px-5 py-4 border-t border-[#eef0f5] flex items-center gap-4 cursor-pointer transition-colors ${
                         isSelected ? 'bg-[#86f2e4]/15' : 'hover:bg-[#f9fafe]'
@@ -512,8 +515,9 @@ export const ClientesView: React.FC = () => {
           </section>
         }
         right={
-          selectedCliente &&
-          (() => {
+          selectedCliente && (
+          <JuntoALaFila lista={listaRef} fila={selectedCliente.id}>
+          {(() => {
             const cliMascotas = mascotas.filter((m) => m.cliente_id === selectedCliente.id);
             const cliCitas = citas.filter((c) => c.cliente_id === selectedCliente.id);
             const cliVentasAll = ventas.filter((v) => v.cliente_id === selectedCliente.id);
@@ -593,7 +597,7 @@ export const ClientesView: React.FC = () => {
             return (
               <div className={`${card} flex flex-col overflow-hidden`}>
                 {/* Header */}
-                <div className="p-5 bg-[#fbcfe8]/35 flex items-start gap-4">
+                <div data-ficha-cabeza className="p-5 bg-[#fbcfe8]/35 flex items-start gap-4">
                   <span className="w-14 h-14 rounded-full bg-[#fbcfe8] text-[#765469] text-lg font-bold flex items-center justify-center shrink-0">
                     {initialsOf(selectedCliente.nombre_completo)}
                   </span>
@@ -910,7 +914,9 @@ export const ClientesView: React.FC = () => {
                 </div>
               </div>
             );
-          })()
+          })()}
+          </JuntoALaFila>
+          )
         }
       />
 

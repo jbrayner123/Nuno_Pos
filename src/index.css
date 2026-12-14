@@ -635,11 +635,18 @@ input[type="number"] {
 .anim-pop { animation: nuno-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 .anim-visor { animation: nuno-visor 300ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
 .anim-pulso { animation: nuno-pulso 1.4s ease-in-out infinite; }
+.anim-extender { animation: nuno-extender 300ms cubic-bezier(0.2, 0.9, 0.3, 1.05) both; transform-origin: left center; }
+@keyframes nuno-extender {
+  from { opacity: 0; transform: translateX(-18px) scaleX(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.junto-fila { transition: margin-top 320ms cubic-bezier(0.2, 0.9, 0.3, 1); }
 .foto-suave { transition: opacity 220ms ease-out; }
 .levantar { transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
 .levantar:hover { transform: translateY(-1px); }
 @media (prefers-reduced-motion: reduce) {
-  .anim-fondo, .anim-ventana, .anim-subir, .anim-pop, .anim-visor, .anim-pulso { animation: none; }
+  .anim-fondo, .anim-ventana, .anim-subir, .anim-pop, .anim-visor, .anim-pulso, .anim-extender { animation: none; }
+  .junto-fila { transition: none; }
   .foto-suave, .levantar { transition: none; }
   .levantar:hover { transform: none; }
 }
