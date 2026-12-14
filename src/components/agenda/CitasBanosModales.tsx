@@ -4,6 +4,7 @@ import { NeoTimePicker } from '../common/NeoTimePicker';
 import { NeoSelect } from '../common/NeoSelect';
 import { formatCOP } from '../../utils/formatters';
 import { hoyLocal } from '../../utils/cuadre';
+import { motivoCerrado } from '../../utils/festivos';
 import { avisar, confirmar } from '../../utils/dialogos';
 import { rpcBanos, type CruceBanos } from '../../services/banos';
 import {
@@ -627,12 +628,17 @@ export const NuevaCitaBanos: React.FC<{
       <section className="grid grid-cols-2 gap-3">
         <div>
           <span className={etiqueta}>Día</span>
-          <NeoDatePicker value={fecha} onChange={(d) => d && setFecha(d)} ariaLabel="Día de la cita" />
+          <NeoDatePicker value={fecha} onChange={(d) => d && setFecha(d)} ariaLabel="Día de la cita" diaBloqueado={motivoCerrado} />
         </div>
         <div>
           <span className={etiqueta}>Hora {elegidas.length > 1 ? '(de la primera)' : ''}</span>
           <NeoTimePicker value={hora} onChange={setHora} />
         </div>
+        {motivoCerrado(fecha) && (
+          <p className="col-span-2 text-xs text-[#93000a] bg-[#ffdad6] rounded-xl px-3 py-2">
+            {motivoCerrado(fecha)}. Elige otro día.
+          </p>
+        )}
         {fecha < hoyLocal() && (
           <p className="col-span-2 text-xs text-[#5c4300] bg-[#fff4cc] rounded-xl px-3 py-2">
             Es un día que ya pasó: la cita se guardará como <b>Lista</b> (baño ya hecho).
@@ -857,7 +863,7 @@ export const GestionCitaBanos: React.FC<{
           <div className="grid grid-cols-2 gap-3">
             <div>
               <span className={etiqueta}>Día</span>
-              <NeoDatePicker value={form.fecha} onChange={(d) => d && setForm({ ...form, fecha: d })} ariaLabel="Nuevo día" />
+              <NeoDatePicker value={form.fecha} onChange={(d) => d && setForm({ ...form, fecha: d })} ariaLabel="Nuevo día" diaBloqueado={motivoCerrado} />
             </div>
             <div>
               <span className={etiqueta}>Hora</span>

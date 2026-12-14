@@ -10,7 +10,8 @@ import { ResizableSplit } from '../common/ResizableSplit';
 import { avisar } from '../../utils/dialogos';
 import { usarAgendaBanos } from './usarAgendaBanos';
 import { NuevaCitaBanos, GestionCitaBanos } from './CitasBanosModales';
-import { ETIQUETA_ESTADO_BANOS, type CitaVista } from '../../utils/agendaBanos';
+import { ETIQUETA_ESTADO_BANOS, sumarMinutos, type CitaVista } from '../../utils/agendaBanos';
+import { diaCerrado, festivo, motivoCerrado } from '../../utils/festivos';
 
 const formatLocalDate = (d: Date = new Date()): string => {
   const y = d.getFullYear();
@@ -152,12 +153,33 @@ export const AgendaView: React.FC = () => {
   const banos = usarAgendaBanos(rangoDesde, rangoHasta);
   const [nuevaBanos, setNuevaBanos] = useState<{ fecha: string; hora: string } | null>(null);
   const [gestionBanos, setGestionBanos] = useState<CitaVista | null>(null);
+  // Panel de la derecha (mini calendario y lista del día): se puede esconder para ver la semana más grande
+  const [panelVisible, setPanelVisible] = useState(() => {
+    try {
+      return localStorage.getItem('nuno_agenda_panel') !== 'oculto';
+    } catch {
+      return true;
+    }
+  });
+  const cambiarPanel = () =>
+    setPanelVisible((v) => {
+      try {
+        localStorage.setItem('nuno_agenda_panel', v ? 'oculto' : 'visible');
+      } catch {
+        // sin almacenamiento: solo dura esta sesión
+      }
+      return !v;
+    });
 
   // Una sola agenda: las citas de Nuno-Baños y las que quedaron guardadas solo en el POS
   const todas: CitaVista[] = [
     ...citas.map((c) => ({ ...c, origen: 'pos' as const })),
     ...(banos.conectada ? banos.citas : []),
   ];
+  // Domingos y festivos no se muestran, salvo que tengan alguna cita
+  const tieneCitas = (fecha: string) => todas.some((c) => c.fecha === fecha && c.estado !== 'cancelada');
+  const diasSemana = currentWeekDays.filter((d) => !diaCerrado(d.dateStr) || tieneCitas(d.dateStr));
+
   const abrirCita = (c: CitaVista) => {
     if (c.origen === 'banos') setGestionBanos(c);
     else setManageCita(c);
@@ -248,6 +270,8 @@ export const AgendaView: React.FC = () => {
     } else if (viewMode === 'dia') {
       const parts = selectedDate.split('-').map(Number);
       const d = new Date(parts[0], parts[1] - 1, parts[2] - 1);
+      // Saltar domingos y festivos
+      for (let i = 0; i < 7 && diaCerrado(formatLocalDate(d)); i++) d.setDate(d.getDate() - 1);
       const y = d.getFullYear();
       const m = (d.getMonth() + 1).toString().padStart(2, '0');
       const dayN = d.getDate().toString().padStart(2, '0');
@@ -277,6 +301,8 @@ export const AgendaView: React.FC = () => {
     } else if (viewMode === 'dia') {
       const parts = selectedDate.split('-').map(Number);
       const d = new Date(parts[0], parts[1] - 1, parts[2] + 1);
+      // Saltar domingos y festivos
+      for (let i = 0; i < 7 && diaCerrado(formatLocalDate(d)); i++) d.setDate(d.getDate() + 1);
       const y = d.getFullYear();
       const m = (d.getMonth() + 1).toString().padStart(2, '0');
       const dayN = d.getDate().toString().padStart(2, '0');
@@ -303,12 +329,20 @@ export const AgendaView: React.FC = () => {
   };
 
   const handleOpenAdd = (date?: string, hora?: string) => {
+    // Si el día elegido es domingo o festivo, se propone el siguiente día que se atiende
+    const d0 = (date || selectedDate).split('-').map(Number);
+    const dia = new Date(d0[0], d0[1] - 1, d0[2]);
+    for (let i = 0; i < 7 && diaCerrado(formatLocalDate(dia)); i++) dia.setDate(dia.getDate() + 1);
+    const fechaAbierta = formatLocalDate(dia);
+    // Fuera del horario (9 a. m. a 5 p. m.) se propone la hora más cercana
+    const h = Number((hora || '10:00').slice(0, 2));
+    const horaAbierta = h < 9 ? '09:00' : h > 16 ? '16:00' : hora || '10:00';
     if (banos.conectada) {
-      setNuevaBanos({ fecha: date || selectedDate, hora: hora || '10:00' });
+      setNuevaBanos({ fecha: fechaAbierta, hora: horaAbierta });
       return;
     }
-    setCitaFecha(date || selectedDate);
-    setCitaHora(hora || '10:00');
+    setCitaFecha(fechaAbierta);
+    setCitaHora(horaAbierta);
     setServiciosSeleccionados(['Baño Completo']);
     setColorEtiqueta('#86f2e4');
     setNotas('');
@@ -449,6 +483,12 @@ export const AgendaView: React.FC = () => {
     return clientes.find((x) => x.id === cliId)?.nombre_completo || 'Cliente';
   };
 
+  /** Solo el nombre de la mascota (para los cuadritos del calendario). */
+  const nombreMascota = (c: CitaVista | Cita) => {
+    if ('remoto' in c && c.remoto) return c.remoto.mascota;
+    return mascotas.find((m) => m.id === c.mascota_id)?.nombre || 'Mascota';
+  };
+
   const getPetName = (c: CitaVista | Cita) => {
     if ('remoto' in c && c.remoto) return c.remoto.raza ? `${c.remoto.mascota} (${c.remoto.raza})` : c.remoto.mascota;
     const masc = mascotas.find((m) => m.id === c.mascota_id);
@@ -467,7 +507,7 @@ export const AgendaView: React.FC = () => {
   ];
 
   // ---------- Visual helpers for the redesigned calendar ----------
-  const HOUR_ROW = 64; // px per hour in the week/day time grid
+  const HOUR_ROW = 76; // px per hour in the week/day time grid
   const toMinutes = (hhmm: string) => {
     const [h, m] = (hhmm || '0:0').split(':').map(Number);
     return (h || 0) * 60 + (m || 0);
@@ -496,15 +536,16 @@ export const AgendaView: React.FC = () => {
       todas.filter((c) => c.fecha === d.dateStr).sort((a, b) => a.hora.localeCompare(b.hora))
     );
     const allCitas = dayCitasMap.flat();
-    const startHour = Math.min(8, ...allCitas.map((c) => Math.floor(toMinutes(c.hora) / 60)));
+    // Horario de la tienda: 9 a. m. a 5 p. m. (se estira solo si hay una cita por fuera)
+    const startHour = Math.min(9, ...allCitas.map((c) => Math.floor(toMinutes(c.hora) / 60)));
     const endHour = Math.max(
-      19,
+      17,
       ...allCitas.map((c) => Math.ceil((toMinutes(c.hora) + (c.duracion_min || 60)) / 60))
     );
     const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i);
     const gridHeight = hours.length * HOUR_ROW;
-    const minCol = days.length > 1 ? 84 : 240;
-    const cols = `56px repeat(${days.length}, minmax(${minCol}px, 1fr))`;
+    const minCol = days.length > 1 ? 118 : 240;
+    const cols = `48px repeat(${days.length}, minmax(${minCol}px, 1fr))`;
     const now = new Date();
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
     const showNow =
@@ -516,10 +557,10 @@ export const AgendaView: React.FC = () => {
         className="flex-1 overflow-auto px-3 sm:px-5 pb-5"
         style={{ maxHeight: 'max(480px, calc(100vh - 290px))' }}
       >
-        <div style={{ minWidth: 56 + days.length * minCol }}>
+        <div style={{ minWidth: 48 + days.length * (minCol + 6) }}>
           {/* Day headers */}
           <div
-            className="grid gap-2 sticky top-0 z-20 bg-white pb-3"
+            className="grid gap-1.5 sticky top-0 z-30 bg-white pb-3"
             style={{ gridTemplateColumns: cols }}
           >
             <div />
@@ -540,12 +581,17 @@ export const AgendaView: React.FC = () => {
                   {d.dayName.charAt(0) + d.dayName.slice(1).toLowerCase()}
                 </span>
                 <span className="font-display font-bold text-lg leading-tight">{d.dayNum}</span>
+                {festivo(d.dateStr) && (
+                  <span className={`text-[9px] font-semibold truncate max-w-full px-1 ${d.isSelected ? 'text-white/80' : 'text-[#ba1a1a]'}`}>
+                    Festivo
+                  </span>
+                )}
               </button>
             ))}
           </div>
 
           {/* Hours + day columns */}
-          <div className="grid gap-2 relative" style={{ gridTemplateColumns: cols }}>
+          <div className="grid gap-1.5 relative" style={{ gridTemplateColumns: cols }}>
             <div className="relative" style={{ height: gridHeight }}>
               {hours.map((h, i) => (
                 <span
@@ -572,8 +618,6 @@ export const AgendaView: React.FC = () => {
                 }
                 return { c, start, end, lane };
               });
-              const laneCount = Math.max(1, laneEnds.length);
-              const pct = 100 / laneCount;
 
               return (
                 <div
@@ -593,36 +637,72 @@ export const AgendaView: React.FC = () => {
                 >
                   {placed.map(({ c, start, end, lane }) => {
                     const top = ((start - startHour * 60) / 60) * HOUR_ROW;
-                    const height = Math.max(((end - start) / 60) * HOUR_ROW - 4, 38);
+                    const height = Math.max(((end - start) / 60) * HOUR_ROW - 3, 34);
+                    // Citas que se cruzan: la siguiente se corre un poco a la derecha
+                    // (en vez de partir la columna en tiras angostas)
+                    const sangria = lane * 28; // % del ancho de la columna
+                    const corta = height < 46;
+                    const apagada = c.estado === 'cancelada' || c.estado === 'no_asistio';
+                    const horario = `${c.hora} – ${sumarMinutos(c.hora, c.duracion_min || 60)}`;
+                    const icono =
+                      c.remoto?.estado === 'in_bath' ? 'shower' : c.estado === 'completada' ? 'check_circle' : apagada ? 'block' : '';
                     return (
                       <button
                         key={c.id}
                         type="button"
+                        title={`${nombreMascota(c)} · ${horario}\n${c.servicio}\n${getClientName(c.cliente_id, c)}${
+                          c.remoto ? ` · ${ETIQUETA_ESTADO_BANOS[c.remoto.estado]}` : ''
+                        }`}
                         onClick={(e) => {
                           e.stopPropagation();
                           abrirCita(c);
                         }}
-                        className={`absolute rounded-xl border-l-4 px-2.5 py-1.5 text-left overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer ${
-                          c.estado === 'cancelada' || c.estado === 'no_asistio' ? 'opacity-50' : ''
+                        className={`@container absolute flex flex-col justify-start rounded-xl text-left overflow-hidden cursor-pointer transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(14,28,46,0.35)] ${
+                          apagada ? 'opacity-55' : ''
                         }`}
                         style={{
-                          top: top + 2,
+                          top: top + 1,
                           height,
-                          left: `calc(${lane * pct}% + 2px)`,
-                          width: `calc(${pct}% - 4px)`,
-                          backgroundColor: `${c.color_etiqueta}55`,
-                          borderLeftColor: c.color_etiqueta,
+                          left: `calc(${sangria}% + 2px)`,
+                          width: `calc(${100 - sangria}% - 4px)`,
+                          zIndex: 1 + lane,
+                          backgroundColor: `color-mix(in srgb, ${c.color_etiqueta} 38%, white)`,
+                          boxShadow: lane > 0 ? '0 0 0 2px #fff, -6px 4px 12px -6px rgba(14,28,46,0.3)' : undefined,
                         }}
                       >
-                        <p className="text-[11px] font-semibold text-[#0e1c2e] leading-tight line-clamp-2">
-                          {c.servicio}
-                        </p>
-                        <p className="text-[10px] text-[#006a61] leading-tight truncate mt-0.5">
-                          {c.hora} · {getPetName(c)}
-                        </p>
-                        {c.urgente && (
-                          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#EF4444]" />
-                        )}
+                        <span className="absolute left-0 top-0 bottom-0 w-1" style={{ backgroundColor: c.color_etiqueta }} />
+                        <span className={`flex flex-col gap-0.5 pl-2.5 pr-1.5 min-w-0 ${corta ? 'py-1' : 'py-1.5'}`}>
+                          <span className="flex items-center gap-1 min-w-0">
+                            <span
+                              className={`font-semibold text-[#0e1c2e] text-[11px] @min-[96px]:text-[12.5px] leading-tight truncate ${
+                                apagada ? 'line-through' : ''
+                              }`}
+                            >
+                              {nombreMascota(c)}
+                            </span>
+                            {corta && <span className="text-[10.5px] text-[#3d4a5c] tabular-nums shrink-0">{c.hora}</span>}
+                            {icono && (
+                              <span className="material-symbols-outlined hidden @min-[84px]:inline text-[15px] text-[#006a61] ml-auto shrink-0">
+                                {icono}
+                              </span>
+                            )}
+                          </span>
+                          {!corta && (
+                            <span className="text-[10.5px] @min-[96px]:text-[11px] text-[#3d4a5c] leading-tight truncate tabular-nums">
+                              <span className="@min-[120px]:hidden">{c.hora}</span>
+                              <span className="hidden @min-[120px]:inline">{horario}</span>
+                            </span>
+                          )}
+                          {height >= 58 && (
+                            <span className="text-[10.5px] @min-[96px]:text-[11px] text-[#006a61] font-medium leading-tight truncate">
+                              {c.servicio}
+                            </span>
+                          )}
+                          {height >= 84 && (
+                            <span className="text-[10.5px] text-gray-500 leading-tight truncate">{getClientName(c.cliente_id, c)}</span>
+                          )}
+                        </span>
+                        {c.urgente && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#EF4444]" />}
                       </button>
                     );
                   })}
@@ -632,7 +712,7 @@ export const AgendaView: React.FC = () => {
 
             {showNow && (
               <div
-                className="absolute left-[64px] right-0 pointer-events-none z-10 flex items-center"
+                className="absolute left-[54px] right-0 pointer-events-none z-10 flex items-center"
                 style={{ top: nowTop }}
               >
                 <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] -ml-1" />
@@ -647,15 +727,13 @@ export const AgendaView: React.FC = () => {
 
   const renderMonthView = () => (
     <div className="flex-1 flex flex-col px-3 sm:px-5 pb-5">
-      <div className="grid grid-cols-7 text-center text-[11px] font-medium text-gray-400 pb-2">
-        {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d, i) => (
-          <div key={d} className={i === 6 ? 'text-[#ba1a1a]/70' : ''}>
-            {d}
-          </div>
+      <div className="grid grid-cols-6 text-center text-[11px] font-medium text-gray-400 pb-2">
+        {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].map((d) => (
+          <div key={d}>{d}</div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1.5 flex-1 auto-rows-fr">
-        {Array.from({ length: startOffset }).map((_, idx) => (
+      <div className="grid grid-cols-6 gap-1.5 flex-1 auto-rows-fr">
+        {Array.from({ length: startOffset === 6 ? 0 : startOffset }).map((_, idx) => (
           <div key={`empty-${idx}`} />
         ))}
         {Array.from({ length: daysInMonth }).map((_, idx) => {
@@ -663,6 +741,9 @@ export const AgendaView: React.FC = () => {
           const dateStr = `${currentYear}-${(currentMonth + 1).toString().padStart(2, '0')}-${dayNum
             .toString()
             .padStart(2, '0')}`;
+          // Sin domingos (la tienda no abre)
+          if ((startOffset + idx) % 7 === 6) return null;
+          const nombreFestivo = festivo(dateStr);
           const isSelected = selectedDate === dateStr;
           const isToday = dateStr === todayStr;
           const dayCitas = todas
@@ -673,16 +754,30 @@ export const AgendaView: React.FC = () => {
             <div
               key={dateStr}
               onClick={() => setSelectedDate(dateStr)}
+              title={nombreFestivo ? `Festivo: ${nombreFestivo}` : undefined}
               className={`rounded-2xl p-2 min-h-[88px] cursor-pointer flex flex-col gap-1 transition-colors ${
-                isSelected ? 'bg-[#86f2e4]/25 ring-1 ring-[#86f2e4]' : 'hover:bg-[#f5f7fb]'
+                isSelected
+                  ? 'bg-[#86f2e4]/25 ring-1 ring-[#86f2e4]'
+                  : nombreFestivo
+                    ? 'bg-[#f5f7fb] hover:bg-[#eef1f6]'
+                    : 'hover:bg-[#f5f7fb]'
               }`}
             >
-              <span
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold ${
-                  isToday ? 'bg-[#006a61] text-white' : isSelected ? 'text-[#006a61]' : 'text-[#0e1c2e]'
-                }`}
-              >
-                {dayNum}
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${
+                    isToday
+                      ? 'bg-[#006a61] text-white'
+                      : nombreFestivo
+                        ? 'text-gray-400'
+                        : isSelected
+                          ? 'text-[#006a61]'
+                          : 'text-[#0e1c2e]'
+                  }`}
+                >
+                  {dayNum}
+                </span>
+                {nombreFestivo && <span className="text-[10px] font-semibold text-[#ba1a1a]/70 truncate">{nombreFestivo}</span>}
               </span>
               <div className="flex flex-col gap-1 overflow-hidden">
                 {dayCitas.slice(0, 2).map((c) => (
@@ -691,7 +786,7 @@ export const AgendaView: React.FC = () => {
                     className="rounded-full px-2 py-0.5 text-[10px] font-medium text-[#0e1c2e] truncate"
                     style={{ backgroundColor: `${c.color_etiqueta}80` }}
                   >
-                    {c.hora} {c.servicio.split(' ')[0]}
+                    <span className="tabular-nums">{c.hora}</span> {nombreMascota(c)}
                   </span>
                 ))}
                 {dayCitas.length > 2 && (
@@ -705,14 +800,7 @@ export const AgendaView: React.FC = () => {
     </div>
   );
 
-  return (
-    <div className="flex flex-col gap-5 font-body">
-      <ResizableSplit
-        storageKey="nuno_agenda_side_width"
-        defaultRightWidth={360}
-        minRightWidth={300}
-        minLeftWidth={420}
-        left={
+  const panelIzquierdo = (
           <section className="h-full flex flex-col bg-white rounded-[26px] neo-shadow overflow-hidden">
             {/* Toolbar */}
             <header className="flex flex-wrap justify-between items-center gap-3 px-5 sm:px-6 pt-5 pb-4">
@@ -791,15 +879,25 @@ export const AgendaView: React.FC = () => {
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={cambiarPanel}
+                  title={panelVisible ? 'Esconder el panel de la derecha (ver el calendario más grande)' : 'Mostrar el panel de la derecha'}
+                  aria-pressed={!panelVisible}
+                  className="w-9 h-9 rounded-full hover:bg-[#f5f7fb] flex items-center justify-center text-[#0e1c2e] cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-xl">{panelVisible ? 'right_panel_close' : 'right_panel_open'}</span>
+                </button>
               </div>
             </header>
 
             {viewMode === 'mes' && renderMonthView()}
-            {viewMode === 'semana' && renderTimeGrid(currentWeekDays)}
+            {viewMode === 'semana' && renderTimeGrid(diasSemana)}
             {viewMode === 'dia' && renderTimeGrid(currentWeekDays.filter((d) => d.dateStr === selectedDate))}
           </section>
-        }
-        right={
+  );
+
+  const panelDerecho = (
           <section className="flex flex-col gap-5">
             {/* Mini calendar */}
             <div className="bg-white rounded-[26px] neo-shadow p-5">
@@ -827,13 +925,13 @@ export const AgendaView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 text-center text-[11px] text-gray-400 font-medium mb-2">
-                {['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map((d) => (
+              <div className="grid grid-cols-6 text-center text-[11px] text-gray-400 font-medium mb-2">
+                {['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'].map((d) => (
                   <span key={d}>{d}</span>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-y-1.5 text-center">
-                {Array.from({ length: startOffset }).map((_, idx) => (
+              <div className="grid grid-cols-6 gap-y-1.5 text-center">
+                {Array.from({ length: startOffset === 6 ? 0 : startOffset }).map((_, idx) => (
                   <div key={`mini-empty-${idx}`} />
                 ))}
                 {Array.from({ length: daysInMonth }).map((_, idx) => {
@@ -842,6 +940,8 @@ export const AgendaView: React.FC = () => {
                     .toString()
                     .padStart(2, '0')}`;
                   const weekday = (startOffset + idx) % 7;
+                  if (weekday === 6) return null; // sin domingos
+                  const nombreFestivo = festivo(dateStr);
                   const isSelected = selectedDate === dateStr;
                   const isToday = dateStr === todayStr;
                   const inWeek = viewMode === 'semana' && currentWeekDays.some((w) => w.dateStr === dateStr);
@@ -852,16 +952,19 @@ export const AgendaView: React.FC = () => {
                       key={dateStr}
                       className={`flex justify-center ${inWeek ? 'bg-[#86f2e4]/25' : ''} ${
                         inWeek && weekday === 0 ? 'rounded-l-full' : ''
-                      } ${inWeek && weekday === 6 ? 'rounded-r-full' : ''}`}
+                      } ${inWeek && weekday === 5 ? 'rounded-r-full' : ''}`}
                     >
                       <button
                         type="button"
                         onClick={() => setSelectedDate(dateStr)}
+                        title={nombreFestivo ? `Festivo: ${nombreFestivo}` : undefined}
                         className={`relative w-9 h-9 rounded-full text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors ${
                           isSelected
                             ? 'bg-[#006a61] text-white shadow-md'
                             : isToday
                             ? 'ring-2 ring-[#86f2e4] text-[#006a61]'
+                            : nombreFestivo
+                            ? 'text-gray-300 line-through hover:bg-[#f5f7fb]'
                             : 'text-[#0e1c2e] hover:bg-[#f5f7fb]'
                         }`}
                       >
@@ -916,8 +1019,22 @@ export const AgendaView: React.FC = () => {
               </div>
             </div>
           </section>
-        }
+  );
+
+  return (
+    <div className="flex flex-col gap-5 font-body">
+{panelVisible ? (
+      <ResizableSplit
+        storageKey="nuno_agenda_side_width"
+        defaultRightWidth={360}
+        minRightWidth={300}
+        minLeftWidth={420}
+        left={panelIzquierdo}
+        right={panelDerecho}
       />
+      ) : (
+        panelIzquierdo
+      )}
 
       {/* SCHEDULE APPOINTMENT MODAL (SPA & ESTÉTICA) */}
       {isModalOpen && (
@@ -1255,7 +1372,8 @@ export const AgendaView: React.FC = () => {
                   </label>
                   <NeoDatePicker
                     value={citaFecha}
-                    onChange={(d) => setCitaFecha(d)}
+                    onChange={(d) => d && setCitaFecha(d)}
+                    diaBloqueado={motivoCerrado}
                   />
                 </div>
                 <div>

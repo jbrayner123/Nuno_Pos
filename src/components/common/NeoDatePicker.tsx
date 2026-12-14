@@ -12,6 +12,8 @@ interface NeoDatePickerProps {
   permitirVacio?: boolean;
   placeholder?: string;
   ariaLabel?: string;
+  /** Días que no se pueden elegir (domingos, festivos…): devuelve el motivo o null. */
+  diaBloqueado?: (fecha: string) => string | null;
 }
 
 const MESES = [
@@ -55,6 +57,7 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
   permitirVacio = false,
   placeholder = 'Elegir fecha',
   ariaLabel,
+  diaBloqueado,
 }) => {
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
@@ -75,6 +78,7 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
   const cerrar = useCallback(() => setAbierto(false), []);
   const hoy = hoyTexto();
   const fueraDeRango = (s: string) => (!!minDate && s < minDate) || (!!maxDate && s > maxDate);
+  const motivoBloqueo = (s: string) => (diaBloqueado ? diaBloqueado(s) : null);
   // Un mes entero queda fuera si su último día es antes del mínimo o su primero después del máximo
   const mesFuera = (y: number, m: number) =>
     (!!minDate && aTexto(y, m, new Date(y, m + 1, 0).getDate()) < minDate) ||
@@ -205,11 +209,13 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
                 }
                 const elegido = c.fecha === value;
                 const esHoy = c.fecha === hoy;
-                const bloqueado = fueraDeRango(c.fecha);
+                const motivo = motivoBloqueo(c.fecha);
+                const bloqueado = fueraDeRango(c.fecha) || motivo !== null;
                 return (
                   <span key={i} className="h-9 flex items-center justify-center">
                     <button
                       type="button"
+                      title={motivo ?? undefined}
                       disabled={bloqueado}
                       onClick={() => elegir(c.fecha)}
                       aria-label={`${c.dia} de ${MESES[mes].toLowerCase()} de ${anio}`}
@@ -306,7 +312,7 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
           )}
           <button
             type="button"
-            disabled={fueraDeRango(hoy)}
+            disabled={fueraDeRango(hoy) || motivoBloqueo(hoy) !== null}
             onClick={() => elegir(hoy)}
             className="px-3 h-8 rounded-full text-xs font-semibold text-[#006a61] hover:bg-[#86f2e4]/35 cursor-pointer transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-default"
           >
