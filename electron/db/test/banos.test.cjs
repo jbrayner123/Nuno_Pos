@@ -13,7 +13,7 @@ const safeStorage = {
 };
 
 // Servidor falso de Supabase
-const servidorFalso = ({ password = 'secreta', citas = [], fallarRed = false, admin = false } = {}) => {
+const servidorFalso = ({ password = 'secreta', citas = [], fallarRed = false } = {}) => {
   const llamadas = [];
   const fetchFn = async (url, opciones) => {
     llamadas.push({ url, opciones });
@@ -24,7 +24,6 @@ const servidorFalso = ({ password = 'secreta', citas = [], fallarRed = false, ad
       if (cuerpo.password !== password) return responder(400, { error_description: 'Invalid login credentials' });
       return responder(200, { access_token: 'tok-1', expires_in: 3600 });
     }
-    if (url.includes('/rest/v1/rpc/is_admin')) return responder(200, admin);
     if (url.includes('/rest/v1/rpc/get_appointments')) {
       if (opciones.headers.Authorization !== 'Bearer tok-1') return responder(401, { message: 'JWT' });
       return responder(200, citas);
@@ -103,10 +102,6 @@ const servidorCitas = ({ responderRpc }) => {
     if (opciones.headers.Authorization !== `Bearer ${tokenVigente}`) return responder(401, { message: 'JWT expired' });
     if (url.includes('/rest/v1/service_types')) return responder(200, [{ id: 'a', name: 'Baño' }, { id: 'b', name: 'Corte' }]);
     const nombre = url.split('/rpc/')[1];
-    if (nombre === 'is_admin') {
-      llamadas.pop(); // revisión de la cuenta al entrar: no cuenta como llamada
-      return responder(200, false);
-    }
     return responderRpc(nombre, cuerpo, responder);
   };
   return { fetchFn, llamadas, vencerSesion: () => (tokenVigente = 'tok-2') };
@@ -178,14 +173,4 @@ test('trae la lista de servicios de Nuno-Baños', async () => {
   const s = servidorCitas({ responderRpc: (_n, _c, r) => r(404, {}) });
   const c = await conectado(s);
   assert.deepEqual(await c.servicios(), { ok: true, servicios: ['Baño', 'Corte'] });
-});
-
-test('no deja conectar una cuenta de administradora', async () => {
-  const carpeta = carpetaTemporal();
-  const { fetchFn } = servidorFalso({ admin: true });
-  const c = crearClienteBanos({ carpetaDatos: carpeta, safeStorage, fetchFn });
-  const res = await c.guardarCuenta('milena', 'secreta');
-  assert.equal(res.ok, false);
-  assert.match(res.error, /administradora/);
-  assert.equal(c.estado().configurado, false);
 });

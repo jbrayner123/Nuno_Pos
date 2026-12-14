@@ -19,9 +19,6 @@ const DOMINIO_CORREO = 'nunopetshop.app';
 
 const ARCHIVO = 'banos-cuenta.json';
 
-const MENSAJE_ADMIN =
-  'Esa es una cuenta de administradora de Nuno-Baños. En la caja usa una cuenta de trabajadora (no admin).';
-
 const correoDe = (usuario) => {
   const u = String(usuario || '').trim().toLowerCase();
   return u.includes('@') ? u : `${u}@${DOMINIO_CORREO}`;
@@ -132,9 +129,6 @@ const crearClienteBanos = ({
       cuerpo: { email: correoDe(usuario), password },
     });
     if (!datos || !datos.access_token) throw new Error('Nuno-Baños no devolvió una sesión.');
-    // La caja solo trabaja con cuentas de trabajadora: nunca con una de administradora
-    const esAdmin = await pedir('/rest/v1/rpc/is_admin', { token: datos.access_token, cuerpo: {} });
-    if (esAdmin === true) throw errorCon(MENSAJE_ADMIN, { esAdmin: true });
     sesion = { token: datos.access_token, vence: Date.now() + Math.max(60, (datos.expires_in || 3600) - 60) * 1000 };
     return sesion.token;
   };
