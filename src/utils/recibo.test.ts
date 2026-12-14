@@ -27,7 +27,7 @@ test('el recibo lleva los datos del negocio, los productos, el total y el vuelto
   assert.match(html, /\$52\.000/);
   assert.match(html, /Vuelto<\/span><span>\$8\.000/);
   assert.match(html, /3 artículos/);
-  assert.match(html, /no es una factura electrónica/);
+  assert.doesNotMatch(html, /factura electrónica/);
 });
 
 test('el recibo no deja pasar HTML escrito en los nombres', () => {

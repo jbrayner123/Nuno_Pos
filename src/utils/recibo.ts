@@ -93,6 +93,5 @@ export const htmlRecibo = (v: Venta, d: DatosRecibo): string => {
   ${vuelto ? fila('Recibido en efectivo', formatCOP(d.recibido!)) + fila('Vuelto', formatCOP(vuelto)) : ''}
   <div class="linea"></div>
   <div class="centro chico">${escapar(d.mensaje || '¡Gracias por tu compra!')}</div>
-  <div class="centro chico suave" style="margin-top:4px">Este documento no es una factura electrónica.</div>
 </body></html>`;
 };
