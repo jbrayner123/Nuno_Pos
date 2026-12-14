@@ -19,6 +19,7 @@ import { AdminView } from './components/admin/AdminView';
 import { CuadreView } from './components/cuadre/CuadreView';
 import { DashboardView } from './components/cuadre/DashboardView';
 import { LectorView } from './components/lector/LectorView';
+import { TransferenciasView } from './components/transferencias/TransferenciasView';
 import { RepartidorLector } from './components/lector/RepartidorLector';
 import { RespondedorLector } from './components/lector/RespondedorLector';
 import { hayVentanaEncima } from './components/caja/partes/atajos';
@@ -32,6 +33,7 @@ const TAB_ORDER: ViewTab[] = [
   'clientes',
   'fiados',
   'cuadre',
+  'transferencias',
   'dashboard',
   'lector',
   'administracion',
@@ -239,6 +241,7 @@ const MainApp: React.FC = () => {
                 { id: 'clientes', label: 'Clientes', icon: 'group' },
                 { id: 'fiados', label: 'Fiados', icon: 'payments' },
                 { id: 'cuadre', label: 'Cuadre del día', icon: 'calculate' },
+                { id: 'transferencias', label: 'Transferencias', icon: 'account_balance' },
                 ...(isAdmin ? [{ id: 'dashboard', label: 'Dashboard', icon: 'monitoring' }] : []),
                 { id: 'lector', label: 'Lector celular', icon: 'barcode_reader' },
                 { id: 'administracion', label: 'Administración', icon: 'admin_panel_settings' },
@@ -300,6 +303,7 @@ const MainApp: React.FC = () => {
               {activeTab === 'clientes' && <ClientesView />}
               {activeTab === 'fiados' && <FiadosView />}
               {activeTab === 'cuadre' && <CuadreView />}
+              {activeTab === 'transferencias' && <TransferenciasView />}
               {activeTab === 'dashboard' && (isAdmin ? <DashboardView /> : <CuadreView />)}
               {activeTab === 'lector' && <LectorView />}
               {activeTab === 'administracion' && <AdminView />}

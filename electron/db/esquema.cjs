@@ -105,6 +105,12 @@ const TABLAS = {
     booleanas: [],
     json: ['banos_detalle', 'resumen'],
   },
+  // ---- Versión 4: revisión de transferencias (¿llegó la plata?) ----
+  // id = id del pago de la venta o del abono de fiado que se revisó
+  revisiones_transferencia: {
+    columnas: ['id', 'origen', 'estado', 'nota', 'empleado_id', 'empleado_nombre', 'revisado_en'],
+    booleanas: [],
+  },
 };
 
 // Columnas que se agregaron después de la versión 1 (la versión 1 se crea sin ellas)
@@ -113,6 +119,7 @@ const COLUMNAS_NUEVAS = {
   movimientos_fiado: ['metodo'],
 };
 const TABLAS_V2 = ['gastos', 'pagos_proveedor', 'cuadres'];
+const TABLAS_V4 = ['revisiones_transferencia'];
 // Versión 3: costo de cada producto vendido (para la ganancia real) y enlace con Nuno-Baños
 const COLUMNAS_V3 = {
   venta_items: ['costo_unitario'],
@@ -128,7 +135,7 @@ const crearTabla = (nombre) => {
   const pk = t.pk || 'id';
   const nuevas = [...(COLUMNAS_NUEVAS[nombre] || []), ...(COLUMNAS_V3[nombre] || [])];
   const cols = t.columnas
-    .filter((c) => TABLAS_V2.includes(nombre) || !nuevas.includes(c))
+    .filter((c) => TABLAS_V2.includes(nombre) || TABLAS_V4.includes(nombre) || !nuevas.includes(c))
     .map((c) => (c === pk ? `${c} TEXT PRIMARY KEY` : `${c}`));
   let fk = '';
   if (nombre === 'venta_items' || nombre === 'venta_pagos') {
@@ -143,7 +150,7 @@ const crearTabla = (nombre) => {
 // Cada elemento es una versión del esquema (PRAGMA user_version = índice + 1)
 const MIGRACIONES = [
   [
-    ...Object.keys(TABLAS).filter((t) => !TABLAS_V2.includes(t)).map(crearTabla),
+    ...Object.keys(TABLAS).filter((t) => !TABLAS_V2.includes(t) && !TABLAS_V4.includes(t)).map(crearTabla),
     `CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT, ${COLUMNAS_SYNC});`,
     'CREATE INDEX idx_ventas_turno ON ventas(turno_id);',
     'CREATE INDEX idx_ventas_fecha ON ventas(fecha_hora);',
@@ -163,6 +170,7 @@ const MIGRACIONES = [
     ...Object.entries(COLUMNAS_V3).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`)),
     'CREATE INDEX idx_clientes_banos ON clientes(banos_id);',
   ].join('\n'),
+  [...TABLAS_V4.map(crearTabla)].join('\n'),
 ];
 
 const aplicarMigraciones = (db) => {

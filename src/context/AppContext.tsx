@@ -10,6 +10,7 @@ import {
   Cita,
   MovimientoFiado,
   AuditoriaLog,
+  RevisionTransferencia,
   Configuracion,
   ViewTab,
   TipoMovimientoStock,
@@ -107,6 +108,9 @@ interface AppContextType {
     domicilio?: number;
     descuento?: number;
   }) => { success: boolean; venta?: Venta; error?: string };
+  /** Revisión de transferencias: si la plata llegó (confirmada), no llegó, o null para dejarla por confirmar otra vez. */
+  revisionesTransferencia: RevisionTransferencia[];
+  revisarTransferencia: (t: { id: string; origen: 'venta' | 'abono' }, estado: 'confirmada' | 'no_llego' | null, nota?: string) => boolean;
   /** Ventas hechas en el celular con la caja apagada (sin luz). Se guardan al conectarse. */
   registrarVentasCelular: (lista: VentaDelCelular[]) => ResultadoVentaCelular[];
   anularVenta: (ventaId: string, motivo: string) => { success: boolean; error?: string };
@@ -217,6 +221,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [gastos, setGastos] = useState<Gasto[]>([]);
   const [pagosProveedor, setPagosProveedor] = useState<PagoProveedor[]>([]);
   const [cuadres, setCuadres] = useState<Cuadre[]>([]);
+  const [revisionesTransferencia, setRevisionesTransferencia] = useState<RevisionTransferencia[]>([]);
   const [configuracion, setConfiguracion] = useState<Configuracion>(INITIAL_CONFIGURACION);
 
   const [activeAlertModal, setActiveAlertModal] = useState<'stock_bajo' | 'agotado' | 'resumen_venta' | null>(null);
@@ -246,7 +251,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setGastos(d.gastos || []);
     setPagosProveedor(d.pagosProveedor || []);
     setCuadres(d.cuadres || []);
-    setConfiguracion({ ...INITIAL_CONFIGURACION, ...(d.configuracion || {}) });
+    setRevisionesTransferencia(d.revisionesTransferencia || []);
+    const conf = { ...INITIAL_CONFIGURACION, ...(d.configuracion || {}) };
+    // Desde hoy se revisan las transferencias; las de antes ya se tomaban como buenas
+    if (!conf.transferencias_desde) {
+      conf.transferencias_desde = new Date().toISOString();
+      guardar([{ tipo: 'config', clave: 'transferencias_desde', valor: conf.transferencias_desde }]);
+    }
+    setConfiguracion(conf);
   };
 
   const semillaInicial = (d?: Datos) => ({
@@ -899,6 +911,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, venta: nuevaVenta };
   };
 
+  // ¿Llegó la plata de esta transferencia? Queda guardado quién lo revisó y cuándo.
+  const revisarTransferencia = (
+    t: { id: string; origen: 'venta' | 'abono' },
+    estado: 'confirmada' | 'no_llego' | null,
+    nota?: string
+  ): boolean => {
+    if (estado === null) {
+      if (!persistir([{ tipo: 'borrar', tabla: 'revisiones_transferencia', id: t.id }])) {
+        avisarError();
+        return false;
+      }
+      setRevisionesTransferencia((prev) => prev.filter((r) => r.id !== t.id));
+      return true;
+    }
+    const limpia = (nota || '').trim().slice(0, 300);
+    const rev: RevisionTransferencia = {
+      id: t.id,
+      origen: t.origen,
+      estado,
+      ...(limpia ? { nota: limpia } : {}),
+      empleado_id: currentUser?.id || 'emp-anon',
+      empleado_nombre: currentUser?.nombre_completo || 'Empleado',
+      revisado_en: ahora(),
+    };
+    if (!persistir([up('revisiones_transferencia', rev)])) {
+      avisarError();
+      return false;
+    }
+    setRevisionesTransferencia((prev) => [rev, ...prev.filter((r) => r.id !== t.id)]);
+    return true;
+  };
+
   // Ventas que se hicieron en el celular mientras la caja estaba apagada.
   // Cada una entra con su hora real y descuenta las unidades. Si ya entró antes
   // (el celular la volvió a mandar) no se repite. Sin turno abierto quedan
@@ -1483,6 +1527,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ventas,
         registrarVenta,
         registrarVentasCelular,
+        revisionesTransferencia,
+        revisarTransferencia,
         anularVenta,
         registrarDevolucion,
         turnoActual,

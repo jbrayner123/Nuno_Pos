@@ -5,6 +5,7 @@ import { calcularCuadre, fechaLocal, hoyLocal, type ResultadoCuadre } from '../.
 import { sumarDias } from '../../utils/historial';
 import { textoMetodo } from '../../utils/excelCuadre';
 import { usarBanos } from './usarBanos';
+import { usarTransferencias } from '../../hooks/usarTransferencias';
 import { exportarCuadreExcel } from './exportar';
 import { NeoDatePicker } from '../common/NeoDatePicker';
 import { NeoSelect } from '../common/NeoSelect';
@@ -72,6 +73,8 @@ export const CuadreView: React.FC = () => {
   } = useApp();
 
   const [fecha, setFecha] = useState(hoyLocal());
+  const { lista: listaTransf } = usarTransferencias();
+  const transfPendientes = listaTransf.filter((t) => t.dia === fecha && t.estado === 'pendiente').length;
   const guardado = cuadres.find((c) => c.fecha === fecha);
   const banos = usarBanos(fecha, fecha);
 
@@ -347,6 +350,11 @@ export const CuadreView: React.FC = () => {
             <div>
               <span className="text-sm text-[#0e1c2e]/80">Transferencias ({r.transferencias.operaciones})</span>
               <span className="block text-[11px] text-gray-500">Sistema: {formatCOP(r.transferencias.sistema)} · corrígelo si llegaron transferencias de baños</span>
+              {transfPendientes > 0 && (
+                <span className="block text-[11px] font-semibold text-[#8a5a00]">
+                  {transfPendientes === 1 ? '1 sin confirmar' : `${transfPendientes} sin confirmar`}: revísalas en Transferencias
+                </span>
+              )}
             </div>
             <input
               aria-label="Transferencias"
