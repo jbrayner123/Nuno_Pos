@@ -13,7 +13,7 @@ export interface EstadoConexionBanos {
 
 interface ApiBanos {
   estado: () => Promise<EstadoConexionBanos>;
-  guardarCuenta: (usuario: string, password: string, cual?: CuentaBanos) => Promise<{ ok: boolean; error?: string }>;
+  guardarCuenta: (usuario: string, password: string, cual?: CuentaBanos | 'auto') => Promise<{ ok: boolean; error?: string; cual?: CuentaBanos }>;
   olvidarCuenta: (cual?: CuentaBanos) => Promise<{ ok: boolean }>;
   perfil?: (rol: 'admin' | 'cajero') => Promise<{ ok: boolean }>;
   citas: (desde: string, hasta: string) => Promise<{ ok: boolean; citas?: CitaNunoBanos[]; error?: string }>;
@@ -50,7 +50,11 @@ export const estadoBanos = async (): Promise<EstadoConexionBanos> => {
   return a ? a.estado() : { configurado: false, usuario: null };
 };
 
-export const guardarCuentaBanos = async (usuario: string, password: string, cual: CuentaBanos = 'caja') => {
+export const guardarCuentaBanos = async (
+  usuario: string,
+  password: string,
+  cual: CuentaBanos | 'auto' = 'auto'
+): Promise<{ ok: boolean; error?: string; cual?: CuentaBanos }> => {
   const a = api();
   return a ? a.guardarCuenta(usuario, password, cual) : SIN_APP;
 };

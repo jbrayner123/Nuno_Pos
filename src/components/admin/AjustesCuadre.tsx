@@ -67,34 +67,72 @@ export const AjustesCuadre: React.FC = () => {
           Con esta cuenta la <strong>Agenda</strong> del POS y Nuno-Baños son una sola: las citas se crean, mueven y cancelan en los dos
           lados, y el cuadre suma los baños terminados. Necesita internet.
         </p>
-        <CuentaBanosForm
-          cual="caja"
-          titulo="Cuenta de la caja"
-          ayuda="La usan los cajeros. Tiene que ser una cuenta normal de Nuno-Baños (no de administradora)."
-          usuario={estado.caja ?? null}
-          alCambiar={recargar}
-        />
-        <CuentaBanosForm
-          cual="admin"
-          titulo="Cuenta de administradora (opcional)"
-          ayuda="Si la pones, las administradoras del POS trabajan con ella (por ejemplo milena). Si no, también usan la de la caja."
-          usuario={estado.admin ?? null}
-          alCambiar={recargar}
-        />
+        <div className="flex flex-col gap-2">
+          <FilaCuenta
+            cual="caja"
+            titulo="Cuenta de la caja"
+            ayuda="La usan los cajeros. Solo una cuenta normal de Nuno-Baños."
+            usuario={estado.caja ?? null}
+            alCambiar={recargar}
+          />
+          <FilaCuenta
+            cual="admin"
+            titulo="Cuenta de administradora"
+            ayuda="La usan las administradoras del POS (por ejemplo milena). Si no hay, usan la de la caja."
+            usuario={estado.admin ?? null}
+            alCambiar={recargar}
+          />
+        </div>
+        {(!estado.caja || !estado.admin) && <ConectarCuenta alCambiar={recargar} />}
         <p className="text-[11px] text-gray-500">La contraseña se guarda cifrada en este computador y no va en las copias de seguridad.</p>
       </section>
     </>
   );
 };
 
-// Una de las dos cuentas de Nuno-Baños: conectada (con botón para quitarla) o el formulario
-const CuentaBanosForm: React.FC<{
+// Una de las dos cuentas: conectada (con botón para quitarla) o "sin conectar"
+const FilaCuenta: React.FC<{
   cual: CuentaBanos;
   titulo: string;
   ayuda: string;
   usuario: string | null;
   alCambiar: () => void;
-}> = ({ cual, titulo: tituloCuenta, ayuda, usuario: conectada, alCambiar }) => {
+}> = ({ cual, titulo: tituloCuenta, ayuda, usuario, alCambiar }) => {
+  const quitar = async () => {
+    const aviso =
+      cual === 'caja'
+        ? 'Los cajeros ya no verán los baños y en el cuadre tendrán que escribirse a mano.'
+        : 'Las administradoras pasarán a usar la cuenta de la caja.';
+    if (!(await confirmar(aviso, { titulo: `¿Quitar la ${tituloCuenta.toLowerCase()}?`, aceptar: 'Quitar', peligro: true }))) return;
+    await olvidarCuentaBanos(cual);
+    alCambiar();
+  };
+  return (
+    <div
+      className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm ${
+        usuario ? 'bg-[#d8f5ef] text-[#00513f]' : 'bg-[#f5f7fb] text-gray-600'
+      }`}
+    >
+      <span className="flex items-start gap-2 min-w-0">
+        <span className="material-symbols-outlined text-lg shrink-0">{usuario ? 'link' : 'link_off'}</span>
+        <span className="min-w-0">
+          <span className="block font-semibold">
+            {tituloCuenta}: {usuario ? <strong>{usuario}</strong> : 'sin conectar'}
+          </span>
+          <span className="block text-xs opacity-80 leading-snug">{ayuda}</span>
+        </span>
+      </span>
+      {usuario && (
+        <button type="button" onClick={quitar} className="text-xs font-bold underline cursor-pointer shrink-0">
+          Quitar
+        </button>
+      )}
+    </div>
+  );
+};
+
+// Un solo formulario: la app averigua si la cuenta es de administradora o normal
+const ConectarCuenta: React.FC<{ alCambiar: () => void }> = ({ alCambiar }) => {
   const [usuario, setUsuario] = useState('');
   const [clave, setClave] = useState('');
   const [probando, setProbando] = useState(false);
@@ -104,11 +142,17 @@ const CuentaBanosForm: React.FC<{
     e.preventDefault();
     setProbando(true);
     setMensaje(null);
-    const res = await guardarCuentaBanos(usuario, clave, cual);
+    const res = await guardarCuentaBanos(usuario, clave);
     setProbando(false);
     setClave('');
     if (res.ok) {
-      setMensaje({ ok: true, texto: 'Conectada.' });
+      setMensaje({
+        ok: true,
+        texto:
+          res.cual === 'admin'
+            ? `${usuario.trim()} es administradora: quedó como cuenta de administradora.`
+            : `${usuario.trim()} quedó como cuenta de la caja.`,
+      });
       setUsuario('');
       alCambiar();
     } else {
@@ -116,71 +160,43 @@ const CuentaBanosForm: React.FC<{
     }
   };
 
-  const desconectar = async () => {
-    const aviso =
-      cual === 'caja'
-        ? 'Los cajeros ya no verán los baños y en el cuadre tendrán que escribirse a mano.'
-        : 'Las administradoras pasarán a usar la cuenta de la caja.';
-    if (!(await confirmar(aviso, { titulo: `¿Quitar la ${tituloCuenta.replace(' (opcional)', '').toLowerCase()}?`, aceptar: 'Quitar', peligro: true })))
-      return;
-    await olvidarCuentaBanos(cual);
-    setMensaje(null);
-    alCambiar();
-  };
-
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-[#eef0f5] p-3.5">
-      <div>
-        <p className="text-sm font-bold text-[#0e1c2e]">{tituloCuenta}</p>
-        <p className="text-xs text-gray-500 leading-relaxed">{ayuda}</p>
-      </div>
-      {conectada ? (
-        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#d8f5ef] text-[#00513f] px-4 py-3 text-sm">
-          <span className="flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-lg shrink-0">link</span>
-            <span className="truncate">
-              Conectada como <strong>{conectada}</strong>
-            </span>
-          </span>
-          <button type="button" onClick={desconectar} className="text-xs font-bold underline cursor-pointer">
-            Quitar
-          </button>
-        </div>
-      ) : (
-        <form onSubmit={conectar} className="flex flex-col gap-2">
-          <input
-            value={usuario}
-            onChange={(e) => setUsuario(e.target.value)}
-            placeholder="Usuario de Nuno-Baños"
-            aria-label={`Usuario de Nuno-Baños (${tituloCuenta})`}
-            autoComplete="off"
-            required
-            className={field}
-          />
-          <input
-            type="password"
-            value={clave}
-            onChange={(e) => setClave(e.target.value)}
-            placeholder="Contraseña"
-            aria-label={`Contraseña de Nuno-Baños (${tituloCuenta})`}
-            autoComplete="new-password"
-            required
-            className={field}
-          />
-          <button
-            type="submit"
-            disabled={probando}
-            className="h-11 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
-          >
-            {probando ? 'Probando…' : 'Conectar'}
-          </button>
-        </form>
-      )}
+    <form onSubmit={conectar} className="flex flex-col gap-2 rounded-2xl border border-[#eef0f5] p-3.5">
+      <p className="text-sm font-bold text-[#0e1c2e]">Conectar una cuenta</p>
+      <p className="text-xs text-gray-500 leading-relaxed -mt-1">
+        Escribe cualquier cuenta de Nuno-Baños: la app sabe sola si es de administradora o normal y la pone donde va.
+      </p>
+      <input
+        value={usuario}
+        onChange={(e) => setUsuario(e.target.value)}
+        placeholder="Usuario de Nuno-Baños"
+        aria-label="Usuario de Nuno-Baños"
+        autoComplete="off"
+        required
+        className={field}
+      />
+      <input
+        type="password"
+        value={clave}
+        onChange={(e) => setClave(e.target.value)}
+        placeholder="Contraseña"
+        aria-label="Contraseña de Nuno-Baños"
+        autoComplete="new-password"
+        required
+        className={field}
+      />
+      <button
+        type="submit"
+        disabled={probando}
+        className="h-11 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+      >
+        {probando ? 'Probando…' : 'Conectar'}
+      </button>
       {mensaje && (
         <p role="status" className={`text-sm font-semibold ${mensaje.ok ? 'text-[#00513f]' : 'text-[#8a1010]'}`}>
           {mensaje.texto}
         </p>
       )}
-    </div>
+    </form>
   );
 };

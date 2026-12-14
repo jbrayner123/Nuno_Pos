@@ -50,7 +50,7 @@ test('guardar cuenta: prueba la contraseña y la guarda cifrada', async () => {
   assert.match(malo.error, /incorrectos/);
   assert.equal(c.estado().configurado, false);
 
-  assert.deepEqual(await c.guardarCuenta('cajapos', 'secreta'), { ok: true });
+  assert.deepEqual(await c.guardarCuenta('cajapos', 'secreta'), { ok: true, cual: 'caja' });
   assert.equal(c.estado().configurado, true);
   assert.equal(c.estado().usuario, 'cajapos');
   const enDisco = fs.readFileSync(path.join(carpeta, 'banos-cuenta.json'), 'utf8');
@@ -194,8 +194,8 @@ test('la cuenta de la caja no puede ser de administradora', async () => {
 test('administradoras usan su cuenta de administradora; cajeros la de la caja', async () => {
   const { fetchFn, llamadas } = servidorFalso({ admins: ['milena'], citas: [{ id: '1', status: 'done' }] });
   const c = crearClienteBanos({ carpetaDatos: carpetaTemporal(), safeStorage, fetchFn });
-  assert.deepEqual(await c.guardarCuenta('milena', 'secreta', 'admin'), { ok: true });
-  assert.deepEqual(await c.guardarCuenta('cajapos', 'secreta', 'caja'), { ok: true });
+  assert.deepEqual(await c.guardarCuenta('milena', 'secreta', 'admin'), { ok: true, cual: 'admin' });
+  assert.deepEqual(await c.guardarCuenta('cajapos', 'secreta', 'caja'), { ok: true, cual: 'caja' });
   const tokenDeLaUltima = () => llamadas.filter((l) => l.url.includes('get_appointments')).pop().opciones.headers.Authorization;
 
   c.usarPerfil('admin');
@@ -224,4 +224,14 @@ test('una cuenta de administradora guardada antes en la caja no sirve para cajer
   assert.match(res.error, /cajeros solo pueden usar una cuenta normal/);
   c.usarPerfil('admin');
   assert.equal((await c.citas('a', 'b')).ok, true, 'una administradora sí puede seguir usándola');
+});
+
+test('al conectar sin decir cuál, la cuenta se ubica sola (Milena como administradora)', async () => {
+  const { fetchFn } = servidorFalso({ admins: ['milena'] });
+  const c = crearClienteBanos({ carpetaDatos: carpetaTemporal(), safeStorage, fetchFn });
+  assert.deepEqual(await c.guardarCuenta('milena', 'secreta'), { ok: true, cual: 'admin' });
+  assert.deepEqual(await c.guardarCuenta('cajapos', 'secreta'), { ok: true, cual: 'caja' });
+  const e = c.estado();
+  assert.equal(e.admin, 'milena');
+  assert.equal(e.caja, 'cajapos');
 });

@@ -186,18 +186,20 @@ const crearClienteBanos = ({
       return { ok: true };
     },
 
-    // Prueba la cuenta y, si entra, la guarda. La de la caja no puede ser de administradora.
-    async guardarCuenta(usuario, password, cual = 'caja') {
-      const c = cuentaValida(cual);
+    // Prueba la cuenta y, si entra, la guarda. Con cual = 'auto' (lo normal) se decide sola:
+    // una de administradora queda como "admin" y una normal como la de la caja.
+    // La de la caja nunca puede ser de administradora.
+    async guardarCuenta(usuario, password, cual = 'auto') {
       const u = String(usuario || '').trim();
       if (!u || !password) return { ok: false, error: 'Escribe el usuario y la contraseña.' };
       try {
         const s = await entrar(u, password);
+        const c = cual === 'auto' ? (s.esAdmin ? 'admin' : 'caja') : cuentaValida(cual);
         if (c === 'caja' && s.esAdmin) return { ok: false, error: MENSAJE_CAJA_ADMIN, esAdmin: true };
         fs.mkdirSync(carpetaDatos, { recursive: true });
         fs.writeFileSync(ruta(c), JSON.stringify({ usuario: u, clave: cifrar(password) }), 'utf8');
         sesiones[c] = s;
-        return { ok: true };
+        return { ok: true, cual: c };
       } catch (err) {
         return { ok: false, error: err.message };
       }

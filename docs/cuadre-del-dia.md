@@ -57,8 +57,8 @@ Muestra ventas, baños, ingreso total, días que no cuadraron y gráficas. Al pa
 
 1. En **Nuno-Baños**, crea una trabajadora para la caja, por ejemplo con el usuario `cajapos`.
 2. En la app de caja, entra a **Administración** y busca "Conexión con Nuno-Baños".
-3. En **Cuenta de la caja** escribe ese usuario y su contraseña y pulsa **Conectar**. La app prueba la cuenta antes de guardarla.
-4. (Opcional) En **Cuenta de administradora** pon la cuenta de una administradora de Nuno-Baños, por ejemplo `milena`.
+3. En **Conectar una cuenta** escribe ese usuario y su contraseña y pulsa **Conectar**. La app prueba la cuenta antes de guardarla y sabe sola si es normal (queda como **cuenta de la caja**) o de administradora (queda como **cuenta de administradora**).
+4. (Opcional) Conecta también la cuenta de una administradora de Nuno-Baños, por ejemplo `milena`.
 
 Quién usa cada cuenta:
 
