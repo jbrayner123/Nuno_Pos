@@ -70,7 +70,31 @@ export const ETIQUETA_ESTADO_BANOS: Record<EstadoBanos, string> = {
   cancelled: 'Cancelada',
 };
 
-// Mismos colores suaves de la Agenda, uno por estado
+/**
+ * Paleta pastel de la Agenda. Cada mascota tiene siempre el mismo color, así
+ * se reconoce de un vistazo; el estado se ve con el ícono.
+ */
+export const COLORES_PASTEL = [
+  { color: '#8fe3d2', nombre: 'Menta' },
+  { color: '#a8d1ff', nombre: 'Cielo' },
+  { color: '#c8b6ff', nombre: 'Lavanda' },
+  { color: '#ffb8d2', nombre: 'Rosa' },
+  { color: '#ffc69e', nombre: 'Durazno' },
+  { color: '#ffe17d', nombre: 'Limón' },
+  { color: '#b9e59c', nombre: 'Manzana' },
+  { color: '#ffaaa5', nombre: 'Coral' },
+] as const;
+
+export const COLOR_CANCELADA = '#d5d9e2';
+
+/** Color fijo para una mascota (según su id o nombre). */
+export const colorDeMascota = (clave: string): string => {
+  let h = 0;
+  for (const ch of clave) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return COLORES_PASTEL[h % COLORES_PASTEL.length].color;
+};
+
+// Colores por estado (botones de "¿Cómo va?")
 export const COLOR_ESTADO_BANOS: Record<EstadoBanos, string> = {
   pending: '#86f2e4',
   in_bath: '#f8db42',
@@ -132,7 +156,7 @@ export const aCitaVista = (c: CitaBanosCompleta): CitaVista => {
     duracion_min: c.duration_min && c.duration_min > 0 ? c.duration_min : 60,
     estado: ESTADO_DESDE_BANOS[estado],
     urgente: false,
-    color_etiqueta: COLOR_ESTADO_BANOS[estado],
+    color_etiqueta: estado === 'cancelled' ? COLOR_CANCELADA : colorDeMascota(c.pet_id || c.pet_name || c.id),
     notas: notas || undefined,
     creado_por: 'Nuno-Baños',
     creado_en: c.scheduled_at,

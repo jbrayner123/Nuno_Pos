@@ -10,7 +10,7 @@ import { ResizableSplit } from '../common/ResizableSplit';
 import { avisar } from '../../utils/dialogos';
 import { usarAgendaBanos } from './usarAgendaBanos';
 import { NuevaCitaBanos, GestionCitaBanos } from './CitasBanosModales';
-import { ETIQUETA_ESTADO_BANOS, sumarMinutos, type CitaVista } from '../../utils/agendaBanos';
+import { ETIQUETA_ESTADO_BANOS, COLORES_PASTEL, sumarMinutos, type CitaVista } from '../../utils/agendaBanos';
 import { diaCerrado, festivo, motivoCerrado } from '../../utils/festivos';
 
 const formatLocalDate = (d: Date = new Date()): string => {
@@ -42,7 +42,7 @@ export const AgendaView: React.FC = () => {
   const [citaFecha, setCitaFecha] = useState(() => formatLocalDate(new Date()));
   const [selectedClienteId, setSelectedClienteId] = useState('');
   const [selectedPetIds, setSelectedPetIds] = useState<string[]>([]);
-  const [colorEtiqueta, setColorEtiqueta] = useState('#86f2e4');
+  const [colorEtiqueta, setColorEtiqueta] = useState<string>(COLORES_PASTEL[0].color);
   const [notas, setNotas] = useState('');
 
   // Different time per pet when booking several pets at once (default: one hour apart)
@@ -344,7 +344,7 @@ export const AgendaView: React.FC = () => {
     setCitaFecha(fechaAbierta);
     setCitaHora(horaAbierta);
     setServiciosSeleccionados(['Baño Completo']);
-    setColorEtiqueta('#86f2e4');
+    setColorEtiqueta(COLORES_PASTEL[0].color);
     setNotas('');
     setIsAddingPetInline(false);
     setHoraPorMascota(false);
@@ -666,11 +666,14 @@ export const AgendaView: React.FC = () => {
                           left: `calc(${sangria}% + 2px)`,
                           width: `calc(${100 - sangria}% - 4px)`,
                           zIndex: 1 + lane,
-                          backgroundColor: `color-mix(in srgb, ${c.color_etiqueta} 38%, white)`,
+                          backgroundColor: `color-mix(in srgb, ${c.color_etiqueta} 55%, white)`,
                           boxShadow: lane > 0 ? '0 0 0 2px #fff, -6px 4px 12px -6px rgba(14,28,46,0.3)' : undefined,
                         }}
                       >
-                        <span className="absolute left-0 top-0 bottom-0 w-1" style={{ backgroundColor: c.color_etiqueta }} />
+                        <span
+                          className="absolute left-0 top-0 bottom-0 w-1"
+                          style={{ backgroundColor: `color-mix(in srgb, ${c.color_etiqueta} 62%, #0e1c2e)` }}
+                        />
                         <span className={`flex flex-col gap-0.5 pl-2.5 pr-1.5 min-w-0 ${corta ? 'py-1' : 'py-1.5'}`}>
                           <span className="flex items-center gap-1 min-w-0">
                             <span
@@ -784,7 +787,7 @@ export const AgendaView: React.FC = () => {
                   <span
                     key={c.id}
                     className="rounded-full px-2 py-0.5 text-[10px] font-medium text-[#0e1c2e] truncate"
-                    style={{ backgroundColor: `${c.color_etiqueta}80` }}
+                    style={{ backgroundColor: `color-mix(in srgb, ${c.color_etiqueta} 60%, white)` }}
                   >
                     <span className="tabular-nums">{c.hora}</span> {nombreMascota(c)}
                   </span>
@@ -1439,12 +1442,7 @@ export const AgendaView: React.FC = () => {
                   Color
                 </label>
                 <div className="flex gap-2.5">
-                  {[
-                    { color: '#86f2e4', label: 'Verde Spa' },
-                    { color: '#fbcfe8', label: 'Rosa' },
-                    { color: '#f8db42', label: 'Amarillo' },
-                    { color: '#cddbf4', label: 'Celeste' },
-                  ].map((c) => {
+                  {COLORES_PASTEL.map(({ color, nombre }) => ({ color, label: nombre })).map((c) => {
                     const isSelected = colorEtiqueta === c.color;
                     return (
                       <button
