@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { conPuntos, soloDigitos } from './formulario';
 import { useApp } from '../../context/AppContext';
 import { formatCOP, formatFechaLargaCaja, formatDateConHora, plural } from '../../utils/formatters';
+import { deudasSaldadasDelTurno } from '../../utils/deudasSaldadas';
 import { DENOMINACIONES, BASE_CAJA_POR_DEFECTO, totalConteo, limpiarConteo, esMoneda, type Conteo } from '../../utils/billetes';
 
 interface TurnoModalProps {
@@ -10,7 +11,7 @@ interface TurnoModalProps {
 }
 
 export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
-  const { turnoActual, abrirTurno, cerrarTurno, currentUser, ventas, configuracion, setActiveTab } = useApp();
+  const { turnoActual, abrirTurno, cerrarTurno, currentUser, ventas, configuracion, setActiveTab, movimientosFiado, clientes, devoluciones } = useApp();
 
   const baseCaja = configuracion.base_caja ?? BASE_CAJA_POR_DEFECTO;
   const [conteo, setConteo] = useState<Conteo>({});
@@ -67,6 +68,13 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
   }, 0);
 
   const totalVentasTurno = ventasTurno.reduce((acc, v) => acc + v.total, 0);
+  // Deudas saldadas: pagos de fiados de otros días. No son venta de hoy, van aparte.
+  const deudas = isShiftOpen ? deudasSaldadasDelTurno(movimientosFiado, turnoActual) : null;
+  const devolucionesEfectivo = isShiftOpen
+    ? devoluciones.filter((d) => d.turno_id === turnoActual.id && d.metodo_reembolso === 'efectivo').reduce((a, d) => a + d.total, 0)
+    : 0;
+  const efectivoEsperado = isShiftOpen ? turnoActual.monto_inicial + cobrosEfectivo + (deudas?.efectivo || 0) - devolucionesEfectivo : 0;
+  const nombreCliente = (id: string) => clientes.find((c) => c.id === id)?.nombre_completo || 'Cliente';
 
   const efectivoContadoNum = parseInt(efectivoContadoInput.replace(/\D/g, '') || '0', 10);
 
@@ -288,6 +296,51 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
                   <p className="pt-1 text-[10px] text-[#0e1c2e]/70 leading-snug">
                     Al cerrar se abre el <strong>Cuadre del día</strong>: ahí se suman baños, gastos y proveedores.
                   </p>
+                </div>
+              </div>
+
+              {/* Deudas saldadas: aparte de las ventas */}
+              {deudas && deudas.lista.length > 0 && (
+                <div className="border-2 border-[#0e1c2e] bg-[#f4fbf9] p-3 text-xs">
+                  <div className="flex justify-between items-baseline mb-1">
+                    <p className="font-headline font-bold text-xs text-[#0e1c2e] uppercase flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-sm text-[#006a61]">handshake</span>
+                      Deudas saldadas ({deudas.lista.length})
+                    </p>
+                    <strong className="font-mono text-sm text-[#006a61]">{formatCOP(deudas.total)}</strong>
+                  </div>
+                  <p className="text-[10px] text-[#0e1c2e]/70 leading-snug mb-2">
+                    Pagos de fiados de otros días. No son venta de hoy; lo que pagaron en efectivo está en el cajón.
+                  </p>
+                  <div className="flex flex-col font-mono">
+                    {deudas.lista.map((m) => (
+                      <div key={m.id} className="flex justify-between items-center py-1 border-b border-gray-200 gap-2">
+                        <span className="truncate">{nombreCliente(m.cliente_id)}</span>
+                        <span className="flex items-center gap-2 shrink-0">
+                          <span className="text-[10px] text-[#0e1c2e]/60">
+                            {m.metodo === 'transferencia' ? 'Transferencia' : m.metodo === 'datafono' ? 'Datáfono' : 'Efectivo'}
+                          </span>
+                          <strong>{formatCOP(m.monto)}</strong>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Lo que debe haber en el cajón */}
+              <div className="border-2 border-[#0e1c2e] p-3 text-xs font-mono flex flex-col gap-1">
+                <div className="flex justify-between"><span>Base</span><span>{formatCOP(turnoActual.monto_inicial)}</span></div>
+                <div className="flex justify-between"><span>+ Ventas en efectivo</span><span>{formatCOP(cobrosEfectivo)}</span></div>
+                {deudas && deudas.efectivo > 0 && (
+                  <div className="flex justify-between text-[#006a61]"><span>+ Deudas saldadas en efectivo</span><span>{formatCOP(deudas.efectivo)}</span></div>
+                )}
+                {devolucionesEfectivo > 0 && (
+                  <div className="flex justify-between text-[#ba1a1a]"><span>− Devoluciones en efectivo</span><span>{formatCOP(devolucionesEfectivo)}</span></div>
+                )}
+                <div className="flex justify-between pt-1 mt-1 border-t-2 border-[#0e1c2e] font-bold text-sm">
+                  <span>Debe haber en el cajón</span>
+                  <span>{formatCOP(efectivoEsperado)}</span>
                 </div>
               </div>
 

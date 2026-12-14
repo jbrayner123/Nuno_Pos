@@ -56,6 +56,7 @@ import { pinCorrecto, pinesFijados } from '../utils/pin';
 import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
 import { avisar } from '../utils/dialogos';
 import type { VentaDelCelular, ResultadoVentaCelular } from '../services/lector';
+import { deudasSaldadasDelTurno } from '../utils/deudasSaldadas';
 
 interface AppContextType {
   currentUser: Empleado | null;
@@ -1240,7 +1241,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const devolucionesEfectivo = devoluciones
       .filter((d) => d.turno_id === turnoActual.id && d.metodo_reembolso === 'efectivo')
       .reduce((acc, d) => acc + d.total, 0);
-    const efectivoEsperado = turnoActual.monto_inicial + cobrosEfectivo - devolucionesEfectivo;
+    // Deudas saldadas en efectivo: no son venta de hoy, pero esa plata está en el cajón
+    const deudas = deudasSaldadasDelTurno(movimientosFiado, turnoActual);
+    const efectivoEsperado = turnoActual.monto_inicial + cobrosEfectivo + deudas.efectivo - devolucionesEfectivo;
     const diferencia = efectivoContado - efectivoEsperado;
 
     const turnoCerrado: TurnoCaja = {
@@ -1259,7 +1262,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         entidad: 'cierres_caja',
         entidad_id: turnoActual.id,
         monto: efectivoContado,
-        detalle: `Cierre de turno ${turnoActual.id}. Base: $${turnoActual.monto_inicial.toLocaleString('es-CO')} | Esperado: $${efectivoEsperado.toLocaleString('es-CO')} | Contado: $${efectivoContado.toLocaleString('es-CO')} | Diferencia: $${diferencia.toLocaleString('es-CO')}`,
+        detalle: `Cierre de turno ${turnoActual.id}. Base: $${turnoActual.monto_inicial.toLocaleString('es-CO')}${deudas.efectivo ? ` | Deudas saldadas en efectivo: $${deudas.efectivo.toLocaleString('es-CO')}` : ''} | Esperado: $${efectivoEsperado.toLocaleString('es-CO')} | Contado: $${efectivoContado.toLocaleString('es-CO')} | Diferencia: $${diferencia.toLocaleString('es-CO')}`,
       }),
       empleado_id: currentUser?.id || 'emp-1',
     };
