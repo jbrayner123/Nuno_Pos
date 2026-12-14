@@ -13,7 +13,7 @@ const safeStorage = {
 };
 
 // Servidor falso de Supabase
-const servidorFalso = ({ password = 'secreta', citas = [], fallarRed = false } = {}) => {
+const servidorFalso = ({ password = 'secreta', citas = [], fallarRed = false, admins = [] } = {}) => {
   const llamadas = [];
   const fetchFn = async (url, opciones) => {
     llamadas.push({ url, opciones });
@@ -22,10 +22,12 @@ const servidorFalso = ({ password = 'secreta', citas = [], fallarRed = false } =
     const responder = (status, datos) => ({ ok: status < 400, status, json: async () => datos });
     if (url.includes('/auth/v1/token')) {
       if (cuerpo.password !== password) return responder(400, { error_description: 'Invalid login credentials' });
-      return responder(200, { access_token: 'tok-1', expires_in: 3600 });
+      const esAdmin = admins.includes(cuerpo.email.split('@')[0]);
+      return responder(200, { access_token: esAdmin ? 'tok-admin' : 'tok-1', expires_in: 3600 });
     }
+    if (url.includes('/rest/v1/rpc/is_admin')) return responder(200, opciones.headers.Authorization === 'Bearer tok-admin');
     if (url.includes('/rest/v1/rpc/get_appointments')) {
-      if (opciones.headers.Authorization !== 'Bearer tok-1') return responder(401, { message: 'JWT' });
+      if (!['Bearer tok-1', 'Bearer tok-admin'].includes(opciones.headers.Authorization)) return responder(401, { message: 'JWT' });
       return responder(200, citas);
     }
     return responder(404, {});
@@ -49,7 +51,8 @@ test('guardar cuenta: prueba la contraseña y la guarda cifrada', async () => {
   assert.equal(c.estado().configurado, false);
 
   assert.deepEqual(await c.guardarCuenta('cajapos', 'secreta'), { ok: true });
-  assert.deepEqual(c.estado(), { configurado: true, usuario: 'cajapos' });
+  assert.equal(c.estado().configurado, true);
+  assert.equal(c.estado().usuario, 'cajapos');
   const enDisco = fs.readFileSync(path.join(carpeta, 'banos-cuenta.json'), 'utf8');
   assert.ok(!enDisco.includes('secreta'), 'la contraseña no debe quedar en texto plano');
 });
@@ -102,6 +105,10 @@ const servidorCitas = ({ responderRpc }) => {
     if (opciones.headers.Authorization !== `Bearer ${tokenVigente}`) return responder(401, { message: 'JWT expired' });
     if (url.includes('/rest/v1/service_types')) return responder(200, [{ id: 'a', name: 'Baño' }, { id: 'b', name: 'Corte' }]);
     const nombre = url.split('/rpc/')[1];
+    if (nombre === 'is_admin') {
+      llamadas.pop(); // revisión de la cuenta al entrar: no cuenta como llamada
+      return responder(200, false);
+    }
     return responderRpc(nombre, cuerpo, responder);
   };
   return { fetchFn, llamadas, vencerSesion: () => (tokenVigente = 'tok-2') };
@@ -173,4 +180,48 @@ test('trae la lista de servicios de Nuno-Baños', async () => {
   const s = servidorCitas({ responderRpc: (_n, _c, r) => r(404, {}) });
   const c = await conectado(s);
   assert.deepEqual(await c.servicios(), { ok: true, servicios: ['Baño', 'Corte'] });
+});
+
+test('la cuenta de la caja no puede ser de administradora', async () => {
+  const { fetchFn } = servidorFalso({ admins: ['milena'] });
+  const c = crearClienteBanos({ carpetaDatos: carpetaTemporal(), safeStorage, fetchFn });
+  const res = await c.guardarCuenta('milena', 'secreta', 'caja');
+  assert.equal(res.ok, false);
+  assert.match(res.error, /administradora/);
+  assert.equal(c.estado().caja, null);
+});
+
+test('administradoras usan su cuenta de administradora; cajeros la de la caja', async () => {
+  const { fetchFn, llamadas } = servidorFalso({ admins: ['milena'], citas: [{ id: '1', status: 'done' }] });
+  const c = crearClienteBanos({ carpetaDatos: carpetaTemporal(), safeStorage, fetchFn });
+  assert.deepEqual(await c.guardarCuenta('milena', 'secreta', 'admin'), { ok: true });
+  assert.deepEqual(await c.guardarCuenta('cajapos', 'secreta', 'caja'), { ok: true });
+  const tokenDeLaUltima = () => llamadas.filter((l) => l.url.includes('get_appointments')).pop().opciones.headers.Authorization;
+
+  c.usarPerfil('admin');
+  assert.equal(c.estado().usuario, 'milena');
+  assert.equal((await c.citas('a', 'b')).ok, true);
+  assert.equal(tokenDeLaUltima(), 'Bearer tok-admin');
+
+  c.usarPerfil('cajero');
+  assert.equal(c.estado().usuario, 'cajapos');
+  assert.equal((await c.citas('a', 'b')).ok, true);
+  assert.equal(tokenDeLaUltima(), 'Bearer tok-1');
+});
+
+test('una cuenta de administradora guardada antes en la caja no sirve para cajeros', async () => {
+  const carpeta = carpetaTemporal();
+  const { fetchFn } = servidorFalso({ admins: ['milena'] });
+  // Así quedaba guardada en versiones anteriores
+  fs.writeFileSync(
+    path.join(carpeta, 'banos-cuenta.json'),
+    JSON.stringify({ usuario: 'milena', clave: { cifrada: true, valor: Buffer.from('x:secreta').toString('base64') } })
+  );
+  const c = crearClienteBanos({ carpetaDatos: carpeta, safeStorage, fetchFn });
+  c.usarPerfil('cajero');
+  const res = await c.citas('a', 'b');
+  assert.equal(res.ok, false);
+  assert.match(res.error, /cajeros solo pueden usar una cuenta normal/);
+  c.usarPerfil('admin');
+  assert.equal((await c.citas('a', 'b')).ok, true, 'una administradora sí puede seguir usándola');
 });

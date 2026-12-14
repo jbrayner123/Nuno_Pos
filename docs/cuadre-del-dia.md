@@ -57,12 +57,18 @@ Muestra ventas, baños, ingreso total, días que no cuadraron y gráficas. Al pa
 
 1. En **Nuno-Baños**, crea una trabajadora para la caja, por ejemplo con el usuario `cajapos`.
 2. En la app de caja, entra a **Administración** y busca "Conexión con Nuno-Baños".
-3. Escribe ese usuario y su contraseña y pulsa **Conectar**. La app prueba la cuenta antes de guardarla.
+3. En **Cuenta de la caja** escribe ese usuario y su contraseña y pulsa **Conectar**. La app prueba la cuenta antes de guardarla.
+4. (Opcional) En **Cuenta de administradora** pon la cuenta de una administradora de Nuno-Baños, por ejemplo `milena`.
+
+Quién usa cada cuenta:
+
+- Cuando en el POS entra un **cajero**, se usa la cuenta de la caja. Esa cuenta **no puede ser de administradora**: la app no la acepta.
+- Cuando entra una **administradora**, se usa la cuenta de administradora. Si no hay una, usa la de la caja.
 
 Ten en cuenta:
 
 - Con la cuenta conectada, la **Agenda** del POS trabaja directo sobre Nuno-Baños (ver la sección 8).
-- La contraseña se guarda **cifrada** en ese computador (`datos/banos-cuenta.json`) y **no** va en las copias de seguridad.
+- La contraseña se guarda **cifrada** en ese computador (`datos/banos-cuenta.json` y `datos/banos-cuenta-admin.json`) y **no** va en las copias de seguridad.
 - Necesita internet. Sin conexión, el total de baños se escribe a mano en el cuadre.
 
 ## 8. Agenda conectada con Nuno-Baños

@@ -1,10 +1,21 @@
 // Puente con la conexión a Nuno-Baños (electron/banos.cjs).
 import type { CitaNunoBanos } from '../utils/cuadre';
 
+/** 'caja': la que usan los cajeros (cuenta normal). 'admin': la de las administradoras (opcional). */
+export type CuentaBanos = 'caja' | 'admin';
+
+export interface EstadoConexionBanos {
+  configurado: boolean; // hay cuenta para quien usa el POS ahora
+  usuario: string | null; // la cuenta que se está usando
+  caja?: string | null;
+  admin?: string | null;
+}
+
 interface ApiBanos {
-  estado: () => Promise<{ configurado: boolean; usuario: string | null }>;
-  guardarCuenta: (usuario: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  olvidarCuenta: () => Promise<{ ok: boolean }>;
+  estado: () => Promise<EstadoConexionBanos>;
+  guardarCuenta: (usuario: string, password: string, cual?: CuentaBanos) => Promise<{ ok: boolean; error?: string }>;
+  olvidarCuenta: (cual?: CuentaBanos) => Promise<{ ok: boolean }>;
+  perfil?: (rol: 'admin' | 'cajero') => Promise<{ ok: boolean }>;
   citas: (desde: string, hasta: string) => Promise<{ ok: boolean; citas?: CitaNunoBanos[]; error?: string }>;
   rpc: (nombre: string, params: Record<string, unknown>) => Promise<RespuestaRpc>;
   servicios: () => Promise<{ ok: boolean; servicios?: string[]; error?: string }>;
@@ -34,19 +45,25 @@ const SIN_APP: { ok: boolean; error: string; citas?: CitaNunoBanos[]; cancelado?
   error: 'Solo funciona dentro de la app de escritorio.',
 };
 
-export const estadoBanos = async () => {
+export const estadoBanos = async (): Promise<EstadoConexionBanos> => {
   const a = api();
   return a ? a.estado() : { configurado: false, usuario: null };
 };
 
-export const guardarCuentaBanos = async (usuario: string, password: string) => {
+export const guardarCuentaBanos = async (usuario: string, password: string, cual: CuentaBanos = 'caja') => {
   const a = api();
-  return a ? a.guardarCuenta(usuario, password) : SIN_APP;
+  return a ? a.guardarCuenta(usuario, password, cual) : SIN_APP;
 };
 
-export const olvidarCuentaBanos = async () => {
+export const olvidarCuentaBanos = async (cual: CuentaBanos = 'caja') => {
   const a = api();
-  return a ? a.olvidarCuenta() : SIN_APP;
+  return a ? a.olvidarCuenta(cual) : SIN_APP;
+};
+
+// Le dice a la conexión quién usa el POS (las administradoras pueden usar su propia cuenta)
+export const perfilBanos = (rol: 'admin' | 'cajero') => {
+  const a = api();
+  if (a && a.perfil) void a.perfil(rol);
 };
 
 export const citasBanos = async (desde: string, hasta: string) => {

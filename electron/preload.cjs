@@ -18,8 +18,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   banos: {
     estado: () => ipcRenderer.invoke('banos:estado'),
-    guardarCuenta: (usuario, password) => ipcRenderer.invoke('banos:guardarCuenta', usuario, password),
-    olvidarCuenta: () => ipcRenderer.invoke('banos:olvidarCuenta'),
+    guardarCuenta: (usuario, password, cual) => ipcRenderer.invoke('banos:guardarCuenta', usuario, password, cual),
+    olvidarCuenta: (cual) => ipcRenderer.invoke('banos:olvidarCuenta', cual),
+    perfil: (rol) => ipcRenderer.invoke('banos:perfil', rol),
     citas: (desde, hasta) => ipcRenderer.invoke('banos:citas', desde, hasta),
     rpc: (nombre, params) => ipcRenderer.invoke('banos:rpc', nombre, params),
     servicios: () => ipcRenderer.invoke('banos:servicios'),

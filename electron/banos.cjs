@@ -17,7 +17,18 @@ const SUPABASE_URL = 'https://nbqnfmannjxbigwmmwij.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_6cpqx0IA26Mxlk6j_X3NrQ_fXu4Ly42';
 const DOMINIO_CORREO = 'nunopetshop.app';
 
-const ARCHIVO = 'banos-cuenta.json';
+// Dos cuentas posibles:
+//  - "caja": la que usan los cajeros. Tiene que ser una cuenta NORMAL de Nuno-Baños.
+//  - "admin": opcional, la usan las administradoras del POS (puede ser de administradora).
+const ARCHIVOS = { caja: 'banos-cuenta.json', admin: 'banos-cuenta-admin.json' };
+const CUENTAS = Object.keys(ARCHIVOS);
+
+const MENSAJE_CAJA_ADMIN =
+  'Esa es una cuenta de administradora de Nuno-Baños. Para la caja (la que usan los cajeros) pon una cuenta normal; ' +
+  'la de administradora va en "Cuenta de administradora".';
+const MENSAJE_CAJERO_ADMIN =
+  'La cuenta de Nuno-Baños de esta caja es de administradora y los cajeros solo pueden usar una cuenta normal. ' +
+  'Pide a una administradora que la cambie en Administración.';
 
 const correoDe = (usuario) => {
   const u = String(usuario || '').trim().toLowerCase();
@@ -68,8 +79,11 @@ const crearClienteBanos = ({
   url = SUPABASE_URL,
   clave = SUPABASE_KEY,
 }) => {
-  const ruta = path.join(carpetaDatos, ARCHIVO);
-  let sesion = null; // { token, vence }
+  const ruta = (cuenta) => path.join(carpetaDatos, ARCHIVOS[cuenta]);
+  const sesiones = { caja: null, admin: null }; // { token, vence, esAdmin }
+  // Quién está usando el POS ahora: 'admin' o 'cajero' (por defecto el más limitado)
+  let perfil = 'cajero';
+  const cuentaValida = (c) => (CUENTAS.includes(c) ? c : 'caja');
 
   const cifrar = (texto) => {
     if (safeStorage && safeStorage.isEncryptionAvailable()) {
@@ -81,9 +95,9 @@ const crearClienteBanos = ({
   const descifrar = ({ cifrada, valor }) =>
     cifrada ? safeStorage.decryptString(Buffer.from(valor, 'base64')) : Buffer.from(valor, 'base64').toString('utf8');
 
-  const leerCuenta = () => {
+  const leerCuenta = (cuenta) => {
     try {
-      const datos = JSON.parse(fs.readFileSync(ruta, 'utf8'));
+      const datos = JSON.parse(fs.readFileSync(ruta(cuenta), 'utf8'));
       if (!datos.usuario || !datos.clave) return null;
       return { usuario: datos.usuario, password: descifrar(datos.clave) };
     } catch {
@@ -129,41 +143,70 @@ const crearClienteBanos = ({
       cuerpo: { email: correoDe(usuario), password },
     });
     if (!datos || !datos.access_token) throw new Error('Nuno-Baños no devolvió una sesión.');
-    sesion = { token: datos.access_token, vence: Date.now() + Math.max(60, (datos.expires_in || 3600) - 60) * 1000 };
-    return sesion.token;
+    // ¿Es de administradora? (los cajeros no pueden usar una así)
+    const esAdmin = (await pedir('/rest/v1/rpc/is_admin', { token: datos.access_token, cuerpo: {} })) === true;
+    return { token: datos.access_token, vence: Date.now() + Math.max(60, (datos.expires_in || 3600) - 60) * 1000, esAdmin };
   };
 
+  // La cuenta que toca según quién usa el POS
+  const cuentaActiva = () => (perfil === 'admin' && leerCuenta('admin') ? 'admin' : 'caja');
+
   const token = async () => {
-    if (sesion && sesion.vence > Date.now()) return sesion.token;
-    const cuenta = leerCuenta();
-    if (!cuenta) throw new Error('Falta conectar la cuenta de Nuno-Baños (en Administración).');
-    return entrar(cuenta.usuario, cuenta.password);
+    const cual = cuentaActiva();
+    let s = sesiones[cual];
+    if (!s || s.vence <= Date.now()) {
+      const cuenta = leerCuenta(cual);
+      if (!cuenta) throw new Error('Falta conectar la cuenta de Nuno-Baños de la caja (en Administración).');
+      s = sesiones[cual] = await entrar(cuenta.usuario, cuenta.password);
+    }
+    if (cual === 'caja' && perfil !== 'admin' && s.esAdmin) throw errorCon(MENSAJE_CAJERO_ADMIN, { esAdmin: true });
+    return s.token;
+  };
+  const sesionVencida = () => {
+    sesiones[cuentaActiva()] = null;
   };
 
   return {
+    // configurado/usuario: la cuenta que usará quien está en el POS ahora
     estado() {
-      const cuenta = leerCuenta();
-      return { configurado: Boolean(cuenta), usuario: cuenta ? cuenta.usuario : null };
+      const caja = leerCuenta('caja');
+      const admin = leerCuenta('admin');
+      const activa = cuentaActiva() === 'admin' ? admin : caja;
+      return {
+        configurado: Boolean(activa),
+        usuario: activa ? activa.usuario : null,
+        caja: caja ? caja.usuario : null,
+        admin: admin ? admin.usuario : null,
+      };
     },
 
-    // Prueba la cuenta y, si entra, la guarda
-    async guardarCuenta(usuario, password) {
+    // Quién usa el POS: 'admin' o 'cajero'
+    usarPerfil(rol) {
+      perfil = rol === 'admin' ? 'admin' : 'cajero';
+      return { ok: true };
+    },
+
+    // Prueba la cuenta y, si entra, la guarda. La de la caja no puede ser de administradora.
+    async guardarCuenta(usuario, password, cual = 'caja') {
+      const c = cuentaValida(cual);
       const u = String(usuario || '').trim();
       if (!u || !password) return { ok: false, error: 'Escribe el usuario y la contraseña.' };
       try {
-        await entrar(u, password);
+        const s = await entrar(u, password);
+        if (c === 'caja' && s.esAdmin) return { ok: false, error: MENSAJE_CAJA_ADMIN, esAdmin: true };
         fs.mkdirSync(carpetaDatos, { recursive: true });
-        fs.writeFileSync(ruta, JSON.stringify({ usuario: u, clave: cifrar(password) }), 'utf8');
+        fs.writeFileSync(ruta(c), JSON.stringify({ usuario: u, clave: cifrar(password) }), 'utf8');
+        sesiones[c] = s;
         return { ok: true };
       } catch (err) {
-        sesion = null;
         return { ok: false, error: err.message };
       }
     },
 
-    olvidarCuenta() {
-      sesion = null;
-      fs.rmSync(ruta, { force: true });
+    olvidarCuenta(cual = 'caja') {
+      const c = cuentaValida(cual);
+      sesiones[c] = null;
+      fs.rmSync(ruta(c), { force: true });
       return { ok: true };
     },
 
@@ -178,7 +221,7 @@ const crearClienteBanos = ({
           datos = await pedir(camino, { token: await token(), cuerpo: params });
         } catch (err) {
           if (!err.sesionVencida) throw err;
-          sesion = null;
+          sesionVencida();
           datos = await pedir(camino, { token: await token(), cuerpo: params });
         }
         return { ok: true, datos };
@@ -202,7 +245,7 @@ const crearClienteBanos = ({
           datos = await pedir(camino, { metodo: 'GET', token: await token() });
         } catch (err) {
           if (!err.sesionVencida) throw err;
-          sesion = null;
+          sesionVencida();
           datos = await pedir(camino, { metodo: 'GET', token: await token() });
         }
         return { ok: true, servicios: Array.isArray(datos) ? datos.map((d) => String(d.name)) : [] };
@@ -215,8 +258,9 @@ const crearClienteBanos = ({
 
 const registrarIpcBanos = ({ ipcMain, cliente }) => {
   ipcMain.handle('banos:estado', () => cliente.estado());
-  ipcMain.handle('banos:guardarCuenta', (_e, usuario, password) => cliente.guardarCuenta(usuario, password));
-  ipcMain.handle('banos:olvidarCuenta', () => cliente.olvidarCuenta());
+  ipcMain.handle('banos:guardarCuenta', (_e, usuario, password, cual) => cliente.guardarCuenta(usuario, password, cual));
+  ipcMain.handle('banos:olvidarCuenta', (_e, cual) => cliente.olvidarCuenta(cual));
+  ipcMain.handle('banos:perfil', (_e, rol) => cliente.usarPerfil(rol));
   ipcMain.handle('banos:citas', (_e, desde, hasta) => cliente.citas(desde, hasta));
   ipcMain.handle('banos:rpc', (_e, nombre, params) => cliente.rpc(String(nombre), params && typeof params === 'object' ? params : {}));
   ipcMain.handle('banos:servicios', () => cliente.servicios());

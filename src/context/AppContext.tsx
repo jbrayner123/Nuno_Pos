@@ -51,6 +51,7 @@ import {
 } from '../services/db';
 import { nuevoId } from '../utils/ids';
 import { leerLocalStorageLegado, mensajeOmitidas } from '../services/legado';
+import { perfilBanos } from '../services/banos';
 import { pinCorrecto, pinesFijados } from '../utils/pin';
 import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
 import { avisar } from '../utils/dialogos';
@@ -321,6 +322,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     if (found) {
+      // Antes que cualquier pantalla pida baños: así usan la cuenta que le toca
+      perfilBanos(found.rol === 'administrador' ? 'admin' : 'cajero');
       setCurrentUser(found);
       return true;
     }
@@ -328,6 +331,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    perfilBanos('cajero');
     setCurrentUser(null);
     setActiveTab('caja');
   };
@@ -335,6 +339,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const switchRole = (role: Role) => {
     const match = empleados.find((e) => e.rol === role && e.activo) || empleados[0];
     if (match) {
+      perfilBanos(match.rol === 'administrador' ? 'admin' : 'cajero');
       setCurrentUser(match);
       if (role !== 'administrador' && activeTab === 'administracion') {
         setActiveTab('inventario');

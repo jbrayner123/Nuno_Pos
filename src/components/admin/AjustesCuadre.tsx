@@ -1,7 +1,7 @@
 // Ajustes del cuadre (solo administradoras): base de la caja y cuenta de Nuno-Baños.
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { estadoBanos, guardarCuentaBanos, olvidarCuentaBanos } from '../../services/banos';
+import { estadoBanos, guardarCuentaBanos, olvidarCuentaBanos, type CuentaBanos, type EstadoConexionBanos } from '../../services/banos';
 import { BASE_CAJA_POR_DEFECTO } from '../../utils/billetes';
 import { formatCOP } from '../../utils/formatters';
 import { confirmar } from '../../utils/dialogos';
@@ -23,45 +23,12 @@ export const AjustesCuadre: React.FC = () => {
   const { configuracion, updateConfiguracion } = useApp();
   const base = configuracion.base_caja ?? BASE_CAJA_POR_DEFECTO;
   const [baseTexto, setBaseTexto] = useState('');
-  const [estado, setEstado] = useState<{ configurado: boolean; usuario: string | null }>({ configurado: false, usuario: null });
-  const [usuario, setUsuario] = useState('');
-  const [clave, setClave] = useState('');
-  const [probando, setProbando] = useState(false);
-  const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [estado, setEstado] = useState<EstadoConexionBanos>({ configurado: false, usuario: null });
+  const recargar = () => estadoBanos().then(setEstado);
 
   useEffect(() => {
-    estadoBanos().then(setEstado);
+    recargar();
   }, []);
-
-  const conectar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setProbando(true);
-    setMensaje(null);
-    const res = await guardarCuentaBanos(usuario, clave);
-    setProbando(false);
-    setClave('');
-    if (res.ok) {
-      setMensaje({ ok: true, texto: 'Conectado. La caja ya puede leer los baños.' });
-      setEstado(await estadoBanos());
-      setUsuario('');
-    } else {
-      setMensaje({ ok: false, texto: res.error || 'No se pudo conectar.' });
-    }
-  };
-
-  const desconectar = async () => {
-    if (
-      !(await confirmar('Los baños tendrán que escribirse a mano en el cuadre.', {
-        titulo: '¿Desconectar Nuno-Baños?',
-        aceptar: 'Desconectar',
-        peligro: true,
-      }))
-    )
-      return;
-    await olvidarCuentaBanos();
-    setEstado(await estadoBanos());
-    setMensaje(null);
-  };
 
   return (
     <>
@@ -98,56 +65,122 @@ export const AjustesCuadre: React.FC = () => {
         {titulo('shower', 'Conexión con Nuno-Baños')}
         <p className="text-sm text-gray-500 leading-relaxed">
           Con esta cuenta la <strong>Agenda</strong> del POS y Nuno-Baños son una sola: las citas se crean, mueven y cancelan en los dos
-          lados, y el cuadre suma los baños terminados. Usa una cuenta de trabajadora creada en Nuno-Baños (por ejemplo{' '}
-          <em>cajapos</em>). Necesita internet.
+          lados, y el cuadre suma los baños terminados. Necesita internet.
         </p>
-        {estado.configurado ? (
-          <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#d8f5ef] text-[#00513f] px-4 py-3 text-sm">
-            <span className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-lg">link</span>
-              Conectada como <strong>{estado.usuario}</strong>
-            </span>
-            <button type="button" onClick={desconectar} className="text-xs font-bold underline cursor-pointer">
-              Desconectar
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={conectar} className="flex flex-col gap-2">
-            <input
-              value={usuario}
-              onChange={(e) => setUsuario(e.target.value)}
-              placeholder="Usuario de Nuno-Baños"
-              aria-label="Usuario de Nuno-Baños"
-              autoComplete="off"
-              required
-              className={field}
-            />
-            <input
-              type="password"
-              value={clave}
-              onChange={(e) => setClave(e.target.value)}
-              placeholder="Contraseña"
-              aria-label="Contraseña de Nuno-Baños"
-              autoComplete="new-password"
-              required
-              className={field}
-            />
-            <button
-              type="submit"
-              disabled={probando}
-              className="h-11 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
-            >
-              {probando ? 'Probando…' : 'Conectar'}
-            </button>
-          </form>
-        )}
-        {mensaje && (
-          <p role="status" className={`text-sm font-semibold ${mensaje.ok ? 'text-[#00513f]' : 'text-[#8a1010]'}`}>
-            {mensaje.texto}
-          </p>
-        )}
+        <CuentaBanosForm
+          cual="caja"
+          titulo="Cuenta de la caja"
+          ayuda="La usan los cajeros. Tiene que ser una cuenta normal de Nuno-Baños (no de administradora)."
+          usuario={estado.caja ?? null}
+          alCambiar={recargar}
+        />
+        <CuentaBanosForm
+          cual="admin"
+          titulo="Cuenta de administradora (opcional)"
+          ayuda="Si la pones, las administradoras del POS trabajan con ella (por ejemplo milena). Si no, también usan la de la caja."
+          usuario={estado.admin ?? null}
+          alCambiar={recargar}
+        />
         <p className="text-[11px] text-gray-500">La contraseña se guarda cifrada en este computador y no va en las copias de seguridad.</p>
       </section>
     </>
+  );
+};
+
+// Una de las dos cuentas de Nuno-Baños: conectada (con botón para quitarla) o el formulario
+const CuentaBanosForm: React.FC<{
+  cual: CuentaBanos;
+  titulo: string;
+  ayuda: string;
+  usuario: string | null;
+  alCambiar: () => void;
+}> = ({ cual, titulo: tituloCuenta, ayuda, usuario: conectada, alCambiar }) => {
+  const [usuario, setUsuario] = useState('');
+  const [clave, setClave] = useState('');
+  const [probando, setProbando] = useState(false);
+  const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  const conectar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProbando(true);
+    setMensaje(null);
+    const res = await guardarCuentaBanos(usuario, clave, cual);
+    setProbando(false);
+    setClave('');
+    if (res.ok) {
+      setMensaje({ ok: true, texto: 'Conectada.' });
+      setUsuario('');
+      alCambiar();
+    } else {
+      setMensaje({ ok: false, texto: res.error || 'No se pudo conectar.' });
+    }
+  };
+
+  const desconectar = async () => {
+    const aviso =
+      cual === 'caja'
+        ? 'Los cajeros ya no verán los baños y en el cuadre tendrán que escribirse a mano.'
+        : 'Las administradoras pasarán a usar la cuenta de la caja.';
+    if (!(await confirmar(aviso, { titulo: `¿Quitar la ${tituloCuenta.replace(' (opcional)', '').toLowerCase()}?`, aceptar: 'Quitar', peligro: true })))
+      return;
+    await olvidarCuentaBanos(cual);
+    setMensaje(null);
+    alCambiar();
+  };
+
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-[#eef0f5] p-3.5">
+      <div>
+        <p className="text-sm font-bold text-[#0e1c2e]">{tituloCuenta}</p>
+        <p className="text-xs text-gray-500 leading-relaxed">{ayuda}</p>
+      </div>
+      {conectada ? (
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#d8f5ef] text-[#00513f] px-4 py-3 text-sm">
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="material-symbols-outlined text-lg shrink-0">link</span>
+            <span className="truncate">
+              Conectada como <strong>{conectada}</strong>
+            </span>
+          </span>
+          <button type="button" onClick={desconectar} className="text-xs font-bold underline cursor-pointer">
+            Quitar
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={conectar} className="flex flex-col gap-2">
+          <input
+            value={usuario}
+            onChange={(e) => setUsuario(e.target.value)}
+            placeholder="Usuario de Nuno-Baños"
+            aria-label={`Usuario de Nuno-Baños (${tituloCuenta})`}
+            autoComplete="off"
+            required
+            className={field}
+          />
+          <input
+            type="password"
+            value={clave}
+            onChange={(e) => setClave(e.target.value)}
+            placeholder="Contraseña"
+            aria-label={`Contraseña de Nuno-Baños (${tituloCuenta})`}
+            autoComplete="new-password"
+            required
+            className={field}
+          />
+          <button
+            type="submit"
+            disabled={probando}
+            className="h-11 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {probando ? 'Probando…' : 'Conectar'}
+          </button>
+        </form>
+      )}
+      {mensaje && (
+        <p role="status" className={`text-sm font-semibold ${mensaje.ok ? 'text-[#00513f]' : 'text-[#8a1010]'}`}>
+          {mensaje.texto}
+        </p>
+      )}
+    </div>
   );
 };
