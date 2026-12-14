@@ -90,6 +90,8 @@ interface AppContextType {
   addMascota: (data: Omit<Mascota, 'id'>) => Mascota;
   updateMascota: (id: string, data: Partial<Mascota>) => void;
   deleteMascota: (id: string) => void;
+  /** Guarda de una vez los clientes y mascotas que llegan de Nuno-Baños. */
+  fusionarClientes: (f: { clientes: Cliente[]; mascotas: Mascota[] }) => boolean;
 
   citas: Cita[];
   addCita: (data: Omit<Cita, 'id' | 'creado_en' | 'creado_por'>) => Cita;
@@ -549,6 +551,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setClientes((prev) => reemplazar(prev, [actualizado]));
   };
 
+  const fusionarClientes = (f: { clientes: Cliente[]; mascotas: Mascota[] }): boolean => {
+    if (f.clientes.length === 0 && f.mascotas.length === 0) return true;
+    const ok = persistir([...f.clientes.map((c) => up('clientes', c)), ...f.mascotas.map((m) => up('mascotas', m))]);
+    if (!ok) return false;
+    const unir = <T extends { id: string }>(lista: T[], nuevos: T[]) => {
+      const ids = new Set(lista.map((x) => x.id));
+      return [...reemplazar(lista, nuevos), ...nuevos.filter((x) => !ids.has(x.id))];
+    };
+    setClientes((prev) => unir(prev, f.clientes));
+    setMascotas((prev) => unir(prev, f.mascotas));
+    return true;
+  };
+
   const addMascota = (data: Omit<Mascota, 'id'>): Mascota => {
     const newMascota = construirMascota(data);
     if (!persistir([up('mascotas', newMascota)])) {
@@ -775,6 +790,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
+    // Costo de cada producto al momento de vender (si se conoce), para calcular la ganancia real
+    const costoDe = (productoId: string): { costo_unitario?: number } => {
+      const prod = productos.find((p) => p.id === productoId);
+      const costo = prod ? prod.precio_compra ?? prod.costo : undefined;
+      return costo && costo > 0 ? { costo_unitario: costo } : {};
+    };
+
     // Consecutive number
     const count = ventas.length + 41;
     const numStr = `V-${count.toString().padStart(4, '0')}`;
@@ -804,6 +826,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           subtotal: i.cantidad * i.precio_unitario - lineDesc,
           nombre_producto: i.nombre_producto,
           ...(lineDesc > 0 ? { descuento: lineDesc } : {}),
+          ...costoDe(i.producto_id),
         };
       }),
       pagos: data.pagos.map((p) => ({
@@ -1346,6 +1369,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mascotas,
         addMascota,
         updateMascota,
+        fusionarClientes,
         deleteMascota,
         citas,
         addCita,

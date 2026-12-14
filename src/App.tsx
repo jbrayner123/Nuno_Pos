@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { usarCopiasAutomaticas } from './components/admin/usarCopiasAutomaticas';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LoginView } from './components/login/LoginView';
@@ -6,6 +7,7 @@ import nunoLogo from './assets/nuno-logo.png';
 import { Sidebar } from './components/common/Sidebar';
 import { Header } from './components/common/Header';
 import { TurnoModal } from './components/common/TurnoModal';
+import { usarClientesBanos } from './components/clientes/usarClientesBanos';
 import { EmailAlertModal } from './components/common/EmailAlertModal';
 import { InventarioView } from './components/inventario/InventarioView';
 import { NuevoProductoModal } from './components/inventario/NuevoProductoModal';
@@ -102,6 +104,28 @@ const EstadoDatosView: React.FC = () => {
 const MainApp: React.FC = () => {
   const { currentUser, activeTab, setActiveTab, estadoDatos } = useApp();
   const [isTurnoModalOpen, setIsTurnoModalOpen] = useState(false);
+  usarClientesBanos();
+  usarCopiasAutomaticas();
+  // Cualquier pantalla puede pedir abrir la caja (p. ej. la Caja cuando está cerrada)
+  useEffect(() => {
+    const abrir = () => setIsTurnoModalOpen(true);
+    window.addEventListener('nuno:abrir-caja', abrir);
+    return () => window.removeEventListener('nuno:abrir-caja', abrir);
+  }, []);
+
+  // Escape cierra la ventana de encima en todas las pantallas. Las ventanas nuevas lo hacen solas;
+  // para las demás se "toca" el fondo oscuro, que es como ya se cerraban con el ratón.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('[data-ventana-nuno], .nuno-dialogo, .nuno-flotante')) return;
+      const fondos = Array.from(document.querySelectorAll<HTMLElement>('div.fixed.inset-0')).filter((el) => /bg-\[#0e1c2e\]\//.test(el.className));
+      const arriba = fondos[fondos.length - 1];
+      if (arriba) arriba.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
   const [isNuevoProductoOpen, setIsNuevoProductoOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<Producto | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);

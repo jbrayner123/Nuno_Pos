@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { guardarBloqueo, leerBloqueo, quedan, registrarFallo, reiniciarBloqueo, segundosQueFaltan, textoEspera } from '../../utils/bloqueoPin';
 
 export const DEFAULT_PIN_FIADOS = '1234';
 
@@ -21,11 +22,26 @@ export const PinGate: React.FC<PinGateProps> = ({ onUnlock, title = 'Fiados', co
     inputRef.current?.focus();
   }, []);
 
+  // Bloqueo tras 5 PIN equivocados
+  const [espera, setEspera] = useState(() => segundosQueFaltan(leerBloqueo('fiados'), Date.now()));
+  const [restan, setRestan] = useState(5);
+  useEffect(() => {
+    if (espera <= 0) return;
+    const t = setInterval(() => setEspera(segundosQueFaltan(leerBloqueo('fiados'), Date.now())), 1000);
+    return () => clearInterval(t);
+  }, [espera > 0]);
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (segundosQueFaltan(leerBloqueo('fiados'), Date.now()) > 0) return;
     if (pin === expected) {
+      reiniciarBloqueo('fiados');
       onUnlock();
     } else {
+      const estado = registrarFallo(leerBloqueo('fiados'), Date.now());
+      guardarBloqueo('fiados', estado);
+      setEspera(segundosQueFaltan(estado, Date.now()));
+      setRestan(quedan(estado));
       setError(true);
       setPin('');
       inputRef.current?.focus();
@@ -62,10 +78,18 @@ export const PinGate: React.FC<PinGateProps> = ({ onUnlock, title = 'Fiados', co
             error ? 'border-[#ffb4ab] focus:ring-[#ffdad6]' : 'border-[#e6e9f0] focus:ring-[#86f2e4]'
           }`}
         />
-        {error && <p className="text-xs font-semibold text-[#ba1a1a]">Ese PIN no es. Intenta otra vez.</p>}
+        {espera > 0 ? (
+          <p className="text-xs font-semibold text-[#ba1a1a]">Muchos intentos equivocados. Espera {textoEspera(espera)} para intentar de nuevo.</p>
+        ) : (
+          error && (
+            <p className="text-xs font-semibold text-[#ba1a1a]">
+              Ese PIN no es. {restan === 1 ? 'Te queda 1 intento' : `Te quedan ${restan} intentos`} antes de una pausa.
+            </p>
+          )
+        )}
         <button
           type="submit"
-          disabled={!pin}
+          disabled={!pin || espera > 0}
           className="w-full py-3 rounded-full bg-[#006a61] hover:bg-[#005049] disabled:bg-gray-300 text-white font-semibold cursor-pointer transition-colors"
         >
           Entrar

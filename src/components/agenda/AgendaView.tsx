@@ -1644,7 +1644,7 @@ export const AgendaView: React.FC = () => {
                             }`}
                           >
                             <DogIcon className="w-3.5 h-3.5" />
-                            <span>Can</span>
+                            <span>Perro</span>
                           </button>
                           <button
                             type="button"
@@ -1660,7 +1660,7 @@ export const AgendaView: React.FC = () => {
                             }`}
                           >
                             <CatIcon className="w-3.5 h-3.5" />
-                            <span>Fel</span>
+                            <span>Gato</span>
                           </button>
                         </div>
                         <div className="col-span-4">

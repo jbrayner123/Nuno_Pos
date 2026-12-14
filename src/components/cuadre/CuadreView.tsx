@@ -10,6 +10,7 @@ import { NeoDatePicker } from '../common/NeoDatePicker';
 import { NeoSelect } from '../common/NeoSelect';
 import type { CajaProveedor, MetodoProveedor } from '../../types';
 import { confirmar } from '../../utils/dialogos';
+import { conPuntos, soloDigitos } from '../common/formulario';
 
 const tarjeta =
   'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
@@ -303,6 +304,25 @@ export const CuadreView: React.FC = () => {
         </div>
       )}
 
+      {/* Lo más importante, arriba */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className={`${tarjeta} px-5 py-4`}>
+          <p className="text-xs font-semibold text-gray-500">Restante o entrada</p>
+          <p className="font-display font-black text-2xl text-[#0e1c2e] mt-0.5">{formatCOP(r.restante)}</p>
+          <p className="text-[11px] text-gray-500">Ventas + baños − gastos</p>
+        </div>
+        <div className={`${tarjeta} px-5 py-4`}>
+          <p className="text-xs font-semibold text-gray-500">Lo que hay</p>
+          <p className="font-display font-black text-2xl text-[#0e1c2e] mt-0.5">{formatCOP(r.total)}</p>
+          <p className="text-[11px] text-gray-500">Efectivo + transferencias + datáfono + fiado</p>
+        </div>
+        <div className={`rounded-3xl px-5 py-4 ${colorDif}`}>
+          <p className="text-xs font-semibold opacity-80">Diferencia</p>
+          <p className="font-display font-black text-2xl mt-0.5">{dif === null ? '—' : formatCOP(dif)}</p>
+          <p className="text-[11px] opacity-80">{dif === null ? 'Se calcula al cerrar la caja' : dif === 0 ? '¡La caja cuadra!' : dif > 0 ? 'Sobra plata' : 'Falta plata'}</p>
+        </div>
+      </div>
+
       {/* Resultado */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_1fr] gap-5">
         <div className={`${tarjeta} p-5`}>
@@ -331,8 +351,8 @@ export const CuadreView: React.FC = () => {
             <input
               aria-label="Transferencias"
               inputMode="numeric"
-              value={transfTexto ?? String(r.transferencias.valor)}
-              onChange={(e) => setTransfTexto(e.target.value)}
+              value={conPuntos(soloDigitos(transfTexto ?? String(Math.round(r.transferencias.valor))))}
+              onChange={(e) => setTransfTexto(soloDigitos(e.target.value))}
               className={`${campo.replace('w-full', 'w-32 shrink-0')} text-right font-mono`}
             />
           </div>
@@ -344,8 +364,8 @@ export const CuadreView: React.FC = () => {
             <input
               aria-label="Datáfono"
               inputMode="numeric"
-              value={datafonoTexto ?? String(r.datafono.valor)}
-              onChange={(e) => setDatafonoTexto(e.target.value)}
+              value={conPuntos(soloDigitos(datafonoTexto ?? String(Math.round(r.datafono.valor))))}
+              onChange={(e) => setDatafonoTexto(soloDigitos(e.target.value))}
               className={`${campo.replace('w-full', 'w-32 shrink-0')} text-right font-mono`}
             />
           </div>

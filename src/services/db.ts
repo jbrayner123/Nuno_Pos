@@ -9,6 +9,15 @@ interface ApiDB {
   sembrar: (semilla: Semilla) => Promise<ResultadoDB>;
   exportarRespaldo: () => Promise<ResultadoDB & { ruta?: string }>;
   importarRespaldo: () => Promise<ResultadoDB & { recargar?: boolean }>;
+  elegirCarpetaCopias: () => Promise<ResultadoDB & { ruta?: string }>;
+  copiaAutomatica: (carpeta: string, guardar: number) => Promise<ResultadoCopia>;
+}
+
+export interface ResultadoCopia extends ResultadoDB {
+  ruta?: string;
+  bytes?: number;
+  borradas?: string[];
+  quedan?: number;
 }
 
 export interface Semilla {
@@ -73,4 +82,15 @@ export const exportarRespaldo = (): Promise<ResultadoDB & { ruta?: string }> => 
 export const importarRespaldo = (): Promise<ResultadoDB & { recargar?: boolean }> => {
   const a = api();
   return a ? a.importarRespaldo() : Promise.resolve(SIN_BASE);
+};
+
+export const elegirCarpetaCopias = (): Promise<ResultadoDB & { ruta?: string }> => {
+  const a = api();
+  return a ? a.elegirCarpetaCopias() : Promise.resolve(SIN_BASE);
+};
+
+/** Hace una copia en la carpeta elegida y deja solo las "guardar" más nuevas. */
+export const copiaAutomatica = (carpeta: string, guardar = 5): Promise<ResultadoCopia> => {
+  const a = api();
+  return a ? a.copiaAutomatica(carpeta, guardar) : Promise.resolve(SIN_BASE);
 };

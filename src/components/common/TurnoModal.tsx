@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { conPuntos, soloDigitos } from './formulario';
 import { useApp } from '../../context/AppContext';
-import { formatCOP, formatFechaLargaCaja, formatDateConHora } from '../../utils/formatters';
+import { formatCOP, formatFechaLargaCaja, formatDateConHora, plural } from '../../utils/formatters';
 import { DENOMINACIONES, BASE_CAJA_POR_DEFECTO, totalConteo, limpiarConteo, esMoneda, type Conteo } from '../../utils/billetes';
 
 interface TurnoModalProps {
@@ -253,7 +254,7 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
               {/* Breakdown by Payment Method */}
               <div className="border-2 border-[#0e1c2e] p-3 text-xs">
                 <p className="font-headline font-bold text-xs mb-2 text-[#0e1c2e] uppercase">
-                  Cómo te pagaron ({ventasTurno.length} ventas)
+                  Cómo te pagaron ({plural(ventasTurno.length, 'venta')})
                 </p>
                 <div className="flex flex-col gap-1.5 font-mono">
                   <div className="flex justify-between items-center py-1 border-b border-gray-200">
@@ -324,13 +325,12 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
                         $
                       </span>
                       <input
-                        type="number"
-                        step="1000"
-                        min="0"
+                        type="text"
+                        inputMode="numeric"
                         required
                         placeholder="Lo que contaste"
-                        value={efectivoContadoInput}
-                        onChange={(e) => setEfectivoContadoInput(e.target.value)}
+                        value={conPuntos(soloDigitos(efectivoContadoInput))}
+                        onChange={(e) => setEfectivoContadoInput(soloDigitos(e.target.value))}
                         className="w-full bg-[#f9f9ff] border-[3px] border-[#0e1c2e] p-2 pl-8 text-right font-display font-black text-base focus:ring-2 focus:ring-[#006a61]"
                       />
                     </div>

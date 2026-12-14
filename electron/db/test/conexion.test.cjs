@@ -118,6 +118,32 @@ test('versión 2: una base de la versión 1 recibe las tablas del cuadre sin per
   assert.deepEqual(datos.cuadres, []);
 });
 
+test('versión 3: una base de la versión 2 recibe costo de venta y enlace con Nuno-Baños sin perder datos', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const ruta = path.join(carpetaTemporal(), 'nuno.db');
+  const vieja = new DatabaseSync(ruta);
+  for (let v = 0; v < 2; v++) {
+    vieja.exec('BEGIN');
+    vieja.exec(MIGRACIONES[v]);
+    vieja.exec(`PRAGMA user_version = ${v + 1}`);
+    vieja.exec('COMMIT');
+  }
+  vieja.prepare("INSERT INTO clientes (id, nombre_completo, telefono, activo, creado_en) VALUES ('c-1', 'Ana', '300', 1, 'x')").run();
+  vieja.close();
+
+  const db = abrirBase(ruta);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, MIGRACIONES.length);
+  assert.equal(cargarTodo(db).clientes[0].nombre_completo, 'Ana');
+  const res = ejecutar(db, [
+    { tipo: 'upsert', tabla: 'clientes', fila: { id: 'c-1', nombre_completo: 'Ana', telefono: '300', activo: true, creado_en: 'x', banos_id: 'b-9' } },
+    { tipo: 'upsert', tabla: 'mascotas', fila: { id: 'm-1', cliente_id: 'c-1', nombre: 'Luna', especie: 'perro', banos_id: 'p-1', foto_url: 'https://x/y.jpg' } },
+  ]);
+  assert.deepEqual(res, { ok: true });
+  const d = cargarTodo(db);
+  assert.equal(d.clientes[0].banos_id, 'b-9');
+  assert.equal(d.mascotas[0].foto_url, 'https://x/y.jpg');
+});
+
 test('guarda gastos, pagos a proveedor, cuadres y el conteo de apertura (JSON)', () => {
   const db = baseNueva();
   const conteo = { 50000: 2, 20000: 3 };

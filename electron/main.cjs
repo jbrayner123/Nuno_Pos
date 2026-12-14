@@ -6,6 +6,7 @@ const { rutaDesdeUrl } = require('./db/imagenes.cjs');
 const { crearClienteBanos, registrarIpcBanos } = require('./banos.cjs');
 const { registrarIpcExcel } = require('./excel/ipc.cjs');
 const { registrarVoz } = require('./voz.cjs');
+const { registrarImpresora } = require('./impresora.cjs');
 const fs = require('fs');
 
 // Las fotos guardadas en datos/imagenes/ se muestran con nuno-img://
@@ -125,6 +126,7 @@ app.whenReady().then(() => {
   registrarIpc({ ipcMain, dialog, getVentana: () => mainWindow, servicio: servicioDatos });
   registrarIpcBanos({ ipcMain, cliente: crearClienteBanos({ carpetaDatos, safeStorage }) });
   registrarIpcExcel({ ipcMain, dialog, getVentana: () => mainWindow });
+  registrarImpresora({ ipcMain, BrowserWindow, getVentana: () => mainWindow });
 
   protocol.handle('nuno-img', (request) => {
     const ruta = rutaDesdeUrl(carpetaDatos, request.url);

@@ -63,6 +63,8 @@ export interface Mascota {
   raza: string;
   fecha_nacimiento?: string;
   notas?: string;
+  banos_id?: string; // id de la mascota en Nuno-Baños
+  foto_url?: string;
 }
 
 export interface Cliente {
@@ -73,6 +75,7 @@ export interface Cliente {
   notas?: string;
   activo: boolean;
   creado_en: string;
+  banos_id?: string; // id del cliente en Nuno-Baños (una sola lista de clientes)
 }
 
 export type MetodoPago = 'efectivo' | 'transferencia' | 'datafono' | 'fiado';
@@ -94,6 +97,7 @@ export interface VentaItem {
   subtotal: number; // COP (after this line's discount)
   nombre_producto: string;
   descuento?: number; // COP taken off this line
+  costo_unitario?: number; // COP que costó cada unidad al momento de vender (para la ganancia)
 }
 
 export type EstadoVenta = 'completada' | 'anulada';
@@ -258,6 +262,18 @@ export interface Configuracion {
   pin_fiados?: string; // PIN cashiers must type to open Fiados (set by an admin)
   base_caja?: number; // Base con la que se abre la caja cada día (160.000 si no se cambia)
   banos_usuario?: string; // Correo de la cuenta de Nuno-Baños que usa la caja (la contraseña va cifrada aparte)
+  // Recibo impreso
+  nit?: string;
+  direccion?: string;
+  mensaje_recibo?: string; // Ej: "¡Gracias por consentir a tu mascota!"
+  impresora?: string; // Nombre de la impresora en Windows ('' = preguntar cada vez)
+  papel_mm?: 58 | 80;
+  imprimir_siempre?: boolean; // Imprime solo al terminar cada venta
+  // Copias de seguridad automáticas
+  copias_carpeta?: string;
+  copias_guardar?: number; // Cuántas copias se dejan (5 si no se cambia)
+  copias_ultima?: string; // Fecha y hora ISO de la última copia automática
+  copias_error?: string;
 }
 
 export type ViewTab = 'inventario' | 'caja' | 'agenda' | 'clientes' | 'fiados' | 'cuadre' | 'dashboard' | 'administracion';

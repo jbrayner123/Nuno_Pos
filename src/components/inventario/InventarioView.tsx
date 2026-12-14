@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Producto, TipoMovimientoStock } from '../../types';
-import { formatCOP } from '../../utils/formatters';
+import { formatCOP, plural } from '../../utils/formatters';
 
 interface InventarioViewProps {
   onOpenCreateProduct: () => void;
@@ -810,6 +810,17 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
               const inversionTotal = costo * detailProduct.stock_actual;
               const markup = costo > 0 ? ((gananciaUni / costo) * 100).toFixed(0) : null;
 
+              if (costo <= 0)
+                return (
+                  <div className="rounded-2xl bg-[#fff4cc] text-[#5c4300] px-4 py-3 flex gap-2.5 items-start">
+                    <span className="material-symbols-outlined text-lg">help</span>
+                    <div className="text-sm">
+                      <p className="font-semibold">Falta el costo</p>
+                      <p className="text-xs mt-0.5">Para saber cuánto ganas con este producto, edítalo y escribe cuánto te costó cada unidad.</p>
+                    </div>
+                  </div>
+                );
+
               return (
                 <div className="bg-[#fffbeb] border-[3px] border-[#0e1c2e] neo-shadow-sm overflow-hidden flex flex-col">
                   {/* Encabezado del bloque */}
@@ -859,7 +870,7 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                     {/* Proyección Financiera a Futuro */}
                     <div className="pt-2 border-t border-[#0e1c2e]/15">
                       <span className="text-[10px] font-bold text-[#78350f] uppercase tracking-wider block mb-1.5">
-                        Si vendes las {detailProduct.stock_actual} unidades
+                        Si vendes {detailProduct.stock_actual === 1 ? 'la única unidad' : `las ${detailProduct.stock_actual} unidades`}
                       </span>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {/* Ganancia Total Proyectada */}

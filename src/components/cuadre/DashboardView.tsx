@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { formatCOP } from '../../utils/formatters';
+import { formatCOP, plural } from '../../utils/formatters';
 import { fechaLocal, hoyLocal } from '../../utils/cuadre';
 import { categoriasDelPeriodo, construirHistorial, cuadreDelDia, sumarDias } from '../../utils/historial';
 import { usarBanos } from './usarBanos';
+import { gananciaDe } from '../../utils/ganancia';
 import { exportarCuadreExcel } from './exportar';
 import { BarrasHorizontales, COLORES_SERIE, ColumnasPorDia, Leyenda } from './Graficas';
 
@@ -58,6 +59,7 @@ export const DashboardView: React.FC = () => {
   const dias = historial.map((r) => r.fecha);
   const suma = (fn: (r: (typeof historial)[number]) => number) => historial.reduce((a, r) => a + fn(r), 0);
   const ventasTotal = suma((r) => r.corte);
+  const ganancia = useMemo(() => gananciaDe(ventas, productos, desde, hasta, devoluciones), [ventas, productos, desde, hasta, devoluciones]);
   const banosTotal = suma((r) => r.totalBanos);
   const gastosTotal = suma((r) => r.totalGastos);
   const ingreso = ventasTotal + banosTotal;
@@ -139,8 +141,20 @@ export const DashboardView: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Kpi icono="storefront" titulo="Ventas de la tienda" valor={formatCOP(ventasTotal)} nota={`${suma((r) => r.numeroVentas)} ventas`} />
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <Kpi icono="storefront" titulo="Ventas de la tienda" valor={formatCOP(ventasTotal)} nota={plural(suma((r) => r.numeroVentas), 'venta')} />
+        <Kpi
+          icono="savings"
+          titulo="Ganancia de la tienda"
+          valor={formatCOP(ganancia.ganancia)}
+          nota={
+            ganancia.sinCosto > 0
+              ? `Sin contar ${formatCOP(ganancia.sinCosto)} de productos sin costo (${ganancia.nombresSinCosto.slice(0, 2).join(', ')}${ganancia.nombresSinCosto.length > 2 ? '…' : ''})`
+              : ganancia.vendidoConCosto > 0
+                ? `${Math.round((ganancia.ganancia / ganancia.vendidoConCosto) * 100)}% de lo vendido`
+                : 'Lo cobrado menos lo que costó'
+          }
+        />
         <Kpi icono="shower" titulo="Baños" valor={formatCOP(banosTotal)} />
         <Kpi
           icono="trending_up"

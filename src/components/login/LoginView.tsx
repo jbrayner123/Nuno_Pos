@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import nunoLogo from '../../assets/nuno-logo.png';
 import { WindowControls } from '../common/WindowControls';
+import { guardarBloqueo, leerBloqueo, quedan, registrarFallo, reiniciarBloqueo, segundosQueFaltan, textoEspera } from '../../utils/bloqueoPin';
 
 export const LoginView: React.FC = () => {
   const { login } = useApp();
@@ -12,16 +13,37 @@ export const LoginView: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  // Bloqueo tras 5 intentos equivocados (se cuenta en este computador)
+  const [espera, setEspera] = useState(() => segundosQueFaltan(leerBloqueo('login'), Date.now()));
+  useEffect(() => {
+    if (espera <= 0) return;
+    const t = setInterval(() => setEspera(segundosQueFaltan(leerBloqueo('login'), Date.now())), 1000);
+    return () => clearInterval(t);
+  }, [espera > 0]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (segundosQueFaltan(leerBloqueo('login'), Date.now()) > 0) return;
     setErrorMsg('');
     setIsLoading(true);
 
     setTimeout(() => {
       const ok = login(username, password);
       setIsLoading(false);
-      if (!ok) {
-        setErrorMsg('Usuario o PIN incorrectos. Inténtalo otra vez.');
+      if (ok) {
+        reiniciarBloqueo('login');
+        return;
+      }
+      const estado = registrarFallo(leerBloqueo('login'), Date.now());
+      guardarBloqueo('login', estado);
+      const seg = segundosQueFaltan(estado, Date.now());
+      setPassword('');
+      if (seg > 0) {
+        setEspera(seg);
+        setErrorMsg('Demasiados intentos equivocados. Por seguridad, espera un momento.');
+      } else {
+        const n = quedan(estado);
+        setErrorMsg(`Usuario o PIN incorrectos. ${n === 1 ? 'Te queda 1 intento' : `Te quedan ${n} intentos`} antes de una pausa.`);
       }
     }, 280);
   };
@@ -126,7 +148,7 @@ export const LoginView: React.FC = () => {
 
         {/* Error message banner */}
         <AnimatePresence>
-          {errorMsg && (
+          {(errorMsg || espera > 0) && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
@@ -134,7 +156,10 @@ export const LoginView: React.FC = () => {
               className="mb-4 p-3 bg-[#ffdad6] border-2 border-[#ba1a1a] text-[#ba1a1a] text-xs font-mono font-bold flex items-center gap-2"
             >
               <span className="material-symbols-outlined text-base">error</span>
-              <span>{errorMsg}</span>
+              <span>
+                {errorMsg || 'Hubo muchos intentos equivocados.'}
+                {espera > 0 && <> Podrás intentar de nuevo en {textoEspera(espera)}.</>}
+              </span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -201,8 +226,8 @@ export const LoginView: React.FC = () => {
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             type="submit"
-            disabled={isLoading}
-            className="mt-3 w-full bg-[#006a61] hover:bg-[#005049] text-white border-[3px] border-[#0e1c2e] neo-shadow py-3.5 px-4 font-headline font-black text-sm tracking-wide uppercase flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+            disabled={isLoading || espera > 0}
+            className="disabled:opacity-60 disabled:cursor-not-allowed mt-3 w-full bg-[#006a61] hover:bg-[#005049] text-white border-[3px] border-[#0e1c2e] neo-shadow py-3.5 px-4 font-headline font-black text-sm tracking-wide uppercase flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
           >
             {isLoading ? (
               <span className="material-symbols-outlined animate-spin text-lg">sync</span>

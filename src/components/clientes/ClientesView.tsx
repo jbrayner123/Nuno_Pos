@@ -8,6 +8,8 @@ import { PinGate } from '../common/PinGate';
 import { NeoDatePicker } from '../common/NeoDatePicker';
 import { hoyLocal as hoyTexto } from '../../utils/cuadre';
 import { avisar, confirmar } from '../../utils/dialogos';
+import { NuevoCliente } from './NuevoCliente';
+import { actualizarClientesBanos } from './usarClientesBanos';
 
 export const ClientesView: React.FC = () => {
   const {
@@ -97,25 +99,9 @@ export const ClientesView: React.FC = () => {
     return (nameOrTelMatch || petMatch) && debtMatch;
   });
 
-  const handleOpenCreateClient = () => {
-    setEditingCliente(null);
-    setFormNombre('');
-    setFormTelefono('');
-    setFormEmail('');
-    setFormNotas('');
-    setDeletedPetIds([]);
-    setClientPets([
-      {
-        tempId: `pet-${Date.now()}-1`,
-        nombre: '',
-        especie: 'perro',
-        raza: '',
-        notas: '',
-        isNew: true,
-      },
-    ]);
-    setIsClientModalOpen(true);
-  };
+  // Clientes nuevos: el mismo formulario de la Caja (y se crean también en Nuno-Baños)
+  const [nuevoAbierto, setNuevoAbierto] = useState(false);
+  const handleOpenCreateClient = () => setNuevoAbierto(true);
 
   const handleOpenEditClient = (c: Cliente) => {
     setEditingCliente(c);
@@ -406,6 +392,14 @@ export const ClientesView: React.FC = () => {
               <span className="rounded-full bg-[#f5f7fb] px-3 py-1 text-xs font-semibold text-gray-600">
                 {filteredClientes.length}
               </span>
+              <button
+                type="button"
+                onClick={actualizarClientesBanos}
+                title="Traer ahora los clientes de Nuno-Baños (se actualiza solo cada 5 minutos)"
+                className="ml-auto w-8 h-8 rounded-full hover:bg-[#f5f7fb] text-gray-500 hover:text-[#006a61] flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg">sync</span>
+              </button>
             </div>
 
             {filteredClientes.length === 0 ? (
@@ -415,6 +409,11 @@ export const ClientesView: React.FC = () => {
                 </span>
                 <p className="font-semibold text-[#0e1c2e]">
                   {clientes.length === 0 ? 'Todavía no hay clientes' : 'Nadie coincide con esa búsqueda'}
+                </p>
+                <p className="text-xs text-gray-500 max-w-xs">
+                  {clientes.length === 0
+                    ? 'Si la caja está conectada a Nuno-Baños, sus clientes aparecen aquí solos. También puedes agregarlos tú.'
+                    : 'Busca por nombre, celular o el nombre de la mascota.'}
                 </p>
                 {clientes.length === 0 && (
                   <button
@@ -447,7 +446,15 @@ export const ClientesView: React.FC = () => {
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <span className="block font-semibold text-sm text-[#0e1c2e] truncate">{c.nombre_completo}</span>
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-sm text-[#0e1c2e] truncate">{c.nombre_completo}</span>
+                          {c.banos_id && (
+                            <span title="También está en Nuno-Baños" className="shrink-0 rounded-full bg-[#dbeafe] text-[#1e40af] px-1.5 py-0.5 text-[10px] font-semibold flex items-center gap-0.5">
+                              <span className="material-symbols-outlined text-[12px]">shower</span>
+                              Baños
+                            </span>
+                          )}
+                        </span>
                         {isAdmin ? (
                           <span className="block text-xs text-gray-500 truncate">{c.telefono}</span>
                         ) : (
@@ -1386,6 +1393,16 @@ export const ClientesView: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+      {nuevoAbierto && (
+        <NuevoCliente
+          inicial={searchQuery}
+          onCerrar={() => setNuevoAbierto(false)}
+          onCreado={(c) => {
+            setNuevoAbierto(false);
+            setSelectedCliente(c);
+          }}
+        />
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../../context/AppContext';
-import { formatCOP, formatDateConHora } from '../../utils/formatters';
+import { formatCOP, formatDateConHora, plural } from '../../utils/formatters';
 import { MascotBadge } from './MascotBadge';
 import { CatIcon } from './PetIcons';
 import { Producto } from '../../types';
@@ -460,7 +460,7 @@ export const EmailAlertModal: React.FC = () => {
                       <span>Clientes</span>
                     </span>
                     <strong className="text-sm sm:text-base font-display font-black text-[#0e1c2e]">
-                      {sortedVentas.length} clientes
+                      {plural(sortedVentas.length, 'cliente')}
                     </strong>
                   </div>
 
@@ -480,7 +480,7 @@ export const EmailAlertModal: React.FC = () => {
                       <span>Por reponer</span>
                     </span>
                     <strong className="text-sm sm:text-base font-display font-black text-amber-700">
-                      {lowStockProds.length + outOfStockProds.length} productos
+                      {plural(lowStockProds.length + outOfStockProds.length, 'producto')}
                     </strong>
                   </div>
                 </div>
@@ -589,7 +589,7 @@ export const EmailAlertModal: React.FC = () => {
                           {isExpanded && (
                             <div className="p-3 sm:p-4 bg-white flex flex-col gap-2">
                               <span className="font-mono text-[11px] font-bold text-gray-500 uppercase">
-                                Artículos comprados ({venta.items.length}):
+                                Comprado ({plural(venta.items.reduce((a, i) => a + i.cantidad, 0), 'artículo')}):
                               </span>
                               <div className="divide-y divide-gray-100 border border-[#0e1c2e]/20">
                                 {venta.items.map((it, idx) => {
@@ -680,7 +680,7 @@ export const EmailAlertModal: React.FC = () => {
                         </div>
                         <div>
                           <span className="text-gray-500 block text-[10px]">TRANSACCIONES</span>
-                          <strong className="text-sm text-[#0e1c2e]">{sortedVentas.length} ventas</strong>
+                          <strong className="text-sm text-[#0e1c2e]">{plural(sortedVentas.length, 'venta')}</strong>
                         </div>
                         <div>
                           <span className="text-gray-500 block text-[10px]">ARTÍCULOS</span>
@@ -697,7 +697,7 @@ export const EmailAlertModal: React.FC = () => {
                               <div key={v.id} className="p-2 flex justify-between items-center text-[11px] bg-white">
                                 <div>
                                   <strong>{cli.nombre}</strong>
-                                  <span className="text-gray-500 ml-1">({v.items.length} art.)</span>
+                                  <span className="text-gray-500 ml-1">({plural(v.items.reduce((a, i) => a + i.cantidad, 0), 'artículo')})</span>
                                 </div>
                                 <span className="font-bold text-[#006a61]">{formatCOP(v.total)}</span>
                               </div>

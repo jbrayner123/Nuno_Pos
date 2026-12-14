@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { conPuntos, soloDigitos } from '../common/formulario';
 import { useApp } from '../../context/AppContext';
 import { Producto, UnidadMedida } from '../../types';
 import { formatCOP } from '../../utils/formatters';
@@ -89,8 +90,8 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
       setCategoriaId(productToEdit.categoria_id || '');
       setUnidadMedida(productToEdit.unidad_medida || 'bolsa');
       const costoVal = productToEdit.precio_compra ?? productToEdit.costo ?? 0;
-      setPrecioCompra(costoVal > 0 ? String(costoVal) : '');
-      setPrecioVenta(String(productToEdit.precio_venta || ''));
+      setPrecioCompra(costoVal > 0 ? String(Math.round(costoVal)) : '');
+      setPrecioVenta(productToEdit.precio_venta ? String(Math.round(productToEdit.precio_venta)) : '');
       setStockActual(String(productToEdit.stock_actual ?? 0));
       setStockMinimo(String(productToEdit.stock_minimo ?? 5));
       setColorEtiqueta(productToEdit.color_etiqueta || '');
@@ -827,12 +828,11 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 font-semibold text-gray-400">$</span>
                       <input
-                        type="number"
-                        min="0"
-                        step="100"
+                        type="text"
+                        inputMode="numeric"
                         required={isAdmin}
-                        value={precioCompra}
-                        onChange={(e) => setPrecioCompra(e.target.value)}
+                        value={conPuntos(soloDigitos(precioCompra))}
+                        onChange={(e) => setPrecioCompra(soloDigitos(e.target.value))}
                         placeholder="0"
                         className={`${fieldClass} bg-white pl-8 text-right text-base font-bold`}
                       />
@@ -847,12 +847,11 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 font-semibold text-gray-400">$</span>
                       <input
-                        type="number"
-                        min="0"
-                        step="100"
+                        type="text"
+                        inputMode="numeric"
                         required
-                        value={precioVenta}
-                        onChange={(e) => setPrecioVenta(e.target.value)}
+                        value={conPuntos(soloDigitos(precioVenta))}
+                        onChange={(e) => setPrecioVenta(soloDigitos(e.target.value))}
                         placeholder="0"
                         className={`${fieldClass} bg-white pl-8 text-right text-base font-bold`}
                       />

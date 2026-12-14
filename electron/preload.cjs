@@ -15,6 +15,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     sembrar: (semilla) => ipcRenderer.invoke('db:sembrar', semilla),
     exportarRespaldo: () => ipcRenderer.invoke('db:exportarRespaldo'),
     importarRespaldo: () => ipcRenderer.invoke('db:importarRespaldo'),
+    elegirCarpetaCopias: () => ipcRenderer.invoke('db:elegirCarpetaCopias'),
+    copiaAutomatica: (carpeta, guardar) => ipcRenderer.invoke('db:copiaAutomatica', carpeta, guardar),
+  },
+  impresora: {
+    lista: () => ipcRenderer.invoke('impresora:lista'),
+    imprimir: (html, opciones) => ipcRenderer.invoke('impresora:imprimir', html, opciones),
   },
   banos: {
     estado: () => ipcRenderer.invoke('banos:estado'),

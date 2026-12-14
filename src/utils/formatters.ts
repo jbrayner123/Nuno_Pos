@@ -128,3 +128,8 @@ export function formatDuracionTurno(startInput: string | Date, endInput?: string
   return `${hours}h ${mins > 0 ? `${mins}m` : ''}`.trim();
 }
 
+
+/** "1 venta" / "3 ventas". El plural por defecto agrega "s". */
+export function plural(n: number, uno: string, varios = `${uno}s`): string {
+  return `${n} ${n === 1 ? uno : varios}`;
+}

@@ -7,7 +7,7 @@ const { carpetaTemporal } = require('./ayuda.cjs');
 const { abrirBase, cargarTodo, ejecutar } = require('../conexion.cjs');
 const { rutaDesdeUrl } = require('../imagenes.cjs');
 const { importarLegado } = require('../legado.cjs');
-const { exportarZip, importarZip, validarZip, importarJsonConCopia } = require('../respaldo.cjs');
+const { exportarZip, importarZip, validarZip, importarJsonConCopia, copiaAutomatica } = require('../respaldo.cjs');
 const { crudo } = require('./fixtures/localstorage-tienda.cjs');
 
 const baseConDatos = () => {
@@ -119,5 +119,32 @@ test('importar un .json antiguo deja antes una copia de los datos actuales', () 
   assert.deepEqual(cargarTodo(dbCopia), antes);
   dbCopia.close();
   assert.deepEqual(listarImagenes(path.join(dir, copias[0])), listarImagenes(dir));
+  db.close();
+});
+
+test('copia automática: guarda solo las 5 más nuevas y no toca otros archivos de la carpeta', () => {
+  const { dir, db } = baseConDatos();
+  const carpeta = carpetaTemporal();
+  fs.writeFileSync(path.join(carpeta, 'mis-fotos.zip'), 'no tocar');
+  let ultimo;
+  for (let i = 0; i < 7; i++) {
+    ultimo = copiaAutomatica(db, dir, carpeta, 5, new Date(2026, 11, 1 + i, 20, 0, 0));
+    assert.equal(ultimo.ok, true);
+  }
+  const quedan = fs.readdirSync(carpeta).filter((f) => f.startsWith('nuno-copia-auto-')).sort();
+  assert.equal(quedan.length, 5);
+  assert.equal(quedan[0], 'nuno-copia-auto-2026-12-03_20-00-00.zip');
+  assert.equal(quedan[4], 'nuno-copia-auto-2026-12-07_20-00-00.zip');
+  assert.ok(fs.existsSync(path.join(carpeta, 'mis-fotos.zip')));
+  assert.equal(validarZip(ultimo.ruta).ok, true);
+  assert.ok(ultimo.bytes > 0);
+  db.close();
+});
+
+test('copia automática: si la carpeta no existe avisa sin romper nada', () => {
+  const { dir, db } = baseConDatos();
+  const r = copiaAutomatica(db, dir, path.join(carpetaTemporal(), 'no-existe'));
+  assert.equal(r.ok, false);
+  assert.match(r.error, /carpeta/);
   db.close();
 });
