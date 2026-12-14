@@ -1078,7 +1078,7 @@ export const CajaView: React.FC = () => {
         {/* Search & toolbar: results drop down as a list, the ticket fills the rest */}
         <div
           ref={searchBoxRef}
-          className="relative z-20 shrink-0 bg-white border-[3px] border-[#0e1c2e] p-3 neo-shadow"
+          className="relative z-30 shrink-0 bg-white border-[3px] border-[#0e1c2e] p-3 neo-shadow"
         >
           <div className="flex flex-wrap gap-3 items-stretch">
             <div className="relative flex-1 min-w-[240px] flex items-center">

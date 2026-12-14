@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { Flotante } from './Flotante';
 
 export interface NeoSelectOption {
   value: string;
@@ -29,41 +30,26 @@ export const NeoSelect: React.FC<NeoSelectProps> = ({
   id,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        // Close only the dropdown, not the window that contains it
-        e.stopPropagation();
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [isOpen]);
+  const [ancho, setAncho] = useState(180);
+  const botonRef = useRef<HTMLButtonElement>(null);
+  const cerrar = useCallback(() => setIsOpen(false), []);
+  const abrirOCerrar = () => {
+    if (!isOpen && botonRef.current) setAncho(Math.max(180, botonRef.current.offsetWidth));
+    setIsOpen(!isOpen);
+  };
 
   const selected = options.find((o) => o.value === value);
   const heightClass = size === 'sm' ? 'h-9 text-xs px-3' : 'h-11 text-sm px-4';
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div className={`relative ${className}`}>
       <button
+        ref={botonRef}
         id={id}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={abrirOCerrar}
         className={`w-full ${heightClass} rounded-xl bg-[#f5f7fb] border border-[#e6e9f0] font-medium text-[#0e1c2e] flex items-center justify-between gap-2 cursor-pointer transition-all hover:bg-white ${
           isOpen ? 'bg-white ring-2 ring-[#86f2e4]' : ''
         }`}
@@ -81,8 +67,9 @@ export const NeoSelect: React.FC<NeoSelectProps> = ({
         </span>
       </button>
 
-      {isOpen && (
-        <div className="absolute z-[80] left-0 right-0 top-full mt-2 min-w-[180px] bg-white rounded-2xl border border-[#eef0f5] shadow-[0_18px_40px_-12px_rgba(14,28,46,0.25)] p-1.5 max-h-64 overflow-y-auto">
+      {/* El menú se dibuja encima de todo, así ninguna barra ni tarjeta lo tapa */}
+      <Flotante ancla={botonRef} abierto={isOpen} onCerrar={cerrar} ancho={ancho} relleno="p-1.5" rol="listbox">
+        <div className="max-h-64 overflow-y-auto">
           {options.map((o) => {
             const isSelected = o.value === value;
             return (
@@ -107,7 +94,7 @@ export const NeoSelect: React.FC<NeoSelectProps> = ({
             );
           })}
         </div>
-      )}
+      </Flotante>
     </div>
   );
 };
