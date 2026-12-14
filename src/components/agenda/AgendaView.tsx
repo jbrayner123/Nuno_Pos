@@ -171,11 +171,30 @@ export const AgendaView: React.FC = () => {
       return !v;
     });
 
+  // Ver o esconder las citas canceladas (escondidas cansan menos la vista)
+  const [verCanceladas, setVerCanceladas] = useState(() => {
+    try {
+      return localStorage.getItem('nuno_agenda_canceladas') === 'ver';
+    } catch {
+      return false;
+    }
+  });
+  const cambiarCanceladas = () =>
+    setVerCanceladas((v) => {
+      try {
+        localStorage.setItem('nuno_agenda_canceladas', v ? 'ocultar' : 'ver');
+      } catch {
+        // sin almacenamiento: solo dura esta sesión
+      }
+      return !v;
+    });
+
   // Una sola agenda: las citas de Nuno-Baños y las que quedaron guardadas solo en el POS
-  const todas: CitaVista[] = [
+  const todasConCanceladas: CitaVista[] = [
     ...citas.map((c) => ({ ...c, origen: 'pos' as const })),
     ...(banos.conectada ? banos.citas : []),
   ];
+  const todas = verCanceladas ? todasConCanceladas : todasConCanceladas.filter((c) => c.estado !== 'cancelada');
   // Domingos y festivos no se muestran, salvo que tengan alguna cita
   const tieneCitas = (fecha: string) => todas.some((c) => c.fecha === fecha && c.estado !== 'cancelada');
   const diasSemana = currentWeekDays.filter((d) => !diaCerrado(d.dateStr) || tieneCitas(d.dateStr));
@@ -882,6 +901,18 @@ export const AgendaView: React.FC = () => {
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={cambiarCanceladas}
+                  aria-pressed={verCanceladas}
+                  title={verCanceladas ? 'Esconder las citas canceladas' : 'Mostrar también las citas canceladas'}
+                  className={`h-9 px-3 rounded-full text-xs font-headline font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    verCanceladas ? 'bg-[#e2e6ee] text-[#0e1c2e]' : 'bg-[#f5f7fb] text-[#5b6577] hover:bg-[#eef1f7]'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-base">{verCanceladas ? 'visibility' : 'visibility_off'}</span>
+                  <span className="hidden xl:inline">Canceladas</span>
+                </button>
                 <button
                   type="button"
                   onClick={cambiarPanel}
