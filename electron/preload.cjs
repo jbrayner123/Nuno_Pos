@@ -15,6 +15,77 @@ contextBridge.exposeInMainWorld('electronAPI', {
     sembrar: (semilla) => ipcRenderer.invoke('db:sembrar', semilla),
     exportarRespaldo: () => ipcRenderer.invoke('db:exportarRespaldo'),
     importarRespaldo: () => ipcRenderer.invoke('db:importarRespaldo'),
+    elegirCarpetaCopias: () => ipcRenderer.invoke('db:elegirCarpetaCopias'),
+    copiaAutomatica: (carpeta, guardar) => ipcRenderer.invoke('db:copiaAutomatica', carpeta, guardar),
+  },
+  impresora: {
+    lista: () => ipcRenderer.invoke('impresora:lista'),
+    imprimir: (html, opciones) => ipcRenderer.invoke('impresora:imprimir', html, opciones),
+  },
+  banos: {
+    estado: () => ipcRenderer.invoke('banos:estado'),
+    guardarCuenta: (usuario, password, cual) => ipcRenderer.invoke('banos:guardarCuenta', usuario, password, cual),
+    olvidarCuenta: (cual) => ipcRenderer.invoke('banos:olvidarCuenta', cual),
+    perfil: (rol) => ipcRenderer.invoke('banos:perfil', rol),
+    citas: (desde, hasta) => ipcRenderer.invoke('banos:citas', desde, hasta),
+    rpc: (nombre, params) => ipcRenderer.invoke('banos:rpc', nombre, params),
+    servicios: () => ipcRenderer.invoke('banos:servicios'),
+    razas: () => ipcRenderer.invoke('banos:razas'),
+    subirFoto: (petId, bytes) => ipcRenderer.invoke('banos:subirFoto', petId, bytes),
+    enlaceWeb: (ruta) => ipcRenderer.invoke('banos:enlaceWeb', ruta),
+  },
+  lector: {
+    estado: () => ipcRenderer.invoke('lector:estado'),
+    encendido: (si) => ipcRenderer.invoke('lector:encendido', si),
+    qr: (modo, ip) => ipcRenderer.invoke('lector:qr', modo, ip),
+    nuevaVinculacion: () => ipcRenderer.invoke('lector:nuevaVinculacion'),
+    usb: () => ipcRenderer.invoke('lector:usb'),
+    buscarAdb: () => ipcRenderer.invoke('lector:buscarAdb'),
+    reintentar: () => ipcRenderer.invoke('lector:reintentar'),
+    onCodigo: (callback) => {
+      const handler = (_event, lectura) => callback(lectura);
+      ipcRenderer.on('lector:codigo', handler);
+      return () => ipcRenderer.removeListener('lector:codigo', handler);
+    },
+    onEstado: (callback) => {
+      const handler = (_event, estado) => callback(estado);
+      ipcRenderer.on('lector:estado', handler);
+      return () => ipcRenderer.removeListener('lector:estado', handler);
+    },
+    // La caja le dice al celular qué producto es: (codigo) => {nombre, precio, stock} | null
+    onBuscar: (buscar) => {
+      const handler = async (_event, pedido) => {
+        let producto;
+        try {
+          producto = await buscar(String(pedido?.codigo ?? ''));
+        } catch {
+          producto = undefined;
+        }
+        ipcRenderer.send('lector:respuesta', { id: pedido?.id, producto });
+      };
+      ipcRenderer.on('lector:buscar', handler);
+      return () => ipcRenderer.removeListener('lector:buscar', handler);
+    },
+    // Lista de precios para el celular: () => [{codigos, nombre, precio}]
+    onCatalogo: (dar) => {
+      const handler = async (_event, pedido) => {
+        let catalogo;
+        try {
+          catalogo = await dar();
+        } catch {
+          catalogo = undefined;
+        }
+        ipcRenderer.send('lector:respuesta', { id: pedido?.id, catalogo });
+      };
+      ipcRenderer.on('lector:catalogo', handler);
+      return () => ipcRenderer.removeListener('lector:catalogo', handler);
+    },
+  },
+  voz: {
+    estado: () => ipcRenderer.invoke('voz:estado'),
+  },
+  excel: {
+    exportarCuadres: (libro) => ipcRenderer.invoke('excel:exportarCuadres', libro),
   },
   onMaximizeChange: (callback) => {
     const handler = (_event, isMax) => callback(isMax);

@@ -97,3 +97,69 @@ test('config guarda y devuelve objetos y arreglos', () => {
   assert.equal(datos.meta.migracion_localstorage, '2026-12-11T00:00:00.000Z');
   assert.equal('migracion_localstorage' in datos.configuracion, false);
 });
+
+test('versión 2: una base de la versión 1 recibe las tablas del cuadre sin perder datos', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const ruta = path.join(carpetaTemporal(), 'nuno.db');
+  const vieja = new DatabaseSync(ruta);
+  vieja.exec('BEGIN');
+  vieja.exec(MIGRACIONES[0]);
+  vieja.exec('PRAGMA user_version = 1');
+  vieja.exec('COMMIT');
+  vieja.prepare("INSERT INTO turnos_caja (id, empleado_id, abierto_en, monto_inicial, estado) VALUES ('turno-1', 'emp', '2026-12-01T13:00:00Z', 160000, 'cerrado')").run();
+  vieja.close();
+
+  const db = abrirBase(ruta);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, MIGRACIONES.length);
+  const datos = cargarTodo(db);
+  assert.equal(datos.turnos[0].monto_inicial, 160000);
+  assert.deepEqual(datos.gastos, []);
+  assert.deepEqual(datos.pagosProveedor, []);
+  assert.deepEqual(datos.cuadres, []);
+});
+
+test('versión 3: una base de la versión 2 recibe costo de venta y enlace con Nuno-Baños sin perder datos', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const ruta = path.join(carpetaTemporal(), 'nuno.db');
+  const vieja = new DatabaseSync(ruta);
+  for (let v = 0; v < 2; v++) {
+    vieja.exec('BEGIN');
+    vieja.exec(MIGRACIONES[v]);
+    vieja.exec(`PRAGMA user_version = ${v + 1}`);
+    vieja.exec('COMMIT');
+  }
+  vieja.prepare("INSERT INTO clientes (id, nombre_completo, telefono, activo, creado_en) VALUES ('c-1', 'Ana', '300', 1, 'x')").run();
+  vieja.close();
+
+  const db = abrirBase(ruta);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, MIGRACIONES.length);
+  assert.equal(cargarTodo(db).clientes[0].nombre_completo, 'Ana');
+  const res = ejecutar(db, [
+    { tipo: 'upsert', tabla: 'clientes', fila: { id: 'c-1', nombre_completo: 'Ana', telefono: '300', activo: true, creado_en: 'x', banos_id: 'b-9' } },
+    { tipo: 'upsert', tabla: 'mascotas', fila: { id: 'm-1', cliente_id: 'c-1', nombre: 'Luna', especie: 'perro', banos_id: 'p-1', foto_url: 'https://x/y.jpg' } },
+  ]);
+  assert.deepEqual(res, { ok: true });
+  const d = cargarTodo(db);
+  assert.equal(d.clientes[0].banos_id, 'b-9');
+  assert.equal(d.mascotas[0].foto_url, 'https://x/y.jpg');
+});
+
+test('guarda gastos, pagos a proveedor, cuadres y el conteo de apertura (JSON)', () => {
+  const db = baseNueva();
+  const conteo = { 50000: 2, 20000: 3 };
+  const res = ejecutar(db, [
+    { tipo: 'upsert', tabla: 'turnos_caja', fila: { id: 't-1', empleado_id: 'e', abierto_en: 'x', monto_inicial: 160000, estado: 'abierto', conteo_apertura: conteo } },
+    { tipo: 'upsert', tabla: 'gastos', fila: { id: 'g-1', fecha: '2026-12-14', detalle: 'Hielo', valor: 5000, empleado_id: 'e', creado_en: 'x' } },
+    { tipo: 'upsert', tabla: 'pagos_proveedor', fila: { id: 'p-1', fecha: '2026-12-14', proveedor: 'Italcol', caja: 'menor', metodo: 'efectivo', valor: 80000, empleado_id: 'e', creado_en: 'x' } },
+    { tipo: 'upsert', tabla: 'cuadres', fila: { id: '2026-12-14', fecha: '2026-12-14', total_banos: 90000, banos_origen: 'nuno-banos', banos_detalle: [{ id: 'a', total: 90000 }], resumen: { diferencia: 0 }, empleado_id: 'e', creado_en: 'x' } },
+    { tipo: 'upsert', tabla: 'movimientos_fiado', fila: { id: 'm-1', cliente_id: 'c', tipo: 'abono', monto: 10000, nota: '', empleado_id: 'e', creado_en: 'x', metodo: 'transferencia' } },
+  ]);
+  assert.deepEqual(res, { ok: true });
+  const d = cargarTodo(db);
+  assert.deepEqual(d.turnos[0].conteo_apertura, { 50000: 2, 20000: 3 });
+  assert.equal(d.gastos[0].valor, 5000);
+  assert.equal(d.pagosProveedor[0].caja, 'menor');
+  assert.deepEqual(d.cuadres[0].banos_detalle, [{ id: 'a', total: 90000 }]);
+  assert.deepEqual(d.cuadres[0].resumen, { diferencia: 0 });
+  assert.equal(d.movimientosFiado[0].metodo, 'transferencia');
+});

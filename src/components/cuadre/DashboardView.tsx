@@ -1,0 +1,268 @@
+import React, { useMemo, useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import { formatCOP, plural } from '../../utils/formatters';
+import { fechaLocal, hoyLocal } from '../../utils/cuadre';
+import { categoriasDelPeriodo, construirHistorial, cuadreDelDia, sumarDias } from '../../utils/historial';
+import { usarBanos } from './usarBanos';
+import { gananciaDe } from '../../utils/ganancia';
+import { exportarCuadreExcel } from './exportar';
+import { BarrasHorizontales, COLORES_SERIE, ColumnasPorDia, Leyenda } from './Graficas';
+
+const tarjeta =
+  'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
+
+type Periodo = '7' | '30' | 'mes' | 'mesAnterior';
+const PERIODOS: { id: Periodo; texto: string }[] = [
+  { id: '7', texto: 'Últimos 7 días' },
+  { id: '30', texto: 'Últimos 30 días' },
+  { id: 'mes', texto: 'Este mes' },
+  { id: 'mesAnterior', texto: 'Mes anterior' },
+];
+
+const rangoDe = (p: Periodo): { desde: string; hasta: string } => {
+  const hoy = hoyLocal();
+  if (p === '7') return { desde: sumarDias(hoy, -6), hasta: hoy };
+  if (p === '30') return { desde: sumarDias(hoy, -29), hasta: hoy };
+  const inicioMes = `${hoy.slice(0, 8)}01`;
+  if (p === 'mes') return { desde: inicioMes, hasta: hoy };
+  const finAnterior = sumarDias(inicioMes, -1);
+  return { desde: `${finAnterior.slice(0, 8)}01`, hasta: finAnterior };
+};
+
+const Kpi: React.FC<{ titulo: string; valor: string; nota?: string; icono: string }> = ({ titulo, valor, nota, icono }) => (
+  <div className={`${tarjeta} p-4`}>
+    <p className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
+      <span className="material-symbols-outlined text-base text-[#006a61]">{icono}</span>
+      {titulo}
+    </p>
+    <p className="font-display font-black text-2xl text-[#0e1c2e] mt-1">{valor}</p>
+    {nota && <p className="text-[11px] text-gray-500 mt-0.5">{nota}</p>}
+  </div>
+);
+
+export const DashboardView: React.FC = () => {
+  const app = useApp();
+  const { ventas, devoluciones, turnos, movimientosFiado, productos, categorias, gastos, pagosProveedor, cuadres, clientes, configuracion } = app;
+  const [periodo, setPeriodo] = useState<Periodo>('30');
+  const { desde, hasta } = rangoDe(periodo);
+  const banos = usarBanos(desde, hasta);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [exportando, setExportando] = useState(false);
+
+  const datos = { ventas, devoluciones, turnos, movimientosFiado, productos, categorias, gastos, pagosProveedor, cuadres };
+  const historial = useMemo(
+    () => construirHistorial(desde, hasta, datos, banos.porDia),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [desde, hasta, ventas, devoluciones, turnos, movimientosFiado, productos, categorias, gastos, pagosProveedor, cuadres, banos.porDia]
+  );
+
+  const dias = historial.map((r) => r.fecha);
+  const suma = (fn: (r: (typeof historial)[number]) => number) => historial.reduce((a, r) => a + fn(r), 0);
+  const ventasTotal = suma((r) => r.corte);
+  const ganancia = useMemo(() => gananciaDe(ventas, productos, desde, hasta, devoluciones), [ventas, productos, desde, hasta, devoluciones]);
+  const banosTotal = suma((r) => r.totalBanos);
+  const gastosTotal = suma((r) => r.totalGastos);
+  const ingreso = ventasTotal + banosTotal;
+  const conDiferencia = historial.filter((r) => r.diferencia !== null);
+  const descuadrados = conDiferencia.filter((r) => r.diferencia !== 0);
+  const metodos = [
+    { nombre: 'Efectivo', valor: suma((r) => r.efectivo.valor) },
+    { nombre: 'Transferencias', valor: suma((r) => r.transferencias.valor) },
+    { nombre: 'Datáfono', valor: suma((r) => r.datafono.valor) },
+    { nombre: 'Deben (fiado)', valor: suma((r) => r.deben.valor) },
+  ];
+
+  const descargar = async () => {
+    setExportando(true);
+    try {
+      const dia = cuadreDelDia(hasta, datos, banos.porDia);
+      const res = await exportarCuadreExcel({
+        negocio: configuracion.nombre_negocio || 'NUNO Pet Shop',
+        fecha: hasta,
+        dia,
+        desde,
+        hasta,
+        datos,
+        clientes,
+        banosDelDia: banos.banos.filter((b) => fechaLocal(b.fechaHora || '') === hasta),
+        banosPorDia: banos.porDia,
+        guardado: cuadres.find((c) => c.fecha === hasta),
+      });
+      if (res.ok) setAviso(`Excel guardado${res.ruta ? ` en ${res.ruta}` : ''}.`);
+      else if (!res.cancelado) setAviso(res.error || 'No se pudo guardar el Excel.');
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5 pb-10">
+      <div className={`${tarjeta} p-3 flex flex-wrap items-center justify-between gap-2`}>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Periodo">
+          {PERIODOS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={periodo === p.id}
+              onClick={() => setPeriodo(p.id)}
+              className={`h-9 px-4 rounded-full text-sm font-headline font-bold cursor-pointer transition-colors ${
+                periodo === p.id ? 'bg-[#006a61] text-white' : 'bg-[#f0f3ff] text-[#0e1c2e] hover:bg-[#e2e8fb]'
+              }`}
+            >
+              {p.texto}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          {banos.cargando && <span className="text-xs text-gray-500">Trayendo baños…</span>}
+          {!banos.cargando && !banos.porDia && (
+            <span className="text-xs text-gray-500" title={banos.error || ''}>
+              Baños: solo los de cuadres guardados
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={descargar}
+            disabled={exportando}
+            className="h-9 px-4 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-headline font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined text-lg">download</span>
+            {exportando ? 'Preparando…' : 'Descargar Excel'}
+          </button>
+        </div>
+      </div>
+
+      {aviso && (
+        <div role="status" className="rounded-2xl px-4 py-3 text-sm font-semibold bg-[#f0f3ff] text-[#0e1c2e] flex items-center gap-2">
+          <span className="break-all">{aviso}</span>
+          <button type="button" className="ml-auto cursor-pointer" aria-label="Cerrar aviso" onClick={() => setAviso(null)}>
+            <span className="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <Kpi icono="storefront" titulo="Ventas de la tienda" valor={formatCOP(ventasTotal)} nota={plural(suma((r) => r.numeroVentas), 'venta')} />
+        <Kpi
+          icono="savings"
+          titulo="Ganancia de la tienda"
+          valor={formatCOP(ganancia.ganancia)}
+          nota={
+            ganancia.sinCosto > 0
+              ? `Sin contar ${formatCOP(ganancia.sinCosto)} de productos sin costo (${ganancia.nombresSinCosto.slice(0, 2).join(', ')}${ganancia.nombresSinCosto.length > 2 ? '…' : ''})`
+              : ganancia.vendidoConCosto > 0
+                ? `${Math.round((ganancia.ganancia / ganancia.vendidoConCosto) * 100)}% de lo vendido`
+                : 'Lo cobrado menos lo que costó'
+          }
+        />
+        <Kpi icono="shower" titulo="Baños" valor={formatCOP(banosTotal)} />
+        <Kpi
+          icono="trending_up"
+          titulo="Ingreso total"
+          valor={formatCOP(ingreso)}
+          nota={dias.length ? `Promedio ${formatCOP(Math.round(ingreso / dias.length))} por día` : undefined}
+        />
+        <Kpi
+          icono="rule"
+          titulo="Días que no cuadraron"
+          valor={`${descuadrados.length} de ${conDiferencia.length}`}
+          nota={descuadrados.length ? `Suma de diferencias: ${formatCOP(descuadrados.reduce((a, r) => a + (r.diferencia || 0), 0))}` : 'Todo cuadró'}
+        />
+      </div>
+
+      <div className={`${tarjeta} p-5`}>
+        <h3 className="font-display font-bold text-base text-[#006a61] mb-1">Ingresos por día</h3>
+        <Leyenda
+          series={[
+            { nombre: 'Ventas de la tienda', color: COLORES_SERIE[0] },
+            { nombre: 'Baños', color: COLORES_SERIE[1] },
+          ]}
+        />
+        <ColumnasPorDia
+          titulo="Ingresos por día"
+          dias={dias}
+          series={[
+            { nombre: 'Ventas de la tienda', color: COLORES_SERIE[0], valores: historial.map((r) => r.corte) },
+            { nombre: 'Baños', color: COLORES_SERIE[1], valores: historial.map((r) => r.totalBanos) },
+          ]}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className={`${tarjeta} p-5`}>
+          <h3 className="font-display font-bold text-base text-[#006a61] mb-3">Cómo pagaron</h3>
+          <BarrasHorizontales datos={metodos.filter((m) => m.valor > 0).sort((a, b) => b.valor - a.valor)} />
+        </div>
+        <div className={`${tarjeta} p-5`}>
+          <h3 className="font-display font-bold text-base text-[#006a61] mb-3">Ventas por categoría</h3>
+          <BarrasHorizontales datos={categoriasDelPeriodo(historial)} color={COLORES_SERIE[2]} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className={`${tarjeta} p-5`}>
+          <h3 className="font-display font-bold text-base text-[#006a61]">Gastos y proveedores por día</h3>
+          <p className="text-xs text-gray-500 mb-2">Total: {formatCOP(gastosTotal)} (lo que salió del cajón)</p>
+          <ColumnasPorDia
+            titulo="Gastos por día"
+            alto={200}
+            dias={dias}
+            series={[{ nombre: 'Gastos', color: COLORES_SERIE[6], valores: historial.map((r) => r.totalGastos) }]}
+          />
+        </div>
+        <div className={`${tarjeta} p-5`}>
+          <h3 className="font-display font-bold text-base text-[#006a61]">Diferencia del cuadre por día</h3>
+          <p className="text-xs text-gray-500 mb-2">Debe ser 0. Arriba: sobró plata · abajo: faltó.</p>
+          <ColumnasPorDia
+            titulo="Diferencia por día"
+            alto={200}
+            dias={conDiferencia.map((r) => r.fecha)}
+            colorPorSigno={{ positivo: COLORES_SERIE[3], negativo: COLORES_SERIE[7] }}
+            series={[{ nombre: 'Diferencia', color: COLORES_SERIE[7], valores: conDiferencia.map((r) => r.diferencia || 0) }]}
+          />
+        </div>
+      </div>
+
+      {/* Tabla: los mismos números de las gráficas */}
+      <div className={`${tarjeta} p-5 overflow-x-auto`}>
+        <h3 className="font-display font-bold text-base text-[#006a61] mb-3">Día por día</h3>
+        {historial.length === 0 ? (
+          <p className="text-sm text-gray-500">No hay movimiento en este periodo.</p>
+        ) : (
+          <table className="w-full text-sm min-w-[720px]">
+            <thead>
+              <tr className="text-left text-xs text-gray-500 border-b border-[#eef1f6]">
+                <th className="py-2 pr-2">Fecha</th>
+                <th className="py-2 pr-2 text-right">Ventas</th>
+                <th className="py-2 pr-2 text-right">Baños</th>
+                <th className="py-2 pr-2 text-right">Gastos</th>
+                <th className="py-2 pr-2 text-right">Restante</th>
+                <th className="py-2 pr-2 text-right">Total</th>
+                <th className="py-2 text-right">Diferencia</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono">
+              {[...historial].reverse().map((r) => (
+                <tr key={r.fecha} className="border-b border-[#eef1f6] last:border-0">
+                  <td className="py-2 pr-2 font-body">{r.fecha}</td>
+                  <td className="py-2 pr-2 text-right">{formatCOP(r.corte)}</td>
+                  <td className="py-2 pr-2 text-right">{formatCOP(r.totalBanos)}</td>
+                  <td className="py-2 pr-2 text-right">{formatCOP(r.totalGastos)}</td>
+                  <td className="py-2 pr-2 text-right">{formatCOP(r.restante)}</td>
+                  <td className="py-2 pr-2 text-right">{formatCOP(r.total)}</td>
+                  <td
+                    className={`py-2 text-right font-bold ${
+                      r.diferencia === null ? 'text-gray-400' : r.diferencia === 0 ? 'text-[#00513f]' : r.diferencia > 0 ? 'text-[#6b4e00]' : 'text-[#8a1010]'
+                    }`}
+                  >
+                    {r.diferencia === null ? 'sin cerrar' : formatCOP(r.diferencia)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+};

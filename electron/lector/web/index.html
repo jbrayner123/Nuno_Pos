@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0e1c2e">
+  <meta name="color-scheme" content="light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>NUNO Lector</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="libs/html5-qrcode.min.js"></script>
+</head>
+<body>
+
+  <!-- ============ PRIMERA VEZ ============ -->
+  <section class="pantalla bienvenida" id="onboarding" hidden>
+    <div class="bv-logo t"><img src="logo.png" alt=""> NUNO Pet Shop</div>
+    <h1 class="t">Este celular ahora es el <em>lector</em> de la caja.</h1>
+    <ol class="bv-pasos">
+      <li><span class="t">1</span><p>En el computador abre <b>Lector celular</b>.</p></li>
+      <li><span class="t">2</span><p>Con este celular escanea el <b>QR</b> que aparece.</p></li>
+      <li><span class="t">3</span><p>Listo: lo que escanees <b>entra solo al ticket</b>.</p></li>
+    </ol>
+    <div class="bv-abajo">
+      <button class="enlace" id="onboarding-skip" type="button">Ya lo vinculé antes</button>
+      <button class="btn btn-tinta btn-lado" id="onboarding-next" type="button">Vincular con la caja <i data-ico="flecha"></i></button>
+    </div>
+  </section>
+
+  <!-- ============ ESCANEAR ============ -->
+  <section class="pantalla escanear activa" id="view-scanner">
+    <div class="camara" id="camara">
+      <video id="camera-video" autoplay playsinline muted></video>
+      <div id="html5-fallback-scanner"></div>
+
+      <div class="visor" id="viewfinder">
+        <i></i><i></i><i></i><i></i>
+        <b class="laser dormida" id="laser-beam"></b>
+        <span class="foco" id="focus-ring"></span>
+      </div>
+      <div class="aviso-leido" id="viewfinder-indicator" role="status" aria-live="polite"></div>
+
+      <header class="arriba">
+        <button class="caja-chip" id="connection-status" type="button" data-estado="connecting">
+          <img src="logo.png" alt="">
+          <span><b class="t">Caja de NUNO</b><small id="status-text">Conectando…</small></span>
+        </button>
+        <button class="redondo oscuro" id="btn-host-config" type="button" aria-label="Conexión y ajustes"><i data-ico="engranaje"></i></button>
+      </header>
+
+      <div class="modo" id="selector-modo" role="radiogroup" aria-label="Forma de leer">
+        <button type="button" role="radio" data-modo="TRIGGER" class="si" aria-checked="true">Un toque</button>
+        <button type="button" role="radio" data-modo="CONTINUOUS" aria-checked="false">Seguido</button>
+      </div>
+
+      <div class="cam-lados">
+        <button class="mini" id="btn-zoom" type="button" aria-label="Acercar la cámara"><span id="zoom-label">1x</span></button>
+        <button class="mini" id="btn-gallery" type="button" aria-label="Leer el código de una foto"><i data-ico="galeria"></i></button>
+      </div>
+
+      <div class="sin-camara" id="permission-notice">
+        <p class="t">Falta permiso para usar la cámara</p>
+        <small>Sin la cámara no se pueden leer los códigos.</small>
+        <button class="btn btn-menta" id="btn-request-cam" type="button">Dar permiso</button>
+      </div>
+    </div>
+
+    <div class="tira" id="tira">
+      <button class="tira-cab" id="nav-history" type="button">
+        <b>Ya en la caja</b><span><span id="dock-history-badge">0</span> hoy · ver todo</span>
+      </button>
+      <div class="tira-filas" id="tira-filas"></div>
+      <div class="mandos">
+        <button class="chico" id="btn-torch" type="button"><span><i data-ico="linterna"></i></span>Linterna</button>
+        <button class="gatillo" id="btn-trigger" type="button" aria-label="Escanear"><i data-ico="barras"></i><i data-ico="cerrar"></i></button>
+        <button class="chico" id="btn-manual" type="button"><span><i data-ico="teclado"></i></span>Escribir</button>
+      </div>
+      <p class="gatillo-txt" id="trigger-hint">Toca el botón y apunta al código</p>
+    </div>
+  </section>
+
+  <!-- ============ LO QUE ESCANEASTE ============ -->
+  <section class="pantalla historial" id="view-history" aria-label="Lo que escaneaste">
+    <header class="h-top">
+      <button class="redondo claro" id="btn-cerrar-historial" type="button" aria-label="Volver"><i data-ico="atras"></i></button>
+      <b class="t">Lo que escaneaste</b>
+      <div class="tabs" role="tablist">
+        <button id="filter-today" class="si" type="button" role="tab">Hoy</button>
+        <button id="filter-all" type="button" role="tab">Todo</button>
+      </div>
+    </header>
+    <div class="papel-scroll">
+      <div class="papel">
+        <div class="centro"><div class="papel-titulo t">NUNO PET SHOP</div><div class="papel-sub mono" id="papel-fecha">Lector</div></div>
+        <hr class="raya">
+        <div id="history-list"></div>
+        <hr class="raya">
+        <div class="total"><span id="total-codigos">0 códigos</span><span class="mono" id="total-caja">0 en la caja</span></div>
+        <hr class="raya">
+        <p class="pie mono">Lo "anotado" se pasa solo a la caja<br>cuando se abra. No hay que hacer nada.</p>
+        <button class="enlace borrar-todo" id="btn-borrar-historial" type="button">Borrar esta lista</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONECTAR CON LA CAJA ============ -->
+  <section class="pantalla conectar" id="host-modal" aria-label="Conectar con la caja">
+    <div class="con-scroll">
+      <header class="c-top">
+        <button class="redondo borde" id="btn-close-host-modal" type="button" aria-label="Volver"><i data-ico="atras"></i></button>
+      </header>
+      <h1 class="t">Conectar<br>con la caja</h1>
+      <p class="lead">Una sola vez. Después el celular se conecta solo cada vez que abras la app.</p>
+
+      <div class="estado-caja" id="link-status" data-state="none">
+        <img src="logo.png" alt="">
+        <div><b class="t">Caja de NUNO</b><small id="link-status-text">Sin caja vinculada</small></div>
+        <span class="etiqueta" id="link-status-tag">Sin vincular</span>
+      </div>
+
+      <p class="lbl">Cómo se conecta</p>
+      <div role="radiogroup" aria-label="Cómo se conecta" id="formas">
+        <button class="op" type="button" role="radio" data-forma="internet"><span class="i"><i data-ico="globo"></i></span><b>Por Internet</b><small>Datos o cualquier Wi-Fi. Recomendado.</small><span class="radio"></span></button>
+        <button class="op" type="button" role="radio" data-forma="wifi"><span class="i"><i data-ico="wifi"></i></span><b>Wi-Fi de la tienda</b><small>Celular y computador en la misma red.</small><span class="radio"></span></button>
+        <button class="op" type="button" role="radio" data-forma="usb"><span class="i"><i data-ico="usb"></i></span><b>Con cable</b><small>Conectado al computador de la caja.</small><span class="radio"></span></button>
+      </div>
+
+      <div class="a-mano" id="a-mano" hidden>
+        <label for="input-host">O escribe la dirección que sale en el computador</label>
+        <div class="a-mano-fila">
+          <input id="input-host" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ej: 192.168.0.15:8443">
+          <button class="btn btn-tinta" id="btn-save-host" type="button">Usar</button>
+        </div>
+      </div>
+      <div class="a-mano" id="a-mano-usb" hidden>
+        <p>Conecta el cable y en el computador toca <b>Conectar por cable</b> en Lector celular. Después toca aquí:</p>
+        <button class="btn btn-tinta" id="btn-set-usb-host" type="button">Usar el cable</button>
+      </div>
+
+      <p class="lbl">Ajustes</p>
+      <div class="ajuste info-lista"><span>Lista de precios guardada<small id="lista-texto"></small></span></div>
+      <button class="ajuste" id="btn-audio" type="button" role="switch" aria-checked="true"><span>Pitido al leer</span><span class="sw"></span></button>
+      <button class="ajuste" id="btn-ver-bienvenida" type="button"><span>Ver la bienvenida otra vez</span><i data-ico="flecha"></i></button>
+
+      <p class="nota">En el computador abre <b>Lector celular</b> en el menú de la caja y apunta a ese QR. Con la caja apagada, los precios salen de la lista guardada.</p>
+    </div>
+    <div class="con-abajo">
+      <button class="btn btn-verde" id="btn-start-pairing" type="button"><i data-ico="qr"></i> Escanear el QR de la caja</button>
+    </div>
+  </section>
+
+  <!-- ============ ESCRIBIR EL CÓDIGO ============ -->
+  <section class="pantalla escribir" id="manual-modal" aria-label="Escribir el código">
+    <header class="e-top">
+      <button class="redondo borde" id="btn-close-manual" type="button" aria-label="Volver"><i data-ico="atras"></i></button>
+      <span>Escribir el código</span>
+      <span class="hueco"></span>
+    </header>
+    <div class="e-pantalla">
+      <small>Números debajo de las barras</small>
+      <input class="num mono" id="input-manual-code" type="text" inputmode="none" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código">
+    </div>
+    <p class="ayuda" id="manual-ayuda">Para cuando la etiqueta está rota o no se deja leer.</p>
+    <div class="encontrado" id="manual-encontrado" hidden></div>
+    <div class="teclas" id="teclas">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" class="gris" data-k="abc" id="btn-abc">ABC</button><button type="button" data-k="0">0</button><button type="button" class="gris" data-k="borrar" aria-label="Borrar"><i data-ico="borrar"></i></button>
+    </div>
+    <button class="btn btn-tinta enviar" id="btn-send-manual" type="button">Mandar a la caja <i data-ico="flecha"></i></button>
+  </section>
+
+  <input type="file" id="gallery-input" accept="image/*" hidden>
+  <div id="gallery-decoder" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

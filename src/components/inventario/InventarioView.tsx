@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Producto, TipoMovimientoStock } from '../../types';
-import { formatCOP } from '../../utils/formatters';
+import { formatCOP, plural } from '../../utils/formatters';
+import { usarBuscadorListo } from '../../hooks/usarBuscadorListo';
 
 interface InventarioViewProps {
   onOpenCreateProduct: () => void;
@@ -76,12 +77,17 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     return () => window.removeEventListener('keydown', handleEsc);
   }, []);
 
-  // Filtered list (without SKU search)
+  // Busca por nombre, código de barras o SKU
   const filteredProductos = productos.filter((p) => {
     // If not admin, show only active products
     if (!isAdmin && !p.activo) return false;
 
-    const matchesSearch = p.nombre.toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      p.nombre.toLowerCase().includes(q) ||
+      (p.codigo_barras || '').toLowerCase().includes(q) ||
+      (p.sku || '').toLowerCase().includes(q);
 
     const matchesCat = !selectedCategoria || p.categoria_id === selectedCategoria;
 
@@ -104,13 +110,36 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     );
   };
 
+  const [abiertoPorCodigo, setAbiertoPorCodigo] = useState('');
   const handleOpenAdjust = (prod: Producto, type: '+' | '-') => {
+    setAbiertoPorCodigo('');
     setAdjustModalProduct(prod);
     setAdjustType(type);
     setAdjustQty('1');
     setAdjustReason(type === '+' ? 'compra' : 'merma');
     setAdjustNote('');
   };
+
+  // Código escaneado (pistola, celular o Enter): si es exacto, se abre la ficha del producto
+  const buscarRef = useRef<HTMLInputElement>(null);
+  const abrirPorCodigo = (codigo: string) => {
+    const q = codigo.trim().toLowerCase();
+    if (!q) return;
+    setSearchTerm(codigo.trim());
+    const exacto = productos.find(
+      (p) =>
+        (isAdmin || p.activo) &&
+        ((p.codigo_barras || '').trim().toLowerCase() === q || (p.sku || '').trim().toLowerCase() === q || p.id.toLowerCase() === q),
+    );
+    if (!exacto) return;
+    // Acceso rápido: se abre de una vez el panel para sumar o sacar unidades
+    if (canAdjustStock && exacto.activo) {
+      handleOpenAdjust(exacto, '+');
+      setAbiertoPorCodigo(codigo.trim());
+    }
+    else setDetailProduct(exacto);
+  };
+  usarBuscadorListo(buscarRef, { onCodigo: abrirPorCodigo, activo: !adjustModalProduct && !detailProduct });
 
   const handleConfirmAdjust = (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,10 +170,21 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
               search
             </span>
             <input
+              ref={buscarRef}
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Busca un producto..."
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  abrirPorCodigo(searchTerm);
+                } else if (e.key === 'Escape' && searchTerm) {
+                  setSearchTerm('');
+                }
+              }}
+              placeholder="Busca por nombre o escanea el código..."
+              aria-label="Buscar producto por nombre o código"
+              data-scanner-ignore="true"
               className="w-full pl-9 pr-3 py-2 bg-[#FBFBF9] border-2 border-[#0e1c2e] neo-shadow-sm font-body text-xs focus:outline-none focus:ring-2 focus:ring-[#006a61]"
             />
           </div>
@@ -527,28 +567,61 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
 
             return (
               <div className="w-full max-w-md bg-white border-[3px] border-[#0e1c2e] neo-shadow-xl flex flex-col cursor-default">
-                {/* Header */}
-                <div className={`px-6 pt-6 pb-4 flex justify-between items-start gap-3 ${isAdd ? 'bg-[#86f2e4]/25' : 'bg-[#ffdad6]/50'}`}>
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${isAdd ? 'bg-[#86f2e4] text-[#00201d]' : 'bg-[#ffdad6] text-[#ba1a1a]'}`}>
-                      <span className="material-symbols-outlined text-2xl">{isAdd ? 'add_circle' : 'remove_circle'}</span>
+                {/* Cabecera: el producto es lo principal, para saber bien cuál se está cambiando */}
+                {(() => {
+                  const cat = getCategoryInfo(adjustModalProduct.categoria_id);
+                  const codigo = adjustModalProduct.codigo_barras || adjustModalProduct.sku;
+                  return (
+                    <div className={`relative px-6 pt-5 pb-5 ${isAdd ? 'bg-[#86f2e4]/25' : 'bg-[#ffdad6]/50'}`}>
+                      <div className="flex items-center justify-between gap-3 mb-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full pl-2 pr-3 py-1 text-xs font-bold ${
+                            isAdd ? 'bg-[#86f2e4] text-[#00201d]' : 'bg-[#ffdad6] text-[#93000a]'
+                          }`}
+                        >
+                          <span className="material-symbols-outlined text-base">{isAdd ? 'add_circle' : 'remove_circle'}</span>
+                          {isAdd ? 'Agregar unidades a' : 'Sacar unidades de'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAdjustModalProduct(null)}
+                          className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center shadow-sm cursor-pointer shrink-0"
+                          title="Cerrar"
+                          aria-label="Cerrar"
+                        >
+                          <span className="material-symbols-outlined text-base">close</span>
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="w-20 h-20 rounded-2xl border-2 border-[#0e1c2e] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                          {adjustModalProduct.imagen_url ? (
+                            <img src={adjustModalProduct.imagen_url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="material-symbols-outlined text-[#006a61] text-4xl">pets</span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-display font-bold text-xl leading-tight text-[#0e1c2e] line-clamp-2" title={adjustModalProduct.nombre}>
+                            {adjustModalProduct.nombre}
+                          </h3>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#0e1c2e]/70">
+                            {codigo && <span className="font-mono">{codigo}</span>}
+                            <span className="rounded-md px-1.5 py-0.5 font-semibold text-[#0e1c2e]" style={{ background: cat.color_etiqueta }}>
+                              {cat.nombre}
+                            </span>
+                            <span className="font-mono font-semibold text-[#0e1c2e]">{formatCOP(adjustModalProduct.precio_venta)}</span>
+                          </div>
+                        </div>
+                      </div>
+                      {abiertoPorCodigo && (
+                        <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1 text-xs font-semibold text-[#006a61]">
+                          <span className="material-symbols-outlined text-sm">barcode_reader</span>
+                          Encontrado por el código <span className="font-mono">{abiertoPorCodigo}</span>
+                        </p>
+                      )}
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="font-display font-bold text-lg text-[#0e1c2e]">
-                        {isAdd ? 'Agregar unidades' : 'Sacar unidades'}
-                      </h3>
-                      <p className="text-xs text-[#0e1c2e]/60 truncate">{adjustModalProduct.nombre}</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAdjustModalProduct(null)}
-                    className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center shadow-sm cursor-pointer shrink-0"
-                    title="Cerrar"
-                  >
-                    <span className="material-symbols-outlined text-base">close</span>
-                  </button>
-                </div>
+                  );
+                })()}
 
                 <form onSubmit={handleConfirmAdjust} className="px-6 pb-6 pt-4 flex flex-col gap-5 text-sm">
                   {/* Add / remove switch (only admins can take stock out) */}
@@ -562,6 +635,8 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                           setAdjustType(t);
                           setAdjustReason(t === '+' ? 'compra' : 'merma');
                           if (t === '-' && qtyNum > stockNow) setAdjustQty(String(Math.max(1, stockNow)));
+                          // El cursor vuelve a la cantidad para escribir de una vez
+                          setTimeout(() => document.getElementById('ajuste-cantidad')?.focus(), 0);
                         }}
                         disabled={t === '-' && stockNow <= 0}
                         className={`rounded-full py-2 font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-40 ${
@@ -598,6 +673,10 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                         required
                         value={adjustQty}
                         onChange={(e) => setAdjustQty(e.target.value)}
+                        id="ajuste-cantidad"
+                        autoFocus
+                        onFocus={(e) => e.currentTarget.select()}
+                        aria-label="Cuántas unidades"
                         className="w-28 h-16 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] text-center font-display font-bold text-3xl text-[#0e1c2e] focus:outline-none focus:ring-2 focus:ring-[#86f2e4]"
                       />
                       <button
@@ -810,6 +889,17 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
               const inversionTotal = costo * detailProduct.stock_actual;
               const markup = costo > 0 ? ((gananciaUni / costo) * 100).toFixed(0) : null;
 
+              if (costo <= 0)
+                return (
+                  <div className="rounded-2xl bg-[#fff4cc] text-[#5c4300] px-4 py-3 flex gap-2.5 items-start">
+                    <span className="material-symbols-outlined text-lg">help</span>
+                    <div className="text-sm">
+                      <p className="font-semibold">Falta el costo</p>
+                      <p className="text-xs mt-0.5">Para saber cuánto ganas con este producto, edítalo y escribe cuánto te costó cada unidad.</p>
+                    </div>
+                  </div>
+                );
+
               return (
                 <div className="bg-[#fffbeb] border-[3px] border-[#0e1c2e] neo-shadow-sm overflow-hidden flex flex-col">
                   {/* Encabezado del bloque */}
@@ -859,7 +949,7 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                     {/* Proyección Financiera a Futuro */}
                     <div className="pt-2 border-t border-[#0e1c2e]/15">
                       <span className="text-[10px] font-bold text-[#78350f] uppercase tracking-wider block mb-1.5">
-                        Si vendes las {detailProduct.stock_actual} unidades
+                        Si vendes {detailProduct.stock_actual === 1 ? 'la única unidad' : `las ${detailProduct.stock_actual} unidades`}
                       </span>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {/* Ganancia Total Proyectada */}

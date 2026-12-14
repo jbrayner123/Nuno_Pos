@@ -4,7 +4,7 @@ const path = require('node:path');
 const { abrirBase, cargarTodo, ejecutar } = require('./conexion.cjs');
 const { guardarDataUrl } = require('./imagenes.cjs');
 const { importarLegado, sembrarInicial, marcarSiYaMigrado } = require('./legado.cjs');
-const { exportarZip, importarZip, importarJsonConCopia } = require('./respaldo.cjs');
+const { exportarZip, importarZip, importarJsonConCopia, copiaAutomatica } = require('./respaldo.cjs');
 
 const mensaje = (err) => (err && err.message ? err.message : String(err));
 const hoy = () => new Date().toISOString().slice(0, 10);
@@ -92,6 +92,24 @@ const registrarIpc = ({ ipcMain, dialog, getVentana, servicio }) => {
         servicio.reabrir();
       }
       return { ...resultado, recargar: true };
+    } catch (err) {
+      return { ok: false, error: mensaje(err) };
+    }
+  });
+
+  // Carpeta para las copias automáticas (por ejemplo, una carpeta de Google Drive en el PC)
+  ipcMain.handle('db:elegirCarpetaCopias', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(getVentana(), {
+      title: 'Elegir la carpeta para las copias de seguridad',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (canceled || !filePaths || !filePaths[0]) return { ok: false, cancelado: true };
+    return { ok: true, ruta: filePaths[0] };
+  });
+
+  ipcMain.handle('db:copiaAutomatica', (_e, carpeta, guardar) => {
+    try {
+      return copiaAutomatica(servicio.db, carpetaDatos, String(carpeta || ''), Math.min(30, Math.max(1, Number(guardar) || 5)));
     } catch (err) {
       return { ok: false, error: mensaje(err) };
     }

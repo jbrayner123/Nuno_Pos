@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
+import { Flotante } from './Flotante';
 
 interface NeoTimePickerProps {
   value: string; // HH:mm in 24h format (e.g. "09:00" or "14:30")
@@ -6,11 +7,11 @@ interface NeoTimePickerProps {
   className?: string;
 }
 
+// Horario de la tienda: de 9 a. m. a 5 p. m. (la última cita empieza a las 4:30)
 const SPA_PRESETS = [
-  '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
-  '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
-  '14:00', '14:30', '15:00', '15:30', '16:00', '16:30',
-  '17:00', '17:30', '18:00'
+  '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
+  '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
+  '15:00', '15:30', '16:00', '16:30',
 ];
 
 export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
@@ -19,7 +20,6 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
   className = '',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   // Format 24h "HH:mm" to 12h display e.g. "10:00 a. m."
   const formatDisplay = (hhmm: string) => {
@@ -35,24 +35,15 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
     return `${hFormatted}:${m} ${isPm ? 'p. m.' : 'a. m.'}`;
   };
 
-  // Click outside to close
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
+  // El panel se dibuja encima de todo, alineado con el campo, y se abre hacia
+  // arriba si abajo no cabe (así nunca se sale de la ventana).
+  const botonRef = useRef<HTMLButtonElement>(null);
+  const [ancho, setAncho] = useState(290);
+  const cerrar = useCallback(() => setIsOpen(false), []);
+  const abrirOCerrar = () => {
+    if (!isOpen && botonRef.current) setAncho(Math.max(290, botonRef.current.offsetWidth));
+    setIsOpen(!isOpen);
+  };
 
   const handleSelectPreset = (t: string) => {
     onChange(t);
@@ -77,11 +68,12 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
   };
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div className={`relative ${className}`}>
       {/* Trigger Button */}
       <button
+        ref={botonRef}
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={abrirOCerrar}
         className={`w-full h-11 bg-[#FBFBF9] border-2 border-[#0e1c2e] px-3 font-mono text-xs flex items-center justify-between gap-2 cursor-pointer transition-all box-border ${
           isOpen ? 'ring-2 ring-[#006a61] bg-white' : 'hover:bg-white'
         }`}
@@ -104,8 +96,8 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
       </button>
 
       {/* Neobrutalist Popover Time Selector */}
-      {isOpen && (
-        <div className="absolute z-50 top-full right-0 mt-1 w-[290px] bg-white border-[3px] border-[#0e1c2e] neo-shadow-lg p-3 font-mono select-none">
+      <Flotante ancla={botonRef} abierto={isOpen} onCerrar={cerrar} ancho={ancho} etiqueta="Elegir hora">
+        <div className="font-mono">
           {/* Manual Fine-tune Header */}
           <div className="bg-[#f0f3ff] border-2 border-[#0e1c2e] p-2.5 mb-2.5 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-black">
@@ -229,7 +221,7 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
             </button>
           </div>
         </div>
-      )}
+      </Flotante>
     </div>
   );
 };

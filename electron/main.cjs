@@ -1,12 +1,20 @@
-const { app, BrowserWindow, shell, ipcMain, dialog, protocol, net } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, dialog, protocol, net, safeStorage } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { crearServicioDatos, registrarIpc } = require('./db/ipc.cjs');
 const { rutaDesdeUrl } = require('./db/imagenes.cjs');
+const { crearClienteBanos, registrarIpcBanos } = require('./banos.cjs');
+const { registrarIpcExcel } = require('./excel/ipc.cjs');
+const { registrarVoz } = require('./voz.cjs');
+const { registrarImpresora } = require('./impresora.cjs');
+const { registrarLector } = require('./lector/lector.cjs');
+const fs = require('fs');
 
 // Las fotos guardadas en datos/imagenes/ se muestran con nuno-img://
 protocol.registerSchemesAsPrivileged([
   { scheme: 'nuno-img', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // Audios de la web a texto (motor y modelo de Whisper)
+  { scheme: 'nuno-voz', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
 // Solo una ventana de la app a la vez (una sola dueña de la base de datos)
@@ -117,11 +125,37 @@ app.whenReady().then(() => {
     return;
   }
   registrarIpc({ ipcMain, dialog, getVentana: () => mainWindow, servicio: servicioDatos });
+  registrarIpcBanos({ ipcMain, cliente: crearClienteBanos({ carpetaDatos, safeStorage }) });
+  registrarIpcExcel({ ipcMain, dialog, getVentana: () => mainWindow });
+  registrarImpresora({ ipcMain, BrowserWindow, getVentana: () => mainWindow });
+  // Lector de códigos con el celular (lo que antes hacía el NUNO Lector .exe)
+  try {
+    registrarLector({
+      ipcMain,
+      dialog,
+      app,
+      getVentana: () => mainWindow,
+      carpeta: process.env.NUNO_LECTOR_DIR || path.join(app.getPath('userData'), 'lector'),
+      carpetaWeb: path.join(__dirname, 'lector', 'web'),
+    });
+  } catch (err) {
+    console.error('No se pudo iniciar el lector del celular:', err);
+  }
 
   protocol.handle('nuno-img', (request) => {
     const ruta = rutaDesdeUrl(carpetaDatos, request.url);
     if (!ruta) return new Response('No encontrado', { status: 404 });
     return net.fetch(pathToFileURL(ruta).toString());
+  });
+
+  // El motor viene dentro de la app (dist/voz); en desarrollo, desde node_modules
+  const wasmArmado = path.join(__dirname, '../dist/voz');
+  registrarVoz({
+    protocol,
+    ipcMain,
+    net,
+    carpeta: process.env.NUNO_VOZ_DIR || path.join(app.getPath('userData'), 'voz'),
+    carpetaWasm: fs.existsSync(wasmArmado) ? wasmArmado : path.join(__dirname, '../node_modules/onnxruntime-web/dist'),
   });
 
   createWindow();

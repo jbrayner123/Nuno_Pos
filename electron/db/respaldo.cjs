@@ -137,4 +137,39 @@ const importarJsonConCopia = (db, carpetaDatos, json) => {
   return importarRespaldoJson(db, carpetaDatos, json);
 };
 
-module.exports = { exportarZip, importarZip, validarZip, importarJsonConCopia };
+// Copia automática: guarda un .zip en "carpeta" y deja solo las "guardar" más nuevas.
+// Solo borra copias automáticas (las que empiezan por PREFIJO_AUTO), nunca otros archivos.
+const PREFIJO_AUTO = 'nuno-copia-auto-';
+const copiaAutomatica = (db, carpetaDatos, carpeta, guardar = 5, ahora = new Date()) => {
+  if (!carpeta || !fs.existsSync(carpeta) || !fs.statSync(carpeta).isDirectory()) {
+    return { ok: false, error: 'No se encuentra la carpeta para las copias. Elígela de nuevo en Administración.' };
+  }
+  const p2 = (n) => String(n).padStart(2, '0');
+  const nombre = `${PREFIJO_AUTO}${ahora.getFullYear()}-${p2(ahora.getMonth() + 1)}-${p2(ahora.getDate())}_${p2(ahora.getHours())}-${p2(ahora.getMinutes())}-${p2(ahora.getSeconds())}.zip`;
+  const destino = path.join(carpeta, nombre);
+  // Se escribe con otro nombre y luego se renombra: si se corta a la mitad no queda una copia rota
+  const temporal = `${destino}.parcial`;
+  try {
+    exportarZip(db, carpetaDatos, temporal);
+    fs.renameSync(temporal, destino);
+  } catch (err) {
+    fs.rmSync(temporal, { force: true });
+    return { ok: false, error: mensaje(err) };
+  }
+  const copias = fs
+    .readdirSync(carpeta)
+    .filter((f) => f.startsWith(PREFIJO_AUTO) && f.endsWith('.zip'))
+    .sort(); // el nombre lleva la fecha, así que el orden alfabético es el de antigüedad
+  const borradas = [];
+  for (const viejo of copias.slice(0, Math.max(0, copias.length - guardar))) {
+    try {
+      fs.rmSync(path.join(carpeta, viejo), { force: true });
+      borradas.push(viejo);
+    } catch {
+      // si Drive la tiene abierta se intenta la próxima vez
+    }
+  }
+  return { ok: true, ruta: destino, bytes: fs.statSync(destino).size, borradas, quedan: copias.length - borradas.length };
+};
+
+module.exports = { exportarZip, importarZip, validarZip, importarJsonConCopia, copiaAutomatica, PREFIJO_AUTO };

@@ -1,0 +1,135 @@
+// Puente con el lector del celular (electron/lector/lector.cjs).
+import { useEffect, useState } from 'react';
+
+export type ModoLector = 'internet' | 'wifi' | 'usb';
+export type OrigenLectura = 'wifi' | 'usb' | 'internet';
+
+export interface Lectura {
+  codigo: string;
+  formato: string;
+  origen: OrigenLectura;
+  hora?: number;
+}
+
+export interface EstadoLector {
+  encendido: boolean;
+  servidor: 'apagado' | 'encendiendo' | 'listo' | 'ocupado' | 'error';
+  error: string;
+  puerto: number;
+  ips: string[];
+  ip: string;
+  relay: 'apagado' | 'conectando' | 'conectado' | 'sin-conexion';
+  celulares: Record<OrigenLectura, number>;
+  ultimos: Lectura[];
+  adb: string;
+  usb: string;
+  secretoDelExe: boolean;
+}
+
+interface ApiLector {
+  estado: () => Promise<EstadoLector>;
+  encendido: (si: boolean) => Promise<EstadoLector>;
+  qr: (modo: ModoLector, ip?: string) => Promise<{ texto: string; imagen: string }>;
+  nuevaVinculacion: () => Promise<EstadoLector>;
+  usb: () => Promise<{ ok: boolean; mensaje: string; sinAdb?: boolean }>;
+  buscarAdb: () => Promise<EstadoLector>;
+  reintentar: () => Promise<EstadoLector>;
+  onCodigo: (cb: (l: Lectura) => void) => () => void;
+  onEstado: (cb: (e: EstadoLector) => void) => () => void;
+  onBuscar?: (buscar: (codigo: string) => Promise<ProductoParaCelular | null | undefined> | ProductoParaCelular | null | undefined) => () => void;
+  onCatalogo?: (dar: () => ProductoDeLaLista[] | undefined) => () => void;
+}
+
+/** Un producto de la lista de precios que el celular guarda para usar con la caja apagada. */
+export interface ProductoDeLaLista {
+  codigos: string[];
+  nombre: string;
+  precio: number;
+}
+
+/** Lo que el celular muestra del producto que escaneó. */
+export interface ProductoParaCelular {
+  nombre: string;
+  precio: number;
+  stock: number;
+}
+
+interface ProductoBuscable {
+  id: string;
+  nombre: string;
+  precio_venta: number;
+  stock_actual: number;
+  activo: boolean;
+  codigo_barras?: string | null;
+  sku?: string | null;
+}
+
+/** Busca el producto con la misma regla que la Caja (código de barras, SKU o id exactos). */
+export const productoDelCodigo = (productos: ProductoBuscable[], codigo: string): ProductoParaCelular | null => {
+  const q = codigo.trim().toLowerCase();
+  if (!q) return null;
+  const p = productos.find(
+    (x) => x.activo && ((x.codigo_barras || '').trim().toLowerCase() === q || (x.sku || '').toLowerCase() === q || x.id.toLowerCase() === q),
+  );
+  return p ? { nombre: p.nombre, precio: p.precio_venta, stock: p.stock_actual } : null;
+};
+
+export const apiLector = (): ApiLector | null => {
+  const e = typeof window !== 'undefined' ? (window as { electronAPI?: { lector?: ApiLector } }).electronAPI : undefined;
+  return e?.lector ?? null;
+};
+
+export const celularesConectados = (e: EstadoLector | null) => (e ? e.celulares.wifi + e.celulares.usb + e.celulares.internet : 0);
+
+/** Estado del lector, al día (se actualiza solo cuando algo cambia). */
+export const usarEstadoLector = () => {
+  const [estado, setEstado] = useState<EstadoLector | null>(null);
+  useEffect(() => {
+    const a = apiLector();
+    if (!a) return;
+    let vivo = true;
+    void a.estado().then((e) => vivo && setEstado(e));
+    const quitar = a.onEstado((e) => setEstado(e));
+    return () => {
+      vivo = false;
+      quitar();
+    };
+  }, []);
+  return [estado, setEstado] as const;
+};
+
+/**
+ * Evento que recibe cada código del celular. La pantalla que lo use (la Caja) llama
+ * preventDefault(); si nadie lo usa, se escribe en el campo que tenga el cursor o se avisa.
+ */
+export const EVENTO_CODIGO_CELULAR = 'nuno:codigo-celular';
+
+export const repartirCodigo = (lectura: Lectura): boolean =>
+  !window.dispatchEvent(new CustomEvent<Lectura>(EVENTO_CODIGO_CELULAR, { detail: lectura, cancelable: true }));
+
+/** Escribe el texto donde está el cursor (como si se tecleara). Devuelve false si no hay dónde. */
+export const escribirEnCampo = (texto: string): boolean => {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el) return false;
+  const esCampo =
+    (el.tagName === 'INPUT' && /^(text|search|tel|number|)$/i.test((el as HTMLInputElement).type)) || el.tagName === 'TEXTAREA' || el.isContentEditable;
+  if (!esCampo || (el as HTMLInputElement).readOnly || (el as HTMLInputElement).disabled) return false;
+  return document.execCommand('insertText', false, texto);
+};
+
+/**
+ * Lista de precios para el celular: solo productos activos con algún código.
+ * Devuelve undefined si los productos aún no cargan, para que el celular no
+ * cambie su copia por una lista vacía.
+ */
+export const catalogoParaCelular = (productos: ProductoBuscable[]): ProductoDeLaLista[] | undefined => {
+  if (!productos.length) return undefined;
+  return productos
+    .filter((p) => p.activo)
+    .map((p) => ({
+      codigos: [p.codigo_barras, p.sku, p.id].map((c) => (c || '').trim()).filter(Boolean),
+      nombre: p.nombre,
+      precio: p.precio_venta,
+    }))
+    .filter((p) => p.codigos.length > 0);
+};

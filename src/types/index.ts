@@ -63,6 +63,8 @@ export interface Mascota {
   raza: string;
   fecha_nacimiento?: string;
   notas?: string;
+  banos_id?: string; // id de la mascota en Nuno-Baños
+  foto_url?: string;
 }
 
 export interface Cliente {
@@ -73,9 +75,10 @@ export interface Cliente {
   notas?: string;
   activo: boolean;
   creado_en: string;
+  banos_id?: string; // id del cliente en Nuno-Baños (una sola lista de clientes)
 }
 
-export type MetodoPago = 'efectivo' | 'transferencia' | 'fiado';
+export type MetodoPago = 'efectivo' | 'transferencia' | 'datafono' | 'fiado';
 
 export interface Pago {
   id: string;
@@ -94,6 +97,7 @@ export interface VentaItem {
   subtotal: number; // COP (after this line's discount)
   nombre_producto: string;
   descuento?: number; // COP taken off this line
+  costo_unitario?: number; // COP que costó cada unidad al momento de vender (para la ganancia)
 }
 
 export type EstadoVenta = 'completada' | 'anulada';
@@ -151,6 +155,7 @@ export interface MovimientoFiado {
   nota: string;
   empleado_id: string;
   creado_en: string;
+  metodo?: 'efectivo' | 'transferencia' | 'datafono'; // Cómo pagó el abono (los antiguos no lo tienen)
 }
 
 export type TipoServicio = 'bano' | 'cita_medica';
@@ -184,6 +189,56 @@ export interface TurnoCaja {
   diferencia?: number;
   notas_cierre?: string;
   estado: 'abierto' | 'cerrado';
+  conteo_apertura?: Record<string, number>; // Billetes y monedas contados al abrir: { "50000": 2, ... }
+}
+
+// ---------- Cuadre del día ----------
+
+export interface Gasto {
+  id: string;
+  fecha: string; // YYYY-MM-DD (día del cuadre)
+  detalle: string;
+  valor: number; // COP, sale del cajón
+  empleado_id: string;
+  creado_en: string;
+}
+
+export type CajaProveedor = 'menor' | 'mayor';
+export type MetodoProveedor = 'efectivo' | 'credito' | 'transferencia';
+
+export interface PagoProveedor {
+  id: string;
+  fecha: string; // YYYY-MM-DD
+  proveedor: string;
+  caja: CajaProveedor; // menor = plata del cajón; mayor = plata aparte (solo se anota)
+  metodo: MetodoProveedor;
+  valor: number;
+  empleado_id: string;
+  creado_en: string;
+}
+
+export interface BanoDelDia {
+  id: string;
+  mascota: string;
+  cliente?: string;
+  tipo: string;
+  hora: string; // HH:mm
+  fechaHora?: string; // ISO de la cita
+  total: number; // precio + adicionales
+}
+
+export interface Cuadre {
+  id: string; // = fecha
+  fecha: string; // YYYY-MM-DD
+  total_banos: number;
+  banos_origen: 'nuno-banos' | 'manual';
+  banos_detalle?: BanoDelDia[];
+  transferencias?: number; // Si se corrigió a mano (por ejemplo, transferencias de baños)
+  datafono?: number;
+  resumen?: Record<string, unknown>; // Foto de los números al guardar (para el historial y el dashboard)
+  notas?: string;
+  empleado_id: string;
+  creado_en: string;
 }
 
 export interface AuditoriaLog {
@@ -205,9 +260,23 @@ export interface Configuracion {
   correos_alerta: string[];
   telefono_contacto: string;
   pin_fiados?: string; // PIN cashiers must type to open Fiados (set by an admin)
+  base_caja?: number; // Base con la que se abre la caja cada día (160.000 si no se cambia)
+  banos_usuario?: string; // Correo de la cuenta de Nuno-Baños que usa la caja (la contraseña va cifrada aparte)
+  // Recibo impreso
+  nit?: string;
+  direccion?: string;
+  mensaje_recibo?: string; // Ej: "¡Gracias por consentir a tu mascota!"
+  impresora?: string; // Nombre de la impresora en Windows ('' = preguntar cada vez)
+  papel_mm?: 58 | 80;
+  imprimir_siempre?: boolean; // Imprime solo al terminar cada venta
+  // Copias de seguridad automáticas
+  copias_carpeta?: string;
+  copias_guardar?: number; // Cuántas copias se dejan (5 si no se cambia)
+  copias_ultima?: string; // Fecha y hora ISO de la última copia automática
+  copias_error?: string;
 }
 
-export type ViewTab = 'inventario' | 'caja' | 'agenda' | 'clientes' | 'fiados' | 'administracion';
+export type ViewTab = 'inventario' | 'caja' | 'agenda' | 'clientes' | 'fiados' | 'cuadre' | 'dashboard' | 'administracion' | 'lector';
 
 // ---------- Base de datos local (SQLite en el proceso principal de Electron) ----------
 
@@ -224,7 +293,10 @@ export type TablaDB =
   | 'devoluciones'
   | 'movimientos_fiado'
   | 'movimientos_inventario'
-  | 'auditoria';
+  | 'auditoria'
+  | 'gastos'
+  | 'pagos_proveedor'
+  | 'cuadres';
 
 export type Operacion =
   | { tipo: 'upsert'; tabla: TablaDB; fila: object }
@@ -245,6 +317,9 @@ export interface Datos {
   movimientosFiado: MovimientoFiado[];
   movimientosInventario: MovimientoInventario[];
   auditoria: AuditoriaLog[];
+  gastos: Gasto[];
+  pagosProveedor: PagoProveedor[];
+  cuadres: Cuadre[];
   configuracion: Partial<Configuracion> | null;
   meta: { migracion_localstorage?: string; pines_4_digitos?: string };
 }

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { plural } from '../../utils/formatters';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { ViewTab, Role } from '../../types';
 import nunoLogo from '../../assets/nuno-logo.png';
 import { AvatarModal } from './AvatarModal';
 import { resolveAvatarUrl } from '../../utils/avatarHelper';
+import { celularesConectados, usarEstadoLector } from '../../services/lector';
 
 interface SidebarProps {
   isCollapsed?: boolean;
@@ -41,16 +43,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   };
 
+  const [estadoLector] = usarEstadoLector();
+  const celulares = celularesConectados(estadoLector);
+
   const isAdmin = currentUser?.rol === 'administrador';
   const brandName = isAdmin ? 'NUNO Admin' : 'NUNO Pet Shop';
 
   // Main button changes with the tab; the open view listens for 'nuno:quick-action'
   const QUICK_ACTIONS: Partial<Record<ViewTab, { label: string; icon: string; color: string }>> = {
-    agenda: { label: 'Agendar cita', icon: 'event', color: 'bg-[#f8db42] hover:bg-[#fbe46b]' },
-    clientes: { label: 'Nuevo cliente', icon: 'person_add', color: 'bg-[#fbcfe8] hover:bg-[#ffd8ed]' },
-    fiados: { label: 'Anotar fiado', icon: 'edit_note', color: 'bg-[#f8db42] hover:bg-[#fbe46b]' },
+    agenda: { label: 'Agendar cita', icon: 'event', color: 'bg-[#86f2e4] hover:bg-[#a0f5ea]' },
+    clientes: { label: 'Nuevo cliente', icon: 'person_add', color: 'bg-[#86f2e4] hover:bg-[#a0f5ea]' },
+    fiados: { label: 'Anotar fiado', icon: 'edit_note', color: 'bg-[#86f2e4] hover:bg-[#a0f5ea]' },
     ...(isAdmin
-      ? { administracion: { label: 'Agregar al equipo', icon: 'group_add', color: 'bg-[#cddbf4] hover:bg-[#dde7f8]' } }
+      ? { administracion: { label: 'Agregar al equipo', icon: 'group_add', color: 'bg-[#86f2e4] hover:bg-[#a0f5ea]' } }
       : {}),
   };
 
@@ -60,6 +65,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'agenda', label: 'Agenda', icon: 'calendar_month' },
     { id: 'clientes', label: 'Clientes', icon: 'group' },
     { id: 'fiados', label: 'Fiados', icon: 'payments' },
+    { id: 'cuadre', label: 'Cuadre del día', icon: 'calculate' },
+    { id: 'dashboard', label: 'Dashboard', icon: 'monitoring', adminOnly: true },
+    { id: 'lector', label: 'Lector celular', icon: 'barcode_reader' },
     { id: 'administracion', label: 'Administración', icon: 'admin_panel_settings' },
   ];
 
@@ -136,7 +144,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               window.dispatchEvent(new CustomEvent('nuno:quick-action', { detail: activeTab }))
             }
             title={QUICK_ACTIONS[activeTab]!.label}
-            className={`w-full ${QUICK_ACTIONS[activeTab]!.color} text-[#0e1c2e] rounded-2xl shadow-lg shadow-black/10 font-headline font-semibold text-xs flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all ${
+            className={`w-full ${QUICK_ACTIONS[activeTab]!.color} text-[#00201d] rounded-2xl shadow-lg shadow-black/10 font-headline font-semibold text-xs flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all ${
               isCollapsed ? 'py-3 px-0' : 'py-3 px-3'
             }`}
           >
@@ -199,6 +207,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </AnimatePresence>
               </div>
 
+              {/* Celulares conectados al lector */}
+              {item.id === 'lector' && celulares > 0 && (
+                <span
+                  title={celulares === 1 ? '1 celular conectado' : `${celulares} celulares conectados`}
+                  className={`bg-[#86f2e4] text-[#00201d] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
+                >
+                  {!isCollapsed && celulares}
+                </span>
+              )}
+
               {/* Stock alert pill */}
               {item.id === 'inventario' && stockAlerts.length > 0 && (
                 <span
@@ -206,7 +224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     e.stopPropagation();
                     setActiveAlertModal('stock_bajo');
                   }}
-                  title={`${stockAlerts.length} productos en alerta de stock`}
+                  title={`${plural(stockAlerts.length, 'producto')} con pocas unidades`}
                   className={`bg-[#EF4444] text-white rounded-full font-mono font-bold cursor-pointer hover:scale-110 transition-transform ${
                     isCollapsed
                       ? 'w-2 h-2 p-0'

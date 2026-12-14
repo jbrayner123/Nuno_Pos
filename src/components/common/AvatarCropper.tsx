@@ -4,14 +4,20 @@ interface AvatarCropperProps {
   src: string;
   onCancel: () => void;
   onSave: (dataUrl: string) => void;
+  /** Tamaño de la foto guardada (px). */
+  salida?: number;
+  /** Muestra el botón para girar la foto. */
+  girar?: boolean;
+  textoGuardar?: string;
 }
 
 const FRAME = 240; // on-screen circle size (px)
 const OUTPUT = 400; // saved image size (px)
 
 // Lets the person drag and zoom a photo inside the round frame before saving it
-export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onSave }) => {
+export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onSave, salida = OUTPUT, girar = false, textoGuardar = 'Guardar foto' }) => {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [fuente, setFuente] = useState(src);
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [error, setError] = useState('');
@@ -21,8 +27,28 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
     const image = new Image();
     if (/^https?:/i.test(src) && !src.startsWith(window.location.origin)) image.crossOrigin = 'anonymous';
     image.onload = () => setImg(image);
-    image.src = src;
-  }, [src]);
+    image.onerror = () => setError('No se pudo abrir esta foto.');
+    image.src = fuente;
+  }, [fuente]);
+
+  // Girar 90°: se dibuja la foto girada y esa pasa a ser la foto
+  const girarFoto = () => {
+    if (!img) return;
+    const c = document.createElement('canvas');
+    c.width = img.naturalHeight;
+    c.height = img.naturalWidth;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    try {
+      setFuente(c.toDataURL('image/jpeg', 0.95));
+      setPos({ x: 0, y: 0 });
+    } catch {
+      setError('Esta foto no se puede girar.');
+    }
+  };
 
   // Scale so the photo always covers the circle, then the person's zoom on top
   const baseScale = img ? FRAME / Math.min(img.naturalWidth, img.naturalHeight) : 1;
@@ -55,19 +81,19 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
 
   const handleSave = () => {
     if (!img) return;
-    const k = OUTPUT / FRAME;
+    const k = salida / FRAME;
     const canvas = document.createElement('canvas');
-    canvas.width = OUTPUT;
-    canvas.height = OUTPUT;
+    canvas.width = salida;
+    canvas.height = salida;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, OUTPUT, OUTPUT);
+    ctx.fillRect(0, 0, salida, salida);
     const left = (FRAME - w) / 2 + pos.x;
     const top = (FRAME - h) / 2 + pos.y;
     ctx.drawImage(img, left * k, top * k, w * k, h * k);
     try {
-      onSave(canvas.toDataURL('image/jpeg', 0.9));
+      onSave(canvas.toDataURL('image/jpeg', salida > 500 ? 0.86 : 0.9));
     } catch {
       setError('Esta foto no se puede acomodar. Súbela desde el equipo.');
     }
@@ -87,7 +113,7 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
       >
         {img && (
           <img
-            src={src}
+            src={fuente}
             alt=""
             draggable={false}
             className="absolute max-w-none pointer-events-none"
@@ -109,6 +135,18 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
           aria-label="Acercar o alejar"
         />
         <span className="material-symbols-outlined text-gray-400 text-lg">zoom_in</span>
+        {girar && (
+          <button
+            type="button"
+            onClick={girarFoto}
+            disabled={!img}
+            title="Girar la foto"
+            aria-label="Girar la foto"
+            className="ml-1 w-9 h-9 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] text-[#0e1c2e] flex items-center justify-center cursor-pointer disabled:opacity-40"
+          >
+            <span className="material-symbols-outlined text-lg">rotate_right</span>
+          </button>
+        )}
       </div>
 
       {error && (
@@ -129,7 +167,7 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
           disabled={!img}
           className="py-3 rounded-full bg-[#006a61] hover:bg-[#005049] disabled:bg-gray-300 text-white font-semibold cursor-pointer"
         >
-          Guardar foto
+          {textoGuardar}
         </button>
       </div>
     </div>

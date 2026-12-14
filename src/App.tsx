@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { usarCopiasAutomaticas } from './components/admin/usarCopiasAutomaticas';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LoginView } from './components/login/LoginView';
@@ -6,6 +7,7 @@ import nunoLogo from './assets/nuno-logo.png';
 import { Sidebar } from './components/common/Sidebar';
 import { Header } from './components/common/Header';
 import { TurnoModal } from './components/common/TurnoModal';
+import { usarClientesBanos } from './components/clientes/usarClientesBanos';
 import { EmailAlertModal } from './components/common/EmailAlertModal';
 import { InventarioView } from './components/inventario/InventarioView';
 import { NuevoProductoModal } from './components/inventario/NuevoProductoModal';
@@ -14,6 +16,12 @@ import { AgendaView } from './components/agenda/AgendaView';
 import { ClientesView } from './components/clientes/ClientesView';
 import { FiadosView } from './components/fiados/FiadosView';
 import { AdminView } from './components/admin/AdminView';
+import { CuadreView } from './components/cuadre/CuadreView';
+import { DashboardView } from './components/cuadre/DashboardView';
+import { LectorView } from './components/lector/LectorView';
+import { RepartidorLector } from './components/lector/RepartidorLector';
+import { RespondedorLector } from './components/lector/RespondedorLector';
+import { hayVentanaEncima } from './components/caja/partes/atajos';
 import { WindowControls } from './components/common/WindowControls';
 import { ViewTab, Producto } from './types';
 
@@ -23,6 +31,9 @@ const TAB_ORDER: ViewTab[] = [
   'agenda',
   'clientes',
   'fiados',
+  'cuadre',
+  'dashboard',
+  'lector',
   'administracion',
 ];
 
@@ -98,6 +109,40 @@ const EstadoDatosView: React.FC = () => {
 const MainApp: React.FC = () => {
   const { currentUser, activeTab, setActiveTab, estadoDatos } = useApp();
   const [isTurnoModalOpen, setIsTurnoModalOpen] = useState(false);
+  usarClientesBanos();
+  usarCopiasAutomaticas();
+  // Cualquier pantalla puede pedir abrir la caja (p. ej. la Caja cuando está cerrada)
+  useEffect(() => {
+    const abrir = () => setIsTurnoModalOpen(true);
+    window.addEventListener('nuno:abrir-caja', abrir);
+    return () => window.removeEventListener('nuno:abrir-caja', abrir);
+  }, []);
+
+  // Escape cierra la ventana de encima en todas las pantallas. Las ventanas nuevas lo hacen solas;
+  // para las demás se "toca" el fondo oscuro, que es como ya se cerraban con el ratón.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('[data-ventana-nuno], .nuno-dialogo, .nuno-flotante')) return;
+      const fondos = Array.from(document.querySelectorAll<HTMLElement>('div.fixed.inset-0')).filter((el) => /bg-\[#0e1c2e\]\//.test(el.className));
+      const arriba = fondos[fondos.length - 1];
+      if (arriba) arriba.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
+  // F3 = Inventario y F4 = Agenda, desde cualquier pantalla (si no hay una ventana encima)
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      if (e.key !== 'F3' && e.key !== 'F4') return;
+      if (!currentUser || hayVentanaEncima()) return;
+      e.preventDefault();
+      setActiveTab(e.key === 'F3' ? 'inventario' : 'agenda');
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [currentUser, setActiveTab]);
   const [isNuevoProductoOpen, setIsNuevoProductoOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<Producto | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -193,6 +238,9 @@ const MainApp: React.FC = () => {
                 { id: 'agenda', label: 'Agenda', icon: 'calendar_month' },
                 { id: 'clientes', label: 'Clientes', icon: 'group' },
                 { id: 'fiados', label: 'Fiados', icon: 'payments' },
+                { id: 'cuadre', label: 'Cuadre del día', icon: 'calculate' },
+                ...(isAdmin ? [{ id: 'dashboard', label: 'Dashboard', icon: 'monitoring' }] : []),
+                { id: 'lector', label: 'Lector celular', icon: 'barcode_reader' },
                 { id: 'administracion', label: 'Administración', icon: 'admin_panel_settings' },
               ].map((item) => (
                 <button
@@ -251,6 +299,9 @@ const MainApp: React.FC = () => {
               {activeTab === 'agenda' && <AgendaView />}
               {activeTab === 'clientes' && <ClientesView />}
               {activeTab === 'fiados' && <FiadosView />}
+              {activeTab === 'cuadre' && <CuadreView />}
+              {activeTab === 'dashboard' && (isAdmin ? <DashboardView /> : <CuadreView />)}
+              {activeTab === 'lector' && <LectorView />}
               {activeTab === 'administracion' && <AdminView />}
             </motion.div>
           </AnimatePresence>
@@ -291,6 +342,7 @@ const MainApp: React.FC = () => {
         productToEdit={productToEdit}
       />
       <EmailAlertModal />
+      <RepartidorLector />
     </div>
   );
 };
@@ -298,6 +350,7 @@ const MainApp: React.FC = () => {
 export default function App() {
   return (
     <AppProvider>
+      <RespondedorLector />
       <MainApp />
     </AppProvider>
   );

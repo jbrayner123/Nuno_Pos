@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { confirmar } from '../../utils/dialogos';
 
 export const WindowControls: React.FC<{ className?: string }> = ({ className = '' }) => {
   const [isMax, setIsMax] = useState(false);
@@ -40,11 +41,11 @@ export const WindowControls: React.FC<{ className?: string }> = ({ className = '
     }
   };
 
-  const handleClose = () => {
+  const handleClose = async () => {
     if (isElectron) {
       (window as any).electronAPI.close();
     } else {
-      if (window.confirm('¿Deseas cerrar NUNO Pet Shop?')) {
+      if (await confirmar('Se cerrará el programa.', { titulo: '¿Cerrar NUNO Pet Shop?', aceptar: 'Cerrar' })) {
         window.close();
       }
     }

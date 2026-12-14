@@ -1,10 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
+import { usarBuscadorListo } from '../../hooks/usarBuscadorListo';
 import { Cliente, Mascota } from '../../types';
 import { formatCOP, formatTelefono, formatDateConHora } from '../../utils/formatters';
 import { DogIcon, CatIcon, PetSpeciesIcon } from '../common/PetIcons';
 import { ResizableSplit } from '../common/ResizableSplit';
+import { JuntoALaFila } from '../common/JuntoALaFila';
 import { PinGate } from '../common/PinGate';
+import { NeoDatePicker } from '../common/NeoDatePicker';
+import { hoyLocal as hoyTexto } from '../../utils/cuadre';
+import { avisar, confirmar } from '../../utils/dialogos';
+import { NuevoCliente } from './NuevoCliente';
+import { actualizarClientesBanos } from './usarClientesBanos';
 
 export const ClientesView: React.FC = () => {
   const {
@@ -29,10 +36,14 @@ export const ClientesView: React.FC = () => {
   const verFiados = isAdmin || fichaPinOk;
 
   const [searchQuery, setSearchQuery] = useState('');
+  // El cursor queda en el buscador: se escribe sin hacer clic
+  const buscarRef = useRef<HTMLInputElement>(null);
+  usarBuscadorListo(buscarRef);
   const [soloConDeuda, setSoloConDeuda] = useState(false);
 
   // Detail Drawer / Panel
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
+  const listaRef = useRef<HTMLElement>(null);
   useEffect(() => {
     try {
       const id = sessionStorage.getItem('nuno_open_cliente_id');
@@ -94,25 +105,9 @@ export const ClientesView: React.FC = () => {
     return (nameOrTelMatch || petMatch) && debtMatch;
   });
 
-  const handleOpenCreateClient = () => {
-    setEditingCliente(null);
-    setFormNombre('');
-    setFormTelefono('');
-    setFormEmail('');
-    setFormNotas('');
-    setDeletedPetIds([]);
-    setClientPets([
-      {
-        tempId: `pet-${Date.now()}-1`,
-        nombre: '',
-        especie: 'perro',
-        raza: '',
-        notas: '',
-        isNew: true,
-      },
-    ]);
-    setIsClientModalOpen(true);
-  };
+  // Clientes nuevos: el mismo formulario de la Caja (y se crean también en Nuno-Baños)
+  const [nuevoAbierto, setNuevoAbierto] = useState(false);
+  const handleOpenCreateClient = () => setNuevoAbierto(true);
 
   const handleOpenEditClient = (c: Cliente) => {
     setEditingCliente(c);
@@ -242,7 +237,7 @@ export const ClientesView: React.FC = () => {
       // Create new client
       const validPets = clientPets.filter((p) => p.nombre.trim().length > 0);
       if (validPets.length === 0) {
-        alert('Por favor ingresa al menos el nombre de una mascota para registrar al cliente.');
+        void avisar('Por favor ingresa al menos el nombre de una mascota para registrar al cliente.', { titulo: 'Falta un dato' });
         return;
       }
 
@@ -289,8 +284,14 @@ export const ClientesView: React.FC = () => {
     setIsPetModalOpen(true);
   };
 
-  const handleDeletePet = (petId: string, petNombre: string) => {
-    if (window.confirm(`¿Estás seguro de eliminar la mascota "${petNombre}" de este cliente?`)) {
+  const handleDeletePet = async (petId: string, petNombre: string) => {
+    if (
+      await confirmar(`Se quitará "${petNombre}" de este cliente.`, {
+        titulo: '¿Eliminar la mascota?',
+        aceptar: 'Eliminar',
+        peligro: true,
+      })
+    ) {
       deleteMascota(petId);
     }
   };
@@ -366,6 +367,7 @@ export const ClientesView: React.FC = () => {
             search
           </span>
           <input
+                  ref={buscarRef}
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -391,12 +393,20 @@ export const ClientesView: React.FC = () => {
         minLeftWidth={380}
         className="lg:items-start"
         left={
-          <section className={`${card} overflow-hidden`}>
+          <section ref={listaRef} className={`${card} overflow-hidden`}>
             <div className="px-5 py-4 flex items-center justify-between">
               <h3 className="font-display font-bold text-base text-[#0e1c2e]">Tus clientes</h3>
               <span className="rounded-full bg-[#f5f7fb] px-3 py-1 text-xs font-semibold text-gray-600">
                 {filteredClientes.length}
               </span>
+              <button
+                type="button"
+                onClick={actualizarClientesBanos}
+                title="Traer ahora los clientes de Nuno-Baños (se actualiza solo cada 5 minutos)"
+                className="ml-auto w-8 h-8 rounded-full hover:bg-[#f5f7fb] text-gray-500 hover:text-[#006a61] flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg">sync</span>
+              </button>
             </div>
 
             {filteredClientes.length === 0 ? (
@@ -406,6 +416,11 @@ export const ClientesView: React.FC = () => {
                 </span>
                 <p className="font-semibold text-[#0e1c2e]">
                   {clientes.length === 0 ? 'Todavía no hay clientes' : 'Nadie coincide con esa búsqueda'}
+                </p>
+                <p className="text-xs text-gray-500 max-w-xs">
+                  {clientes.length === 0
+                    ? 'Si la caja está conectada a Nuno-Baños, sus clientes aparecen aquí solos. También puedes agregarlos tú.'
+                    : 'Busca por nombre, celular o el nombre de la mascota.'}
                 </p>
                 {clientes.length === 0 && (
                   <button
@@ -427,6 +442,7 @@ export const ClientesView: React.FC = () => {
                   return (
                     <div
                       key={c.id}
+                      data-fila={c.id}
                       onClick={() => setSelectedCliente(c)}
                       className={`relative px-5 py-4 border-t border-[#eef0f5] flex items-center gap-4 cursor-pointer transition-colors ${
                         isSelected ? 'bg-[#86f2e4]/15' : 'hover:bg-[#f9fafe]'
@@ -438,7 +454,15 @@ export const ClientesView: React.FC = () => {
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <span className="block font-semibold text-sm text-[#0e1c2e] truncate">{c.nombre_completo}</span>
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-sm text-[#0e1c2e] truncate">{c.nombre_completo}</span>
+                          {c.banos_id && (
+                            <span title="También está en Nuno-Baños" className="shrink-0 rounded-full bg-[#dbeafe] text-[#1e40af] px-1.5 py-0.5 text-[10px] font-semibold flex items-center gap-0.5">
+                              <span className="material-symbols-outlined text-[12px]">shower</span>
+                              Baños
+                            </span>
+                          )}
+                        </span>
                         {isAdmin ? (
                           <span className="block text-xs text-gray-500 truncate">{c.telefono}</span>
                         ) : (
@@ -496,8 +520,9 @@ export const ClientesView: React.FC = () => {
           </section>
         }
         right={
-          selectedCliente &&
-          (() => {
+          selectedCliente && (
+          <JuntoALaFila lista={listaRef} fila={selectedCliente.id}>
+          {(() => {
             const cliMascotas = mascotas.filter((m) => m.cliente_id === selectedCliente.id);
             const cliCitas = citas.filter((c) => c.cliente_id === selectedCliente.id);
             const cliVentasAll = ventas.filter((v) => v.cliente_id === selectedCliente.id);
@@ -577,7 +602,7 @@ export const ClientesView: React.FC = () => {
             return (
               <div className={`${card} flex flex-col overflow-hidden`}>
                 {/* Header */}
-                <div className="p-5 bg-[#fbcfe8]/35 flex items-start gap-4">
+                <div data-ficha-cabeza className="p-5 bg-[#fbcfe8]/35 flex items-start gap-4">
                   <span className="w-14 h-14 rounded-full bg-[#fbcfe8] text-[#765469] text-lg font-bold flex items-center justify-center shrink-0">
                     {initialsOf(selectedCliente.nombre_completo)}
                   </span>
@@ -894,7 +919,9 @@ export const ClientesView: React.FC = () => {
                 </div>
               </div>
             );
-          })()
+          })()}
+          </JuntoALaFila>
+          )
         }
       />
 
@@ -1333,11 +1360,13 @@ export const ClientesView: React.FC = () => {
                 <label className="font-mono font-bold block mb-1 text-[11px] uppercase text-[#0e1c2e]">
                   Fecha de Nacimiento (Opcional)
                 </label>
-                <input
-                  type="date"
+                <NeoDatePicker
                   value={petNacimiento}
-                  onChange={(e) => setPetNacimiento(e.target.value)}
-                  className="w-full bg-[#FBFBF9] border-2 border-[#0e1c2e] p-2 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#006a61]"
+                  onChange={setPetNacimiento}
+                  maxDate={hoyTexto()}
+                  permitirVacio
+                  placeholder="Sin fecha"
+                  ariaLabel="Fecha de nacimiento"
                 />
               </div>
 
@@ -1375,6 +1404,16 @@ export const ClientesView: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+      {nuevoAbierto && (
+        <NuevoCliente
+          inicial={searchQuery}
+          onCerrar={() => setNuevoAbierto(false)}
+          onCreado={(c) => {
+            setNuevoAbierto(false);
+            setSelectedCliente(c);
+          }}
+        />
       )}
     </div>
   );

@@ -1,0 +1,210 @@
+// Pruebas del lector del celular: Wi-Fi local y relay por Internet (con un relay de prueba).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const https = require('https');
+const crypto = require('crypto');
+const { WebSocketServer, WebSocket } = require('ws');
+const { crearLector, limpiarCodigo, ipPrincipal } = require('./lector.cjs');
+
+const web = path.join(__dirname, 'web');
+const carpetaTemp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nuno-lector-'));
+const esperar = (cond, ms = 4000) =>
+  new Promise((ok, mal) => {
+    const inicio = Date.now();
+    const t = setInterval(() => {
+      if (cond()) {
+        clearInterval(t);
+        ok();
+      } else if (Date.now() - inicio > ms) {
+        clearInterval(t);
+        mal(new Error('tiempo agotado'));
+      }
+    }, 20);
+  });
+
+test('limpiarCodigo quita saltos de línea y controles', () => {
+  assert.strictEqual(limpiarCodigo('  7702\r\n001\t '), '7702001');
+  assert.strictEqual(limpiarCodigo(null), '');
+  assert.strictEqual(limpiarCodigo('x'.repeat(500)).length, 128);
+});
+
+test('ipPrincipal prefiere la red de la casa/tienda', () => {
+  assert.strictEqual(ipPrincipal(['172.17.0.1', '192.168.1.40']), '192.168.1.40');
+  assert.strictEqual(ipPrincipal([]), '127.0.0.1');
+});
+
+test('Wi-Fi local: el código llega a la caja y el celular recibe confirmación', async () => {
+  const lecturas = [];
+  const lector = crearLector({ carpeta: carpetaTemp(), carpetaWeb: web, puerto: 18443, relayUrl: '', alLeer: (l) => lecturas.push(l) });
+  const est = await lector.encender();
+  assert.strictEqual(est.servidor, 'listo');
+
+  // La página del celular se sirve, pero no archivos de fuera de la carpeta
+  const pedir = (ruta) =>
+    new Promise((ok) => https.get({ host: '127.0.0.1', port: 18443, path: ruta, rejectUnauthorized: false }, (r) => { r.resume(); ok(r.statusCode); }));
+  assert.strictEqual(await pedir('/'), 200);
+  assert.strictEqual(await pedir('/libs/html5-qrcode.min.js'), 200);
+  assert.strictEqual(await pedir('/../lector.cjs'), 404);
+  assert.strictEqual(await pedir('/%2e%2e/lector.cjs'), 404);
+
+  const ws = new WebSocket('wss://127.0.0.1:18443/ws', { rejectUnauthorized: false });
+  const respuestas = [];
+  ws.on('message', (m) => respuestas.push(JSON.parse(m.toString())));
+  await new Promise((ok) => ws.on('open', ok));
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7702001\n', format: 'EAN_13' }));
+  await esperar(() => lecturas.length === 1 && respuestas.some((r) => r.type === 'SCAN_ACK'));
+  assert.deepStrictEqual(lecturas[0], { codigo: '7702001', formato: 'EAN_13', origen: 'usb' }); // 127.0.0.1 = cable
+  assert.strictEqual(lector.estado().ultimos[0].codigo, '7702001');
+  assert.strictEqual(lector.estado().celulares.usb, 1);
+  ws.close();
+  await lector.apagar();
+});
+
+test('si el puerto está ocupado lo dice (p. ej. el .exe sigue abierto)', async () => {
+  const otro = http.createServer().listen(18444, '0.0.0.0');
+  await new Promise((ok) => otro.on('listening', ok));
+  const lector = crearLector({ carpeta: carpetaTemp(), carpetaWeb: web, puerto: 18444, relayUrl: '' });
+  const est = await lector.encender();
+  assert.strictEqual(est.servidor, 'ocupado');
+  assert.match(est.error, /otro programa/);
+  otro.close();
+});
+
+test('Internet: el relay entrega el código y el PC responde al celular', async () => {
+  const relay = http.createServer();
+  const wssRelay = new WebSocketServer({ server: relay });
+  let pc = null;
+  let secretoRecibido = '';
+  let ruta = '';
+  const alCelular = [];
+  wssRelay.on('connection', (s, req) => {
+    pc = s;
+    ruta = req.url;
+    secretoRecibido = req.headers['x-nuno-secret'];
+    s.on('message', (m) => {
+      const t = m.toString();
+      if (t === 'ping') return s.send('pong');
+      alCelular.push(JSON.parse(t));
+    });
+  });
+  await new Promise((ok) => relay.listen(18445, '127.0.0.1', ok));
+
+  const lecturas = [];
+  const carpeta = carpetaTemp();
+  const lector = crearLector({ carpeta, carpetaWeb: web, puerto: 18446, relayUrl: 'http://127.0.0.1:18445', alLeer: (l) => lecturas.push(l) });
+  await lector.encender();
+  await esperar(() => lector.estado().relay === 'conectado');
+
+  // La sala es el SHA-256 del secreto (igual que el .exe y el Worker)
+  const sala = crypto.createHash('sha256').update(secretoRecibido).digest('hex').slice(0, 32);
+  assert.strictEqual(ruta, `/pc/${sala}`);
+  const qr = await lector.qr('internet');
+  assert.strictEqual(qr.texto, `http://127.0.0.1:18445/phone/${sala}?pair=nuno`);
+  assert.match(qr.imagen, /^data:image\/png;base64,/);
+
+  pc.send(JSON.stringify({ event: 'join', from: 'tel-1' }));
+  pc.send(JSON.stringify({ event: 'msg', from: 'tel-1', data: { type: 'SCAN', code: '12345', format: 'CODE_128' } }));
+  await esperar(() => lecturas.length === 1 && alCelular.some((e) => e.data && e.data.type === 'SCAN_ACK'));
+  assert.deepStrictEqual(lecturas[0], { codigo: '12345', formato: 'CODE_128', origen: 'internet' });
+  assert.strictEqual(alCelular.find((e) => e.data.type === 'SCAN_ACK').to, 'tel-1');
+  assert.strictEqual(lector.estado().celulares.internet, 1);
+
+  // Nuevo QR: cambia la sala
+  await lector.nuevaVinculacion();
+  await esperar(() => lector.estado().relay === 'conectado' && ruta !== `/pc/${sala}`);
+  assert.notStrictEqual((await lector.qr('internet')).texto, qr.texto);
+
+  await lector.apagar();
+  wssRelay.close();
+  relay.close();
+});
+
+test('usa el secreto del NUNO Lector .exe si ya estaba en el PC', async () => {
+  const viejo = carpetaTemp();
+  const secreto = 'ab'.repeat(32);
+  fs.writeFileSync(path.join(viejo, 'relay.json'), JSON.stringify({ pc_secret: secreto }));
+  const lector = crearLector({ carpeta: carpetaTemp(), carpetaWeb: web, carpetaViejo: viejo, relayUrl: 'https://relay.prueba' });
+  const sala = crypto.createHash('sha256').update(secreto).digest('hex').slice(0, 32);
+  assert.strictEqual((await lector.qr('internet')).texto, `https://relay.prueba/phone/${sala}?pair=nuno`);
+  assert.strictEqual(lector.estado().secretoDelExe, true);
+});
+
+test('la caja le dice al celular el nombre y el precio (o que no existe)', async () => {
+  const catalogo = { 7701: { nombre: 'Dog Chow 2kg', precio: 32000, stock: 5 } };
+  let lenta = false;
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18447,
+    relayUrl: '',
+    buscarProducto: (c) => (lenta ? new Promise(() => {}) : catalogo[c] ?? null),
+  });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18447/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', (m) => r.push(JSON.parse(m.toString())));
+  await new Promise((ok) => ws.on('open', ok));
+
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7701', format: 'EAN_13', id: 'a1' }));
+  ws.send(JSON.stringify({ type: 'SCAN', code: '999', format: 'EAN_13', id: 'a2' }));
+  ws.send(JSON.stringify({ type: 'LOOKUP', code: '7701', id: 'b1' }));
+  await esperar(() => r.filter((x) => x.type === 'SCAN_ACK' || x.type === 'LOOKUP_RESULT').length === 3);
+  const ack1 = r.find((x) => x.id === 'a1');
+  assert.deepStrictEqual(ack1.producto, { nombre: 'Dog Chow 2kg', precio: 32000, stock: 5 });
+  assert.strictEqual(r.find((x) => x.id === 'a2').producto, null);
+  assert.strictEqual(r.find((x) => x.id === 'b1').type, 'LOOKUP_RESULT');
+  assert.strictEqual(r.find((x) => x.id === 'b1').producto.nombre, 'Dog Chow 2kg');
+
+  // Si la ventana no contesta, igual confirma (sin producto) para no dejar al celular esperando
+  lenta = true;
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7701', format: 'EAN_13', id: 'a3' }));
+  await esperar(() => r.some((x) => x.id === 'a3'), 3000);
+  assert.strictEqual('producto' in r.find((x) => x.id === 'a3'), false);
+  ws.close();
+  await lector.apagar();
+});
+
+test('lista de precios para el celular: llega por partes y no se repite si no cambió', async () => {
+  const lista = Array.from({ length: 950 }, (_, i) => ({ codigos: [`77${i}`, `SKU-${i}`], nombre: `Producto ${i}`, precio: 1000 + i }));
+  lista.push({ codigos: [], nombre: 'sin código', precio: 5 });
+  let lista2 = null;
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18448,
+    relayUrl: '',
+    pedirCatalogo: () => lista2 ?? lista,
+  });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18448/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', (m) => r.push(JSON.parse(m.toString())));
+  await new Promise((ok) => ws.on('open', ok));
+
+  ws.send(JSON.stringify({ type: 'CATALOG_REQUEST', version: '' }));
+  await esperar(() => r.filter((x) => x.type === 'CATALOG').length === 3);
+  const partes = r.filter((x) => x.type === 'CATALOG');
+  assert.strictEqual(partes[0].partes, 3);
+  assert.strictEqual(partes[0].total, 950); // el que no tiene código no va
+  const todos = partes.flatMap((x) => x.productos);
+  assert.strictEqual(todos.length, 950);
+  assert.deepStrictEqual(todos[0], [['770', 'sku-0'], 'Producto 0', 1000]);
+  const version = partes[0].version;
+
+  // Ya la tiene: solo se confirma
+  ws.send(JSON.stringify({ type: 'CATALOG_REQUEST', version }));
+  await esperar(() => r.some((x) => x.type === 'CATALOG_OK'));
+  assert.strictEqual(r.find((x) => x.type === 'CATALOG_OK').version, version);
+
+  // Cambió un precio: llega otra versión
+  lista2 = lista.map((p, i) => (i === 0 ? { ...p, precio: 999 } : p));
+  ws.send(JSON.stringify({ type: 'CATALOG_REQUEST', version }));
+  await esperar(() => r.filter((x) => x.type === 'CATALOG').length === 6);
+  assert.notStrictEqual(r.filter((x) => x.type === 'CATALOG')[3].version, version);
+  ws.close();
+  await lector.apagar();
+});

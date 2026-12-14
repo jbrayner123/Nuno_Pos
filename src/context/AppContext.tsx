@@ -20,6 +20,9 @@ import {
   MovimientoInventario,
   Operacion,
   TablaDB,
+  Gasto,
+  PagoProveedor,
+  Cuadre,
 } from '../types';
 import {
   INITIAL_EMPLEADOS,
@@ -48,7 +51,10 @@ import {
 } from '../services/db';
 import { nuevoId } from '../utils/ids';
 import { leerLocalStorageLegado, mensajeOmitidas } from '../services/legado';
+import { perfilBanos } from '../services/banos';
 import { pinCorrecto, pinesFijados } from '../utils/pin';
+import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
+import { avisar } from '../utils/dialogos';
 
 interface AppContextType {
   currentUser: Empleado | null;
@@ -84,6 +90,8 @@ interface AppContextType {
   addMascota: (data: Omit<Mascota, 'id'>) => Mascota;
   updateMascota: (id: string, data: Partial<Mascota>) => void;
   deleteMascota: (id: string) => void;
+  /** Guarda de una vez los clientes y mascotas que llegan de Nuno-Baños. */
+  fusionarClientes: (f: { clientes: Cliente[]; mascotas: Mascota[] }) => boolean;
 
   citas: Cita[];
   addCita: (data: Omit<Cita, 'id' | 'creado_en' | 'creado_por'>) => Cita;
@@ -107,11 +115,27 @@ interface AppContextType {
 
   turnoActual: TurnoCaja | null;
   turnos: TurnoCaja[];
-  abrirTurno: (montoInicial?: number) => void;
+  abrirTurno: (montoInicial?: number, conteo?: Record<string, number>) => void;
   cerrarTurno: (efectivoContado: number, notas?: string) => void;
 
   movimientosFiado: MovimientoFiado[];
-  registrarAbonoFiado: (clienteId: string, monto: number, nota: string) => { success: boolean; error?: string };
+  registrarAbonoFiado: (
+    clienteId: string,
+    monto: number,
+    nota: string,
+    metodo?: 'efectivo' | 'transferencia' | 'datafono'
+  ) => { success: boolean; error?: string };
+
+  // Cuadre del día
+  devoluciones: Devolucion[];
+  gastos: Gasto[];
+  pagosProveedor: PagoProveedor[];
+  cuadres: Cuadre[];
+  addGasto: (data: { fecha: string; detalle: string; valor: number }) => boolean;
+  borrarGasto: (id: string) => boolean;
+  addPagoProveedor: (data: Omit<PagoProveedor, 'id' | 'empleado_id' | 'creado_en'>) => boolean;
+  borrarPagoProveedor: (id: string) => boolean;
+  guardarCuadre: (data: Omit<Cuadre, 'id' | 'empleado_id' | 'creado_en'>) => boolean;
   registrarDeudor: (
     nombre: string,
     telefono: string,
@@ -171,7 +195,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!clean || unidadesMedida.includes(clean)) return;
     const res = guardar([{ tipo: 'upsert', tabla: 'unidades_medida', fila: { nombre: clean } }]);
     if (!res.ok) {
-      if (typeof window !== 'undefined') window.alert('No se pudo guardar. Intenta de nuevo.');
+      void avisar('No se pudo guardar. Intenta de nuevo.', { titulo: 'Algo falló', peligro: true });
       return;
     }
     setUnidadesMedida((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
@@ -185,6 +209,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [ventas, setVentas] = useState<Venta[]>([]);
   const [citas, setCitas] = useState<Cita[]>([]);
   const [auditoria, setAuditoria] = useState<AuditoriaLog[]>([]);
+  const [devoluciones, setDevoluciones] = useState<Devolucion[]>([]);
+  const [gastos, setGastos] = useState<Gasto[]>([]);
+  const [pagosProveedor, setPagosProveedor] = useState<PagoProveedor[]>([]);
+  const [cuadres, setCuadres] = useState<Cuadre[]>([]);
   const [configuracion, setConfiguracion] = useState<Configuracion>(INITIAL_CONFIGURACION);
 
   const [activeAlertModal, setActiveAlertModal] = useState<'stock_bajo' | 'agotado' | 'resumen_venta' | null>(null);
@@ -210,6 +238,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setVentas(d.ventas);
     setCitas(d.citas);
     setAuditoria(d.auditoria);
+    setDevoluciones(d.devoluciones || []);
+    setGastos(d.gastos || []);
+    setPagosProveedor(d.pagosProveedor || []);
+    setCuadres(d.cuadres || []);
     setConfiguracion({ ...INITIAL_CONFIGURACION, ...(d.configuracion || {}) });
   };
 
@@ -236,7 +268,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const res = await migrarLegado(crudo);
           if (!res.ok) throw new Error(res.error || 'No se pudieron pasar los datos anteriores');
           const aviso = mensajeOmitidas(res.omitidas);
-          if (aviso) window.alert(aviso);
+          if (aviso) await avisar(aviso);
         } else {
           const res = await sembrar(semillaInicial());
           if (!res.ok) throw new Error(res.error || 'No se pudieron preparar los datos iniciales');
@@ -292,6 +324,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     if (found) {
+      // Antes que cualquier pantalla pida baños: así usan la cuenta que le toca
+      perfilBanos(found.rol === 'administrador' ? 'admin' : 'cajero');
       setCurrentUser(found);
       return true;
     }
@@ -299,6 +333,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    perfilBanos('cajero');
     setCurrentUser(null);
     setActiveTab('caja');
   };
@@ -306,6 +341,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const switchRole = (role: Role) => {
     const match = empleados.find((e) => e.rol === role && e.activo) || empleados[0];
     if (match) {
+      perfilBanos(match.rol === 'administrador' ? 'admin' : 'cajero');
       setCurrentUser(match);
       if (role !== 'administrador' && activeTab === 'administracion') {
         setActiveTab('inventario');
@@ -348,7 +384,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const ERROR_GUARDAR = 'No se pudo guardar. Intenta de nuevo.';
   const persistir = (ops: Operacion[]): boolean => guardar(ops).ok;
   const avisarError = () => {
-    if (typeof window !== 'undefined') window.alert(ERROR_GUARDAR);
+    void avisar(ERROR_GUARDAR, { titulo: 'Algo falló', peligro: true });
   };
   const auditar = (
     campos: Omit<AuditoriaLog, 'id' | 'empleado_id' | 'empleado_nombre' | 'creado_en'>,
@@ -515,6 +551,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setClientes((prev) => reemplazar(prev, [actualizado]));
   };
 
+  const fusionarClientes = (f: { clientes: Cliente[]; mascotas: Mascota[] }): boolean => {
+    if (f.clientes.length === 0 && f.mascotas.length === 0) return true;
+    const ok = persistir([...f.clientes.map((c) => up('clientes', c)), ...f.mascotas.map((m) => up('mascotas', m))]);
+    if (!ok) return false;
+    const unir = <T extends { id: string }>(lista: T[], nuevos: T[]) => {
+      const ids = new Set(lista.map((x) => x.id));
+      return [...reemplazar(lista, nuevos), ...nuevos.filter((x) => !ids.has(x.id))];
+    };
+    setClientes((prev) => unir(prev, f.clientes));
+    setMascotas((prev) => unir(prev, f.mascotas));
+    return true;
+  };
+
   const addMascota = (data: Omit<Mascota, 'id'>): Mascota => {
     const newMascota = construirMascota(data);
     if (!persistir([up('mascotas', newMascota)])) {
@@ -657,7 +706,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Abono fiado
-  const registrarAbonoFiado = (clienteId: string, monto: number, nota: string) => {
+  const registrarAbonoFiado = (
+    clienteId: string,
+    monto: number,
+    nota: string,
+    metodo: 'efectivo' | 'transferencia' | 'datafono' = 'efectivo'
+  ) => {
     const saldoActual = getClienteSaldoFiado(clienteId);
     if (monto <= 0) {
       return { success: false, error: 'El monto de abono debe ser mayor a 0' };
@@ -674,6 +728,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       nota: nota || 'Abono a deuda',
       empleado_id: currentUser?.id || 'emp-anon',
       creado_en: ahora(),
+      metodo,
     };
     const cliente = clientes.find((c) => c.id === clienteId);
     const newAudit = auditar({
@@ -735,6 +790,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
+    // Costo de cada producto al momento de vender (si se conoce), para calcular la ganancia real
+    const costoDe = (productoId: string): { costo_unitario?: number } => {
+      const prod = productos.find((p) => p.id === productoId);
+      const costo = prod ? prod.precio_compra ?? prod.costo : undefined;
+      return costo && costo > 0 ? { costo_unitario: costo } : {};
+    };
+
     // Consecutive number
     const count = ventas.length + 41;
     const numStr = `V-${count.toString().padStart(4, '0')}`;
@@ -764,6 +826,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           subtotal: i.cantidad * i.precio_unitario - lineDesc,
           nombre_producto: i.nombre_producto,
           ...(lineDesc > 0 ? { descuento: lineDesc } : {}),
+          ...costoDe(i.producto_id),
         };
       }),
       pagos: data.pagos.map((p) => ({
@@ -1000,13 +1063,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!persistir(ops)) return { success: false, error: ERROR_GUARDAR };
 
     setProductos((prev) => reemplazar(prev, productosActualizados));
+    setDevoluciones((prev) => [devolucion, ...prev]);
     if (newFiadoMov) setMovimientosFiado((prev) => [newFiadoMov, ...prev]);
     setAuditoria((prev) => [audit, ...prev]);
     return { success: true };
   };
 
   // Open & Close Cash Shift
-  const abrirTurno = (montoInicial?: number) => {
+  const abrirTurno = (montoInicial?: number, conteo?: Record<string, number>) => {
     // Sort closed shifts by closed date descending to guarantee the most recent closed shift
     const cerrados = turnos
       .filter((t) => t.estado === 'cerrado' && t.efectivo_contado !== undefined)
@@ -1015,7 +1079,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const ultimoCerrado = cerrados[0];
     const monto = (montoInicial !== undefined && !isNaN(montoInicial))
       ? montoInicial
-      : (ultimoCerrado?.efectivo_contado ?? 200000);
+      : (configuracion.base_caja ?? BASE_CAJA_POR_DEFECTO);
 
     // Compute sequential ID (e.g. turno-102, turno-103)
     const turnoNums = turnos
@@ -1033,6 +1097,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       abierto_en: ahora(),
       monto_inicial: monto,
       estado: 'abierto',
+      ...(conteo && Object.keys(conteo).length > 0 ? { conteo_apertura: conteo } : {}),
     };
 
     // Cualquier turno que siguiera abierto queda cerrado
@@ -1046,7 +1111,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         entidad: 'cierres_caja',
         entidad_id: nuevoTurno.id,
         monto: monto,
-        detalle: `Apertura de turno ${idTurno} con base inicial de $${monto.toLocaleString('es-CO')} recibida del efectivo contado del turno anterior`,
+        detalle: `Apertura de turno ${idTurno} con base de $${monto.toLocaleString('es-CO')}${conteo && Object.keys(conteo).length > 0 ? ' (contada por billetes y monedas)' : ''}`,
       }),
       empleado_id: currentUser?.id || 'emp-1',
     };
@@ -1069,7 +1134,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return acc + (pagoEf ? pagoEf.monto : 0);
     }, 0);
 
-    const devolucionesEfectivo = 0; // if tracked
+    const devolucionesEfectivo = devoluciones
+      .filter((d) => d.turno_id === turnoActual.id && d.metodo_reembolso === 'efectivo')
+      .reduce((acc, d) => acc + d.total, 0);
     const efectivoEsperado = turnoActual.monto_inicial + cobrosEfectivo - devolucionesEfectivo;
     const diferencia = efectivoContado - efectivoEsperado;
 
@@ -1169,6 +1236,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCategorias((prev) => reemplazar(prev, [actualizada]));
   };
 
+  // ---------- Cuadre del día: gastos, pagos a proveedores y cuadres guardados ----------
+  const addGasto = (data: { fecha: string; detalle: string; valor: number }): boolean => {
+    const gasto: Gasto = {
+      id: nuevoId('gas'),
+      fecha: data.fecha,
+      detalle: data.detalle.trim(),
+      valor: Math.round(data.valor),
+      empleado_id: currentUser?.id || 'emp-anon',
+      creado_en: ahora(),
+    };
+    if (!persistir([up('gastos', gasto)])) {
+      avisarError();
+      return false;
+    }
+    setGastos((prev) => [...prev, gasto]);
+    return true;
+  };
+
+  const borrarGasto = (id: string): boolean => {
+    if (!persistir([{ tipo: 'borrar', tabla: 'gastos', id }])) {
+      avisarError();
+      return false;
+    }
+    setGastos((prev) => prev.filter((g) => g.id !== id));
+    return true;
+  };
+
+  const addPagoProveedor = (data: Omit<PagoProveedor, 'id' | 'empleado_id' | 'creado_en'>): boolean => {
+    const pago: PagoProveedor = {
+      ...data,
+      id: nuevoId('prov'),
+      proveedor: data.proveedor.trim(),
+      valor: Math.round(data.valor),
+      empleado_id: currentUser?.id || 'emp-anon',
+      creado_en: ahora(),
+    };
+    if (!persistir([up('pagos_proveedor', pago)])) {
+      avisarError();
+      return false;
+    }
+    setPagosProveedor((prev) => [...prev, pago]);
+    return true;
+  };
+
+  const borrarPagoProveedor = (id: string): boolean => {
+    if (!persistir([{ tipo: 'borrar', tabla: 'pagos_proveedor', id }])) {
+      avisarError();
+      return false;
+    }
+    setPagosProveedor((prev) => prev.filter((p) => p.id !== id));
+    return true;
+  };
+
+  // Un cuadre por día: guardar otra vez el mismo día lo actualiza
+  const guardarCuadre = (data: Omit<Cuadre, 'id' | 'empleado_id' | 'creado_en'>): boolean => {
+    const cuadre: Cuadre = {
+      ...data,
+      id: data.fecha,
+      empleado_id: currentUser?.id || 'emp-anon',
+      creado_en: ahora(),
+    };
+    if (!persistir([up('cuadres', cuadre)])) {
+      avisarError();
+      return false;
+    }
+    setCuadres((prev) => [cuadre, ...prev.filter((c) => c.id !== cuadre.id)].sort((a, b) => b.fecha.localeCompare(a.fecha)));
+    return true;
+  };
+
   const updateConfiguracion = (data: Partial<Configuracion>) => {
     const ops: Operacion[] = Object.entries(data).map(([clave, valor]) => ({ tipo: 'config', clave, valor }));
     if (!persistir(ops)) return avisarError();
@@ -1233,6 +1369,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mascotas,
         addMascota,
         updateMascota,
+        fusionarClientes,
         deleteMascota,
         citas,
         addCita,
@@ -1248,6 +1385,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         movimientosFiado,
         registrarAbonoFiado,
         registrarDeudor,
+        devoluciones,
+        gastos,
+        pagosProveedor,
+        cuadres,
+        addGasto,
+        borrarGasto,
+        addPagoProveedor,
+        borrarPagoProveedor,
+        guardarCuadre,
         auditoria,
         configuracion,
         updateConfiguracion,

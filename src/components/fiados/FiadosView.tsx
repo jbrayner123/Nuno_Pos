@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { conPuntos, soloDigitos } from '../common/formulario';
 import { useApp } from '../../context/AppContext';
+import { usarBuscadorListo } from '../../hooks/usarBuscadorListo';
 import { formatCOP, formatTelefono, formatDateConHora } from '../../utils/formatters';
 import { PinGate } from '../common/PinGate';
+import { avisar } from '../../utils/dialogos';
 
 export const FiadosView: React.FC = () => {
   const {
@@ -21,6 +24,9 @@ export const FiadosView: React.FC = () => {
   const [pinOk, setPinOk] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
+  // El cursor queda en el buscador: se escribe sin hacer clic
+  const buscarRef = useRef<HTMLInputElement>(null);
+  usarBuscadorListo(buscarRef);
   const [soloDeben, setSoloDeben] = useState(true);
   const [isFiadoModalOpen, setIsFiadoModalOpen] = useState(false);
 
@@ -47,6 +53,7 @@ export const FiadosView: React.FC = () => {
   const [abonoClienteId, setAbonoClienteId] = useState<string | null>(null);
   const [abonoMonto, setAbonoMonto] = useState('');
   const [abonoNota, setAbonoNota] = useState('');
+  const [abonoMetodo, setAbonoMetodo] = useState<'efectivo' | 'transferencia' | 'datafono'>('efectivo');
   const [abonoError, setAbonoError] = useState('');
 
   // Close the window once the debt is saved (the confirmation shows on the page)
@@ -104,11 +111,6 @@ export const FiadosView: React.FC = () => {
     e.preventDefault();
     if (!formNombre.trim() || !formTelefono.trim()) return;
 
-    if (!selectedClienteId && !formMascotaNombre.trim()) {
-      alert('Por favor ingresa el nombre de la mascota para el nuevo cliente.');
-      return;
-    }
-
     const monto = parseInt(formMontoInicial.replace(/\D/g, '') || '0', 10);
     const result = registrarDeudor(
       formNombre.trim(),
@@ -142,7 +144,7 @@ export const FiadosView: React.FC = () => {
     if (!abonoClienteId) return;
 
     const monto = parseInt(abonoMonto.replace(/\D/g, '') || '0', 10);
-    const result = registrarAbonoFiado(abonoClienteId, monto, abonoNota.trim());
+    const result = registrarAbonoFiado(abonoClienteId, monto, abonoNota.trim(), abonoMetodo);
 
     if (!result.success) {
       setAbonoError(result.error || 'Error al registrar el abono.');
@@ -273,6 +275,7 @@ export const FiadosView: React.FC = () => {
                   search
                 </span>
                 <input
+                  ref={buscarRef}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -350,6 +353,7 @@ export const FiadosView: React.FC = () => {
                             setAbonoClienteId(cli.id);
                             setAbonoMonto(saldo.toString());
                             setAbonoNota('');
+                            setAbonoMetodo('efectivo');
                             setAbonoError('');
                           }}
                           title="Anotar un pago"
@@ -389,7 +393,13 @@ export const FiadosView: React.FC = () => {
           </div>
 
           {!movimientosFiado || movimientosFiado.length === 0 ? (
-            <div className="px-5 pb-10 pt-2 text-center text-sm text-gray-500">Aún no hay fiados ni pagos</div>
+            <div className="px-5 pb-12 pt-4 flex flex-col items-center gap-2 text-center">
+              <span className="w-14 h-14 rounded-full bg-[#f8db42]/40 text-[#6b5a00] flex items-center justify-center">
+                <span className="material-symbols-outlined text-3xl">receipt_long</span>
+              </span>
+              <p className="font-semibold text-[#0e1c2e]">Aún no hay fiados ni pagos</p>
+              <p className="text-xs text-gray-500 max-w-xs">Aquí aparece cada fiado que anotes y cada abono que te hagan, con la fecha y quién lo registró.</p>
+            </div>
           ) : (
             <div className="flex flex-col">
               {movimientosFiado.slice(0, 15).map((m) => {
@@ -568,13 +578,12 @@ export const FiadosView: React.FC = () => {
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#ba1a1a]">$</span>
                     <input
-                      type="number"
-                      min="0"
-                      step="1000"
+                      type="text"
+                      inputMode="numeric"
                       required
                       placeholder="0"
-                      value={formMontoInicial}
-                      onChange={(e) => setFormMontoInicial(e.target.value)}
+                      value={conPuntos(soloDigitos(formMontoInicial))}
+                      onChange={(e) => setFormMontoInicial(soloDigitos(e.target.value))}
                       className={`${field} pl-8 text-right font-bold text-[#ba1a1a]`}
                     />
                   </div>
@@ -585,12 +594,11 @@ export const FiadosView: React.FC = () => {
                 <div className="rounded-2xl bg-[#f5f7fb] p-3 flex flex-col gap-2.5">
                   <span className="text-xs font-semibold text-[#0e1c2e] flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-base text-[#006a61]">pets</span>
-                    Su mascota *
+                    Su mascota <span className="font-normal text-gray-500">(opcional)</span>
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       type="text"
-                      required={!selectedClienteId}
                       placeholder="Nombre: Toby, Luna..."
                       value={formMascotaNombre}
                       onChange={(e) => setFormMascotaNombre(e.target.value)}
@@ -688,14 +696,37 @@ export const FiadosView: React.FC = () => {
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 font-semibold text-gray-400">$</span>
                   <input
-                    type="number"
-                    min="1"
-                    max={activeAbonoSaldo}
+                    type="text"
+                    inputMode="numeric"
                     required
-                    value={abonoMonto}
-                    onChange={(e) => setAbonoMonto(e.target.value)}
+                    value={conPuntos(soloDigitos(abonoMonto))}
+                    onChange={(e) => setAbonoMonto(soloDigitos(e.target.value))}
                     className={`${field} h-14 pl-8 text-right font-display font-bold text-xl`}
                   />
+                </div>
+              </div>
+
+              <div>
+                <label className={label}>¿Cómo pagó?</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ['efectivo', 'Efectivo'],
+                      ['transferencia', 'Transferencia'],
+                      ['datafono', 'Datáfono'],
+                    ] as const
+                  ).map(([valor, texto]) => (
+                    <button
+                      key={valor}
+                      type="button"
+                      onClick={() => setAbonoMetodo(valor)}
+                      className={`py-2 border-2 border-[#0e1c2e] font-headline font-bold text-xs cursor-pointer ${
+                        abonoMetodo === valor ? 'bg-[#0e1c2e] text-white' : 'bg-white text-[#0e1c2e] hover:bg-gray-100'
+                      }`}
+                    >
+                      {texto}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -703,7 +734,7 @@ export const FiadosView: React.FC = () => {
                 <label className={label}>Nota (opcional)</label>
                 <input
                   type="text"
-                  placeholder="Ej. Pagó en efectivo"
+                  placeholder="Ej. Pagó la deuda de la semana pasada"
                   value={abonoNota}
                   onChange={(e) => setAbonoNota(e.target.value)}
                   className={field}

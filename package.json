@@ -13,7 +13,7 @@
     "electron:dev": "concurrently -k \"npm run dev\" \"wait-on tcp:3000 && electron .\"",
     "dist:win": "npm run build && electron-builder --win --x64",
     "dist:portable": "npm run build && electron-builder --win portable --x64",
-    "test:db": "node --test \"electron/db/test/*.test.cjs\" src/utils/ids.test.ts src/utils/pin.test.ts src/services/legado.test.ts src/estilo.test.ts src/components/ui/burbuja.test.ts scripts/estilo/estilo.test.mjs"
+    "test:db": "node --test \"electron/db/test/*.test.cjs\" electron/voz.test.cjs electron/lector/lector.test.cjs src/utils/ids.test.ts src/utils/pin.test.ts src/utils/cuadre.test.ts src/utils/excelCuadre.test.ts src/utils/agendaBanos.test.ts src/utils/clientesBanos.test.ts src/utils/recibo.test.ts src/utils/bloqueoPin.test.ts src/utils/textoMovimiento.test.ts src/utils/ganancia.test.ts src/utils/festivos.test.ts src/services/legado.test.ts src/estilo.test.ts src/components/ui/burbuja.test.ts src/components/caja/partes/atajos.test.ts scripts/estilo/estilo.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -25,15 +25,21 @@
     "lucide-react": "^0.546.0",
     "material-symbols": "^0.51.0",
     "motion": "^12.23.24",
+    "qrcode": "^1.5.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.0"
+    "selfsigned": "^2.4.1",
+    "vite": "^8.3.0",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "autoprefixer": "^10.4.21",
     "concurrently": "^10.0.6",
     "cross-env": "^10.1.0",
@@ -73,7 +79,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "electron/nuno-logo.ico"
     },
     "nsis": {
       "oneClick": false,
