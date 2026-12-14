@@ -603,11 +603,13 @@ export const CajaView: React.FC = () => {
 
   // Payment Checkout Modal State
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [metodoPagoSeleccionado, setMetodoPagoSeleccionado] = useState<'efectivo' | 'transferencia' | 'mixto' | 'fiado'>('efectivo');
+  const [metodoPagoSeleccionado, setMetodoPagoSeleccionado] = useState<'efectivo' | 'transferencia' | 'datafono' | 'mixto' | 'fiado'>('efectivo');
   const [pagoEfectivo, setPagoEfectivo] = useState<string>('');
   const [efectivoRecibido, setEfectivoRecibido] = useState<string>('');
   const [pagoTransferencia, setPagoTransferencia] = useState<string>('');
   const [transfRef, setTransfRef] = useState<string>('');
+  // En pago mixto, la parte que no es efectivo puede ir por transferencia o por datáfono
+  const [mixtoOtro, setMixtoOtro] = useState<'transferencia' | 'datafono'>('transferencia');
   const [pagoFiado, setPagoFiado] = useState<string>('');
   const [checkoutError, setCheckoutError] = useState('');
   const [completedSale, setCompletedSale] = useState<Venta | null>(null);
@@ -887,10 +889,11 @@ export const CajaView: React.FC = () => {
     setPagoTransferencia('0');
     setTransfRef('');
     setPagoFiado('0');
+    setMixtoOtro('transferencia');
   };
 
   // Switch Payment Method Tab
-  const handleSelectMetodo = (m: 'efectivo' | 'transferencia' | 'mixto' | 'fiado') => {
+  const handleSelectMetodo = (m: 'efectivo' | 'transferencia' | 'datafono' | 'mixto' | 'fiado') => {
     setMetodoPagoSeleccionado(m);
     setCheckoutError('');
     if (m === 'efectivo') {
@@ -898,7 +901,7 @@ export const CajaView: React.FC = () => {
       setEfectivoRecibido(totalConDomicilio.toString());
       setPagoTransferencia('0');
       setPagoFiado('0');
-    } else if (m === 'transferencia') {
+    } else if (m === 'transferencia' || m === 'datafono') {
       setPagoTransferencia(totalConDomicilio.toString());
       setPagoEfectivo('0');
       setEfectivoRecibido('0');
@@ -935,7 +938,7 @@ export const CajaView: React.FC = () => {
         );
         return;
       }
-    } else if (metodoPagoSeleccionado === 'transferencia') {
+    } else if (metodoPagoSeleccionado === 'transferencia' || metodoPagoSeleccionado === 'datafono') {
       trVal = totalConDomicilio;
     } else if (metodoPagoSeleccionado === 'mixto') {
       efVal = parseInt(pagoEfectivo.replace(/\D/g, '') || '0', 10);
@@ -943,7 +946,7 @@ export const CajaView: React.FC = () => {
 
       if (efVal + trVal !== totalConDomicilio) {
         setCheckoutError(
-          `La suma de efectivo (${formatCOP(efVal)}) y tarjeta (${formatCOP(trVal)}) debe ser igual al total a cobrar (${formatCOP(totalConDomicilio)}).`
+          `La suma de efectivo (${formatCOP(efVal)}) y ${mixtoOtro === 'datafono' ? 'datáfono' : 'transferencia'} (${formatCOP(trVal)}) debe ser igual al total a cobrar (${formatCOP(totalConDomicilio)}).`
         );
         return;
       }
@@ -974,7 +977,11 @@ export const CajaView: React.FC = () => {
 
     const pagos: { metodo: MetodoPago; monto: number; referencia?: string }[] = [];
     if (efVal > 0) pagos.push({ metodo: 'efectivo', monto: efVal });
-    if (trVal > 0) pagos.push({ metodo: 'transferencia', monto: trVal, referencia: transfRef });
+    const metodoOtro: MetodoPago =
+      metodoPagoSeleccionado === 'datafono' || (metodoPagoSeleccionado === 'mixto' && mixtoOtro === 'datafono')
+        ? 'datafono'
+        : 'transferencia';
+    if (trVal > 0) pagos.push({ metodo: metodoOtro, monto: trVal, referencia: transfRef });
     if (fiVal > 0) pagos.push({ metodo: 'fiado', monto: fiVal });
 
     const items = cart.map((i) => ({
@@ -2205,7 +2212,7 @@ export const CajaView: React.FC = () => {
                 <span className="text-[11px] font-mono font-bold text-[#0e1c2e] uppercase">
                   ¿Cómo va a pagar?
                 </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {/* 1. Efectivo */}
                   <button
                     type="button"
@@ -2231,7 +2238,21 @@ export const CajaView: React.FC = () => {
                     }`}
                   >
                     <span className="material-symbols-outlined text-xl">account_balance</span>
-                    <span className="leading-tight text-center">Tarjeta / Transf.</span>
+                    <span className="leading-tight text-center">Transferencia</span>
+                  </button>
+
+                  {/* 2b. Datáfono */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectMetodo('datafono')}
+                    className={`p-2.5 border-2 border-[#0e1c2e] flex flex-col items-center justify-center gap-1 font-headline font-black text-xs uppercase cursor-pointer transition-all neo-shadow-sm ${
+                      metodoPagoSeleccionado === 'datafono'
+                        ? 'bg-[#ddd6fe] text-[#2e1065] -translate-y-0.5 shadow-none ring-2 ring-[#0e1c2e]'
+                        : 'bg-white hover:bg-gray-100 text-[#0e1c2e]'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-xl">credit_card</span>
+                    <span>Datáfono</span>
                   </button>
 
                   {/* 3. Mixto */}
@@ -2334,12 +2355,14 @@ export const CajaView: React.FC = () => {
                 )}
 
                 {/* === TAB 2: TRANSFERENCIA / TARJETA === */}
-                {metodoPagoSeleccionado === 'transferencia' && (
+                {(metodoPagoSeleccionado === 'transferencia' || metodoPagoSeleccionado === 'datafono') && (
                   <div className="p-3.5 border-2 border-[#0e1c2e] bg-[#FBFBF9] neo-shadow-sm flex flex-col gap-3">
                     <div className="flex items-center justify-between pb-2 border-b border-[#0e1c2e]/20">
                       <span className="font-mono text-xs font-bold text-[#0369a1] flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-base">account_balance</span>
-                        Paga con tarjeta o transferencia:
+                        <span className="material-symbols-outlined text-base">
+                          {metodoPagoSeleccionado === 'datafono' ? 'credit_card' : 'account_balance'}
+                        </span>
+                        {metodoPagoSeleccionado === 'datafono' ? 'Paga con tarjeta en el datáfono:' : 'Paga por transferencia:'}
                       </span>
                       <span className="font-mono font-black text-sm text-[#0e1c2e]">
                         {formatCOP(totalConDomicilio)}
@@ -2372,7 +2395,7 @@ export const CajaView: React.FC = () => {
                     <div className="flex items-center justify-between pb-2 border-b border-[#0e1c2e]/20">
                       <span className="font-mono text-xs font-bold text-[#92400e] flex items-center gap-1.5">
                         <span className="material-symbols-outlined text-base">sync_alt</span>
-                        Parte en efectivo y parte con tarjeta:
+                        Parte en efectivo y parte por otro medio:
                       </span>
                       <button
                         type="button"
@@ -2447,8 +2470,24 @@ export const CajaView: React.FC = () => {
                     <div className="p-2.5 bg-white border-2 border-[#0e1c2e] neo-shadow-sm flex flex-col gap-1.5">
                       <label className="font-mono text-[11px] font-bold text-[#0e1c2e] flex items-center justify-between">
                         <span className="flex items-center gap-1">
-                          <span className="material-symbols-outlined text-sm text-blue-700">account_balance</span>
-                          ¿Cuánto con tarjeta o transferencia?
+                          <span className="material-symbols-outlined text-sm text-blue-700">
+                            {mixtoOtro === 'datafono' ? 'credit_card' : 'account_balance'}
+                          </span>
+                          {mixtoOtro === 'datafono' ? '¿Cuánto con datáfono?' : '¿Cuánto por transferencia?'}
+                        </span>
+                        <span className="flex gap-1">
+                          {(['transferencia', 'datafono'] as const).map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => setMixtoOtro(m)}
+                              className={`px-2 py-0.5 border border-[#0e1c2e] font-headline font-black text-[10px] uppercase cursor-pointer ${
+                                mixtoOtro === m ? 'bg-[#0e1c2e] text-white' : 'bg-white text-[#0e1c2e]'
+                              }`}
+                            >
+                              {m === 'datafono' ? 'Datáfono' : 'Transf.'}
+                            </button>
+                          ))}
                         </span>
                       </label>
                       <input
@@ -2754,7 +2793,9 @@ export const CajaView: React.FC = () => {
                     {metodoPagoSeleccionado === 'efectivo'
                       ? 'Listo, cobrar en efectivo'
                       : metodoPagoSeleccionado === 'transferencia'
-                      ? 'Listo, cobrar con tarjeta'
+                      ? 'Listo, cobrar por transferencia'
+                      : metodoPagoSeleccionado === 'datafono'
+                      ? 'Listo, cobrar con datáfono'
                       : metodoPagoSeleccionado === 'mixto'
                       ? 'Listo, cobrar'
                       : 'Listo, fiar'}
@@ -2839,7 +2880,7 @@ export const CajaView: React.FC = () => {
               <span className="block font-bold text-gray-600">Pagó con:</span>
               {completedSale.pagos.map((p, idx) => (
                 <div key={idx} className="flex justify-between">
-                  <span className="capitalize">{p.metodo}:</span>
+                  <span className="capitalize">{p.metodo === 'datafono' ? 'datáfono' : p.metodo}:</span>
                   <span>{formatCOP(p.monto)}</span>
                 </div>
               ))}

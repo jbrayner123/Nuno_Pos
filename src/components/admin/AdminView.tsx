@@ -1197,7 +1197,7 @@ export const AdminView: React.FC = () => {
                 );
 
                 const pagosEfectivo = allPagos.filter((p) => p.metodo === 'efectivo');
-                const pagosTransferencia = allPagos.filter((p) => p.metodo === 'transferencia');
+                const pagosTransferencia = allPagos.filter((p) => p.metodo === 'transferencia' || p.metodo === 'datafono');
                 const pagosFiado = allPagos.filter((p) => p.metodo === 'fiado');
 
                 const cobrosEfectivo = pagosEfectivo.reduce((sum, p) => sum + p.monto, 0);
@@ -1239,14 +1239,14 @@ export const AdminView: React.FC = () => {
                       {/* Transferencias */}
                       <div className="p-3.5 bg-white border-2 border-[#0e1c2e] neo-shadow-xs">
                         <div className="flex items-center justify-between text-gray-500 mb-1">
-                          <span className="font-headline font-bold text-[11px] uppercase tracking-wider">Transferencias</span>
+                          <span className="font-headline font-bold text-[11px] uppercase tracking-wider">Transferencias y datáfono</span>
                           <span className="material-symbols-outlined text-base text-[#0284c7]">account_balance</span>
                         </div>
                         <div className="font-mono font-black text-lg text-[#0284c7]">
                           {formatCOP(cobrosTransferencia)}
                         </div>
                         <span className="text-[10px] text-gray-500 font-mono">
-                          {pagosTransferencia.length} {pagosTransferencia.length === 1 ? 'consignación' : 'consignaciones'} (Bancos/Nequi)
+                          {pagosTransferencia.length} {pagosTransferencia.length === 1 ? 'pago' : 'pagos'} (bancos, Nequi o datáfono)
                         </span>
                       </div>
 
@@ -1565,10 +1565,12 @@ export const AdminView: React.FC = () => {
                                                 ? 'bg-[#dcfce7] text-[#14532d] border-[#16a34a]'
                                                 : p.metodo === 'transferencia'
                                                 ? 'bg-[#e0f2fe] text-[#0369a1] border-[#0284c7]'
+                                                : p.metodo === 'datafono'
+                                                ? 'bg-[#ede9fe] text-[#5b21b6] border-[#7c3aed]'
                                                 : 'bg-[#fef9c3] text-[#713f12] border-[#ca8a04]'
                                             }`}
                                           >
-                                            {p.metodo} ({formatCOP(p.monto)})
+                                            {p.metodo === 'datafono' ? 'datáfono' : p.metodo} ({formatCOP(p.monto)})
                                           </span>
                                         ))}
                                       </div>

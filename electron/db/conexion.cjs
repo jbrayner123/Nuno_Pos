@@ -30,6 +30,14 @@ const deFilaSQL = (fila, tabla) => {
   for (const col of def.columnas) {
     const v = fila[col];
     if (v === null || v === undefined) continue;
+    if (def.json && def.json.includes(col) && typeof v === 'string') {
+      try {
+        obj[col] = JSON.parse(v);
+      } catch {
+        obj[col] = v;
+      }
+      continue;
+    }
     obj[col] = def.booleanas.includes(col) ? v === 1 : v;
   }
   return obj;
@@ -155,6 +163,9 @@ const cargarTodo = (db) => {
     movimientosFiado: leerTabla(db, 'movimientos_fiado', 'creado_en DESC'),
     movimientosInventario: leerTabla(db, 'movimientos_inventario', 'creado_en DESC'),
     auditoria: leerTabla(db, 'auditoria', 'creado_en DESC'),
+    gastos: leerTabla(db, 'gastos', 'creado_en'),
+    pagosProveedor: leerTabla(db, 'pagos_proveedor', 'creado_en'),
+    cuadres: leerTabla(db, 'cuadres', 'fecha DESC'),
     configuracion: Object.keys(configuracion).length > 0 ? configuracion : null,
     meta,
   };

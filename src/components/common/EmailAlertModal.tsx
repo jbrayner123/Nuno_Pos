@@ -560,6 +560,8 @@ export const EmailAlertModal: React.FC = () => {
                               >
                                 {mainPayment === 'transferencia'
                                   ? 'Transferencia'
+                                  : mainPayment === 'datafono'
+                                  ? 'Datáfono'
                                   : mainPayment === 'fiado'
                                   ? 'Fiado'
                                   : 'Efectivo'}

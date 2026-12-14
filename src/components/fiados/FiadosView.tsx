@@ -47,6 +47,7 @@ export const FiadosView: React.FC = () => {
   const [abonoClienteId, setAbonoClienteId] = useState<string | null>(null);
   const [abonoMonto, setAbonoMonto] = useState('');
   const [abonoNota, setAbonoNota] = useState('');
+  const [abonoMetodo, setAbonoMetodo] = useState<'efectivo' | 'transferencia' | 'datafono'>('efectivo');
   const [abonoError, setAbonoError] = useState('');
 
   // Close the window once the debt is saved (the confirmation shows on the page)
@@ -142,7 +143,7 @@ export const FiadosView: React.FC = () => {
     if (!abonoClienteId) return;
 
     const monto = parseInt(abonoMonto.replace(/\D/g, '') || '0', 10);
-    const result = registrarAbonoFiado(abonoClienteId, monto, abonoNota.trim());
+    const result = registrarAbonoFiado(abonoClienteId, monto, abonoNota.trim(), abonoMetodo);
 
     if (!result.success) {
       setAbonoError(result.error || 'Error al registrar el abono.');
@@ -350,6 +351,7 @@ export const FiadosView: React.FC = () => {
                             setAbonoClienteId(cli.id);
                             setAbonoMonto(saldo.toString());
                             setAbonoNota('');
+                            setAbonoMetodo('efectivo');
                             setAbonoError('');
                           }}
                           title="Anotar un pago"
@@ -700,10 +702,34 @@ export const FiadosView: React.FC = () => {
               </div>
 
               <div>
+                <label className={label}>¿Cómo pagó?</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ['efectivo', 'Efectivo'],
+                      ['transferencia', 'Transferencia'],
+                      ['datafono', 'Datáfono'],
+                    ] as const
+                  ).map(([valor, texto]) => (
+                    <button
+                      key={valor}
+                      type="button"
+                      onClick={() => setAbonoMetodo(valor)}
+                      className={`py-2 border-2 border-[#0e1c2e] font-headline font-bold text-xs cursor-pointer ${
+                        abonoMetodo === valor ? 'bg-[#0e1c2e] text-white' : 'bg-white text-[#0e1c2e] hover:bg-gray-100'
+                      }`}
+                    >
+                      {texto}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
                 <label className={label}>Nota (opcional)</label>
                 <input
                   type="text"
-                  placeholder="Ej. Pagó en efectivo"
+                  placeholder="Ej. Pagó la deuda de la semana pasada"
                   value={abonoNota}
                   onChange={(e) => setAbonoNota(e.target.value)}
                   className={field}

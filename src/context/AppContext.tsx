@@ -20,6 +20,9 @@ import {
   MovimientoInventario,
   Operacion,
   TablaDB,
+  Gasto,
+  PagoProveedor,
+  Cuadre,
 } from '../types';
 import {
   INITIAL_EMPLEADOS,
@@ -49,6 +52,7 @@ import {
 import { nuevoId } from '../utils/ids';
 import { leerLocalStorageLegado, mensajeOmitidas } from '../services/legado';
 import { pinCorrecto, pinesFijados } from '../utils/pin';
+import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
 
 interface AppContextType {
   currentUser: Empleado | null;
@@ -107,11 +111,27 @@ interface AppContextType {
 
   turnoActual: TurnoCaja | null;
   turnos: TurnoCaja[];
-  abrirTurno: (montoInicial?: number) => void;
+  abrirTurno: (montoInicial?: number, conteo?: Record<string, number>) => void;
   cerrarTurno: (efectivoContado: number, notas?: string) => void;
 
   movimientosFiado: MovimientoFiado[];
-  registrarAbonoFiado: (clienteId: string, monto: number, nota: string) => { success: boolean; error?: string };
+  registrarAbonoFiado: (
+    clienteId: string,
+    monto: number,
+    nota: string,
+    metodo?: 'efectivo' | 'transferencia' | 'datafono'
+  ) => { success: boolean; error?: string };
+
+  // Cuadre del día
+  devoluciones: Devolucion[];
+  gastos: Gasto[];
+  pagosProveedor: PagoProveedor[];
+  cuadres: Cuadre[];
+  addGasto: (data: { fecha: string; detalle: string; valor: number }) => boolean;
+  borrarGasto: (id: string) => boolean;
+  addPagoProveedor: (data: Omit<PagoProveedor, 'id' | 'empleado_id' | 'creado_en'>) => boolean;
+  borrarPagoProveedor: (id: string) => boolean;
+  guardarCuadre: (data: Omit<Cuadre, 'id' | 'empleado_id' | 'creado_en'>) => boolean;
   registrarDeudor: (
     nombre: string,
     telefono: string,
@@ -185,6 +205,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [ventas, setVentas] = useState<Venta[]>([]);
   const [citas, setCitas] = useState<Cita[]>([]);
   const [auditoria, setAuditoria] = useState<AuditoriaLog[]>([]);
+  const [devoluciones, setDevoluciones] = useState<Devolucion[]>([]);
+  const [gastos, setGastos] = useState<Gasto[]>([]);
+  const [pagosProveedor, setPagosProveedor] = useState<PagoProveedor[]>([]);
+  const [cuadres, setCuadres] = useState<Cuadre[]>([]);
   const [configuracion, setConfiguracion] = useState<Configuracion>(INITIAL_CONFIGURACION);
 
   const [activeAlertModal, setActiveAlertModal] = useState<'stock_bajo' | 'agotado' | 'resumen_venta' | null>(null);
@@ -210,6 +234,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setVentas(d.ventas);
     setCitas(d.citas);
     setAuditoria(d.auditoria);
+    setDevoluciones(d.devoluciones || []);
+    setGastos(d.gastos || []);
+    setPagosProveedor(d.pagosProveedor || []);
+    setCuadres(d.cuadres || []);
     setConfiguracion({ ...INITIAL_CONFIGURACION, ...(d.configuracion || {}) });
   };
 
@@ -657,7 +685,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Abono fiado
-  const registrarAbonoFiado = (clienteId: string, monto: number, nota: string) => {
+  const registrarAbonoFiado = (
+    clienteId: string,
+    monto: number,
+    nota: string,
+    metodo: 'efectivo' | 'transferencia' | 'datafono' = 'efectivo'
+  ) => {
     const saldoActual = getClienteSaldoFiado(clienteId);
     if (monto <= 0) {
       return { success: false, error: 'El monto de abono debe ser mayor a 0' };
@@ -674,6 +707,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       nota: nota || 'Abono a deuda',
       empleado_id: currentUser?.id || 'emp-anon',
       creado_en: ahora(),
+      metodo,
     };
     const cliente = clientes.find((c) => c.id === clienteId);
     const newAudit = auditar({
@@ -1000,13 +1034,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!persistir(ops)) return { success: false, error: ERROR_GUARDAR };
 
     setProductos((prev) => reemplazar(prev, productosActualizados));
+    setDevoluciones((prev) => [devolucion, ...prev]);
     if (newFiadoMov) setMovimientosFiado((prev) => [newFiadoMov, ...prev]);
     setAuditoria((prev) => [audit, ...prev]);
     return { success: true };
   };
 
   // Open & Close Cash Shift
-  const abrirTurno = (montoInicial?: number) => {
+  const abrirTurno = (montoInicial?: number, conteo?: Record<string, number>) => {
     // Sort closed shifts by closed date descending to guarantee the most recent closed shift
     const cerrados = turnos
       .filter((t) => t.estado === 'cerrado' && t.efectivo_contado !== undefined)
@@ -1015,7 +1050,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const ultimoCerrado = cerrados[0];
     const monto = (montoInicial !== undefined && !isNaN(montoInicial))
       ? montoInicial
-      : (ultimoCerrado?.efectivo_contado ?? 200000);
+      : (configuracion.base_caja ?? BASE_CAJA_POR_DEFECTO);
 
     // Compute sequential ID (e.g. turno-102, turno-103)
     const turnoNums = turnos
@@ -1033,6 +1068,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       abierto_en: ahora(),
       monto_inicial: monto,
       estado: 'abierto',
+      ...(conteo && Object.keys(conteo).length > 0 ? { conteo_apertura: conteo } : {}),
     };
 
     // Cualquier turno que siguiera abierto queda cerrado
@@ -1046,7 +1082,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         entidad: 'cierres_caja',
         entidad_id: nuevoTurno.id,
         monto: monto,
-        detalle: `Apertura de turno ${idTurno} con base inicial de $${monto.toLocaleString('es-CO')} recibida del efectivo contado del turno anterior`,
+        detalle: `Apertura de turno ${idTurno} con base de $${monto.toLocaleString('es-CO')}${conteo && Object.keys(conteo).length > 0 ? ' (contada por billetes y monedas)' : ''}`,
       }),
       empleado_id: currentUser?.id || 'emp-1',
     };
@@ -1069,7 +1105,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return acc + (pagoEf ? pagoEf.monto : 0);
     }, 0);
 
-    const devolucionesEfectivo = 0; // if tracked
+    const devolucionesEfectivo = devoluciones
+      .filter((d) => d.turno_id === turnoActual.id && d.metodo_reembolso === 'efectivo')
+      .reduce((acc, d) => acc + d.total, 0);
     const efectivoEsperado = turnoActual.monto_inicial + cobrosEfectivo - devolucionesEfectivo;
     const diferencia = efectivoContado - efectivoEsperado;
 
@@ -1169,6 +1207,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCategorias((prev) => reemplazar(prev, [actualizada]));
   };
 
+  // ---------- Cuadre del día: gastos, pagos a proveedores y cuadres guardados ----------
+  const addGasto = (data: { fecha: string; detalle: string; valor: number }): boolean => {
+    const gasto: Gasto = {
+      id: nuevoId('gas'),
+      fecha: data.fecha,
+      detalle: data.detalle.trim(),
+      valor: Math.round(data.valor),
+      empleado_id: currentUser?.id || 'emp-anon',
+      creado_en: ahora(),
+    };
+    if (!persistir([up('gastos', gasto)])) {
+      avisarError();
+      return false;
+    }
+    setGastos((prev) => [...prev, gasto]);
+    return true;
+  };
+
+  const borrarGasto = (id: string): boolean => {
+    if (!persistir([{ tipo: 'borrar', tabla: 'gastos', id }])) {
+      avisarError();
+      return false;
+    }
+    setGastos((prev) => prev.filter((g) => g.id !== id));
+    return true;
+  };
+
+  const addPagoProveedor = (data: Omit<PagoProveedor, 'id' | 'empleado_id' | 'creado_en'>): boolean => {
+    const pago: PagoProveedor = {
+      ...data,
+      id: nuevoId('prov'),
+      proveedor: data.proveedor.trim(),
+      valor: Math.round(data.valor),
+      empleado_id: currentUser?.id || 'emp-anon',
+      creado_en: ahora(),
+    };
+    if (!persistir([up('pagos_proveedor', pago)])) {
+      avisarError();
+      return false;
+    }
+    setPagosProveedor((prev) => [...prev, pago]);
+    return true;
+  };
+
+  const borrarPagoProveedor = (id: string): boolean => {
+    if (!persistir([{ tipo: 'borrar', tabla: 'pagos_proveedor', id }])) {
+      avisarError();
+      return false;
+    }
+    setPagosProveedor((prev) => prev.filter((p) => p.id !== id));
+    return true;
+  };
+
+  // Un cuadre por día: guardar otra vez el mismo día lo actualiza
+  const guardarCuadre = (data: Omit<Cuadre, 'id' | 'empleado_id' | 'creado_en'>): boolean => {
+    const cuadre: Cuadre = {
+      ...data,
+      id: data.fecha,
+      empleado_id: currentUser?.id || 'emp-anon',
+      creado_en: ahora(),
+    };
+    if (!persistir([up('cuadres', cuadre)])) {
+      avisarError();
+      return false;
+    }
+    setCuadres((prev) => [cuadre, ...prev.filter((c) => c.id !== cuadre.id)].sort((a, b) => b.fecha.localeCompare(a.fecha)));
+    return true;
+  };
+
   const updateConfiguracion = (data: Partial<Configuracion>) => {
     const ops: Operacion[] = Object.entries(data).map(([clave, valor]) => ({ tipo: 'config', clave, valor }));
     if (!persistir(ops)) return avisarError();
@@ -1248,6 +1355,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         movimientosFiado,
         registrarAbonoFiado,
         registrarDeudor,
+        devoluciones,
+        gastos,
+        pagosProveedor,
+        cuadres,
+        addGasto,
+        borrarGasto,
+        addPagoProveedor,
+        borrarPagoProveedor,
+        guardarCuadre,
         auditoria,
         configuracion,
         updateConfiguracion,

@@ -41,9 +41,10 @@ const TABLAS = {
   turnos_caja: {
     columnas: [
       'id', 'empleado_id', 'abierto_en', 'cerrado_en', 'monto_inicial', 'efectivo_esperado',
-      'efectivo_contado', 'diferencia', 'notas_cierre', 'estado',
+      'efectivo_contado', 'diferencia', 'notas_cierre', 'estado', 'conteo_apertura',
     ],
     booleanas: [],
+    json: ['conteo_apertura'],
   },
   ventas: {
     columnas: [
@@ -76,7 +77,7 @@ const TABLAS = {
     esHijo: true,
   },
   movimientos_fiado: {
-    columnas: ['id', 'cliente_id', 'venta_id', 'devolucion_id', 'tipo', 'monto', 'nota', 'empleado_id', 'creado_en'],
+    columnas: ['id', 'cliente_id', 'venta_id', 'devolucion_id', 'tipo', 'monto', 'nota', 'empleado_id', 'creado_en', 'metodo'],
     booleanas: [],
   },
   movimientos_inventario: {
@@ -87,7 +88,31 @@ const TABLAS = {
     columnas: ['id', 'empleado_id', 'empleado_nombre', 'accion', 'entidad', 'entidad_id', 'monto', 'detalle', 'creado_en'],
     booleanas: [],
   },
+  // ---- Versión 2: cuadre del día ----
+  gastos: {
+    columnas: ['id', 'fecha', 'detalle', 'valor', 'empleado_id', 'creado_en'],
+    booleanas: [],
+  },
+  pagos_proveedor: {
+    columnas: ['id', 'fecha', 'proveedor', 'caja', 'metodo', 'valor', 'empleado_id', 'creado_en'],
+    booleanas: [],
+  },
+  cuadres: {
+    columnas: [
+      'id', 'fecha', 'total_banos', 'banos_origen', 'banos_detalle', 'transferencias', 'datafono',
+      'resumen', 'notas', 'empleado_id', 'creado_en',
+    ],
+    booleanas: [],
+    json: ['banos_detalle', 'resumen'],
+  },
 };
+
+// Columnas que se agregaron después de la versión 1 (la versión 1 se crea sin ellas)
+const COLUMNAS_NUEVAS = {
+  turnos_caja: ['conteo_apertura'],
+  movimientos_fiado: ['metodo'],
+};
+const TABLAS_V2 = ['gastos', 'pagos_proveedor', 'cuadres'];
 
 // Columnas comunes para la futura sincronización con la nube (Fase 2)
 const COLUMNAS_SYNC = 'actualizado_en TEXT, sincronizado INTEGER NOT NULL DEFAULT 0';
@@ -95,7 +120,10 @@ const COLUMNAS_SYNC = 'actualizado_en TEXT, sincronizado INTEGER NOT NULL DEFAUL
 const crearTabla = (nombre) => {
   const t = TABLAS[nombre];
   const pk = t.pk || 'id';
-  const cols = t.columnas.map((c) => (c === pk ? `${c} TEXT PRIMARY KEY` : `${c}`));
+  const nuevas = COLUMNAS_NUEVAS[nombre] || [];
+  const cols = t.columnas
+    .filter((c) => TABLAS_V2.includes(nombre) || !nuevas.includes(c))
+    .map((c) => (c === pk ? `${c} TEXT PRIMARY KEY` : `${c}`));
   let fk = '';
   if (nombre === 'venta_items' || nombre === 'venta_pagos') {
     fk = ', FOREIGN KEY (venta_id) REFERENCES ventas(id) ON DELETE CASCADE';
@@ -109,7 +137,7 @@ const crearTabla = (nombre) => {
 // Cada elemento es una versión del esquema (PRAGMA user_version = índice + 1)
 const MIGRACIONES = [
   [
-    ...Object.keys(TABLAS).map(crearTabla),
+    ...Object.keys(TABLAS).filter((t) => !TABLAS_V2.includes(t)).map(crearTabla),
     `CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT, ${COLUMNAS_SYNC});`,
     'CREATE INDEX idx_ventas_turno ON ventas(turno_id);',
     'CREATE INDEX idx_ventas_fecha ON ventas(fecha_hora);',
@@ -118,6 +146,12 @@ const MIGRACIONES = [
     'CREATE INDEX idx_venta_pagos_venta ON venta_pagos(venta_id);',
     'CREATE INDEX idx_mascotas_cliente ON mascotas(cliente_id);',
     'CREATE INDEX idx_devolucion_items_dev ON devolucion_items(devolucion_id);',
+  ].join('\n'),
+  [
+    ...TABLAS_V2.map(crearTabla),
+    ...Object.entries(COLUMNAS_NUEVAS).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`)),
+    'CREATE INDEX idx_gastos_fecha ON gastos(fecha);',
+    'CREATE INDEX idx_pagos_proveedor_fecha ON pagos_proveedor(fecha);',
   ].join('\n'),
 ];
 
