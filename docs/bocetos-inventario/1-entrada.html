@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><title>Boceto 1 - Entrada de mercancía</title></head><body><div class="app"><div class="side"><div class="logo">🐾 NUNO</div><div class="it">Caja</div><div class="it on">Inventario</div><div class="it">Agenda</div><div class="it">Clientes</div><div class="it">Fiados</div><div class="it">Cuadre del día</div><div class="it">Dashboard</div><div class="it">Administración</div></div><div class="main">
+<div><h1>Inventario</h1><div class="sub">Boceto 1 · Cuando llega un pedido del proveedor</div></div><div class="tabs"><span >Productos</span><span class=on>Entrada de mercancía</span><span >Vencimientos</span><span >Lista de pedido</span></div>
+<div class="row"><div class="card col" style="flex:2">
+ <div class="row"><div style="flex:1"><div class="lbl">Proveedor</div><div class="inp">Distribuidora Mascotas S.A.S. ▾</div></div><div style="width:170px"><div class="lbl">Fecha</div><div class="inp">14 dic 2026</div></div><div style="width:190px"><div class="lbl">N.º de factura del proveedor</div><div class="inp">FV-20931</div></div></div>
+ <div><div class="lbl">Escanea o busca cada producto que llegó</div><div class="inp ph">🔎  Escanea el código de barras…</div></div>
+ <table><tr><th>Producto</th><th class="r">Llegaron</th><th class="r">Costo c/u</th><th>Vence</th><th class="r">Subtotal</th></tr>
+ <tr><td><b>Dog Chow 2kg</b><div class="muted">Tenías 4 · quedarán 16</div></td><td class="r mono">12</td><td class="r mono">$24.500 <span class="pill warn">antes $23.000</span></td><td>mar 2027</td><td class="r mono">$294.000</td></tr>
+ <tr><td><b>Galletas de pollo</b><div class="muted">Tenías 30 · quedarán 54</div></td><td class="r mono">24</td><td class="r mono">$3.200</td><td>ene 2027 <span class="pill bad">pronto</span></td><td class="r mono">$76.800</td></tr>
+ <tr><td><b>Arena para gato 4kg</b><div class="muted">Tenías 12 · quedarán 18</div></td><td class="r mono">6</td><td class="r mono">$18.000</td><td class="muted">no vence</td><td class="r mono">$108.000</td></tr></table>
+</div>
+<div class="card col" style="flex:1">
+ <div class="lbl">Resumen del pedido</div><div class="row"><div class="kpi"><span class="muted">Productos</span><b>3</b></div><div class="kpi"><span class="muted">Unidades</span><b>42</b></div></div>
+ <div class="kpi"><span class="muted">Total de la factura</span><b>$478.800</b></div>
+ <div><div class="lbl">¿Cómo se paga?</div><div class="tabs"><span class="on">Ya pagado</span><span>Queda debiendo</span><span>Caja menor</span></div></div>
+ <div class="nota">💡 Al guardar: suben las unidades, se actualiza el costo de cada producto (así la ganancia sale bien) y si se paga de la caja menor aparece solo en el Cuadre.</div>
+ <span class="btn p" style="justify-content:center">✓ Guardar entrada</span>
+</div></div></div></div></body></html>
