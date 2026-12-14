@@ -78,6 +78,16 @@ export const sinConfirmarPorDia = (lista: Transferencia[]): Record<string, numbe
   return r;
 };
 
+/** Por venta (id): cuánto se pagó con transferencias sin confirmar o que no llegaron. */
+export const sinConfirmarPorVenta = (lista: Transferencia[]): Record<string, number> => {
+  const r: Record<string, number> = {};
+  for (const t of lista) {
+    if (t.origen !== 'venta' || !t.venta_id || t.estado === 'confirmada') continue;
+    r[t.venta_id] = (r[t.venta_id] || 0) + t.monto;
+  }
+  return r;
+};
+
 export const resumenTransferencias = (lista: Transferencia[]) => {
   const de = (e: EstadoTransferencia) => lista.filter((t) => t.estado === e);
   const total = (l: Transferencia[]) => l.reduce((a, t) => a + t.monto, 0);

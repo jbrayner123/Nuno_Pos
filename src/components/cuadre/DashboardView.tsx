@@ -5,7 +5,7 @@ import { fechaLocal, hoyLocal } from '../../utils/cuadre';
 import { categoriasDelPeriodo, construirHistorial, cuadreDelDia, sumarDias } from '../../utils/historial';
 import { usarBanos } from './usarBanos';
 import { usarTransferencias } from '../../hooks/usarTransferencias';
-import { sinConfirmarPorDia } from '../../utils/transferencias';
+import { sinConfirmarPorDia, sinConfirmarPorVenta } from '../../utils/transferencias';
 import { gananciaDe } from '../../utils/ganancia';
 import { exportarCuadreExcel } from './exportar';
 import { BarrasHorizontales, COLORES_SERIE, ColumnasPorDia, Leyenda } from './Graficas';
@@ -68,7 +68,11 @@ export const DashboardView: React.FC = () => {
   const enRango = transferencias.lista.filter((t) => t.dia >= desde && t.dia <= hasta && t.origen === 'venta');
   const pendRango = enRango.filter((t) => t.estado === 'pendiente');
   const noLlegoRango = enRango.filter((t) => t.estado === 'no_llego');
-  const ganancia = useMemo(() => gananciaDe(ventas, productos, desde, hasta, devoluciones), [ventas, productos, desde, hasta, devoluciones]);
+  const pendientesPorVenta = useMemo(() => sinConfirmarPorVenta(transferencias.lista), [transferencias.lista]);
+  const ganancia = useMemo(
+    () => gananciaDe(ventas, productos, desde, hasta, devoluciones, pendientesPorVenta),
+    [ventas, productos, desde, hasta, devoluciones, pendientesPorVenta]
+  );
   // En el Dashboard los baños cuentan solo el precio del baño, sin los adicionales
   // (el Cuadre del día sí los suma, porque esa plata entra a la caja).
   const soloBano = (r: (typeof historial)[number]) => {

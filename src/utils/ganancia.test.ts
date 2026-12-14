@@ -27,3 +27,15 @@ test('el descuento a todo el ticket baja la ganancia y las anuladas no cuentan',
   assert.equal(gananciaDe([v], [], '2026-12-14', '2026-12-14').ganancia, 3000);
   assert.equal(gananciaDe([{ ...v, estado: 'anulada' }], [], '2026-12-14', '2026-12-14').ganancia, 0);
 });
+
+test('transferencias sin confirmar: esa parte de la venta no entra en la ganancia', () => {
+  const v = venta([item('a', 2, 10000, 6000)], { total: 20000 });
+  // toda por transferencia sin confirmar: no cuenta
+  assert.equal(gananciaDe([v], [], '2026-12-14', '2026-12-14', [], { v: 20000 }).ganancia, 0);
+  // mitad efectivo, mitad transferencia sin confirmar: cuenta la mitad
+  const g = gananciaDe([v], [], '2026-12-14', '2026-12-14', [], { v: 10000 });
+  assert.equal(g.ganancia, 4000);
+  assert.equal(g.vendidoConCosto, 10000);
+  // confirmada (no está en la lista): cuenta toda
+  assert.equal(gananciaDe([v], [], '2026-12-14', '2026-12-14', [], {}).ganancia, 8000);
+});

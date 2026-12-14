@@ -17,7 +17,15 @@ const costoActual = (p?: Producto) => {
   return c > 0 ? c : 0;
 };
 
-export const gananciaDe = (ventas: Venta[], productos: Producto[], desde: string, hasta: string, devoluciones: Devolucion[] = []): Ganancia => {
+export const gananciaDe = (
+  ventas: Venta[],
+  productos: Producto[],
+  desde: string,
+  hasta: string,
+  devoluciones: Devolucion[] = [],
+  /** Plata de cada venta (por id) que llegó por transferencia sin confirmar o que no llegó: esa parte no cuenta. */
+  sinConfirmarPorVenta: Record<string, number> = {}
+): Ganancia => {
   const r: Ganancia = { ganancia: 0, vendidoConCosto: 0, costo: 0, sinCosto: 0, nombresSinCosto: [] };
   const sinCosto = new Set<string>();
   for (const v of ventas) {
@@ -27,7 +35,11 @@ export const gananciaDe = (ventas: Venta[], productos: Producto[], desde: string
     // El descuento a todo el ticket se reparte entre los productos según su valor
     const neto = v.items.reduce((a, i) => a + (i.subtotal ?? i.precio_unitario * i.cantidad), 0);
     const alTicket = Math.max(0, (v.descuento || 0) - v.items.reduce((a, i) => a + (i.descuento || 0), 0));
-    const factor = neto > 0 ? (neto - alTicket) / neto : 1;
+    // Si parte de la venta se pagó con una transferencia sin confirmar, esa parte no cuenta todavía
+    const pendiente = sinConfirmarPorVenta[v.id] || 0;
+    const seguro = v.total > 0 ? Math.max(0, Math.min(1, (v.total - pendiente) / v.total)) : 1;
+    if (seguro === 0) continue;
+    const factor = (neto > 0 ? (neto - alTicket) / neto : 1) * seguro;
     for (const i of v.items) {
       const devueltas = devoluciones
         .filter((d) => d.venta_id === v.id)
@@ -38,7 +50,7 @@ export const gananciaDe = (ventas: Venta[], productos: Producto[], desde: string
       const costoU = i.costo_unitario && i.costo_unitario > 0 ? i.costo_unitario : costoActual(productos.find((p) => p.id === i.producto_id));
       if (costoU > 0) {
         r.vendidoConCosto += cobrado;
-        r.costo += costoU * cant;
+        r.costo += costoU * cant * seguro;
       } else {
         r.sinCosto += cobrado;
         sinCosto.add(i.nombre_producto);
