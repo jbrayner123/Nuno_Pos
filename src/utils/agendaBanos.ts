@@ -18,6 +18,18 @@ export interface CitaBanosCompleta extends CitaNunoBanos {
   pet_breed?: string | null;
   needs_confirmation?: boolean | null;
   source?: string | null;
+  pet_age?: number | null;
+  pet_photo_url?: string | null;
+  pet_observations?: string | null;
+  pet_breed_id?: string | null;
+  pet_size?: string | null;
+  pet_coat?: string | null;
+  web_services?: string[] | string | null;
+  voice_note_path?: string | null;
+  voice_seconds?: number | null;
+  web_request_id?: string | null;
+  pet_web_photo_path?: string | null;
+  client_provisional?: boolean | null;
 }
 
 export interface InfoCitaBanos {
@@ -35,6 +47,19 @@ export interface InfoCitaBanos {
   canceladoPor: string;
   porConfirmar: boolean;
   deLaWeb: boolean;
+  foto: string;
+  edadMeses: number;
+  notasMascota: string;
+  razaId: string;
+  tamano: string;
+  pelo: string;
+  notaBano: string;
+  serviciosWeb: string[];
+  audioWeb: string;
+  segundosAudio: number;
+  solicitudWeb: string;
+  fotoWeb: string;
+  clienteProvisional: boolean;
 }
 
 /** Cita como la dibuja la Agenda: las del POS y las de Nuno-Baños juntas. */
@@ -54,6 +79,8 @@ export interface MascotaBanos {
   pet_breed_id: string | null;
   pet_size: string | null;
   pet_coat: string | null;
+  pet_photo_url?: string | null;
+  pet_observations?: string | null;
 }
 
 export const ESTADO_DESDE_BANOS: Record<EstadoBanos, EstadoCita> = {
@@ -175,6 +202,21 @@ export const aCitaVista = (c: CitaBanosCompleta): CitaVista => {
       canceladoPor: (c.cancelled_by ?? '').trim(),
       porConfirmar: Boolean(c.needs_confirmation),
       deLaWeb: c.source === 'web',
+      foto: (c.pet_photo_url ?? '').trim(),
+      edadMeses: Math.max(0, Math.round(numero(c.pet_age))),
+      notasMascota: (c.pet_observations ?? '').trim(),
+      razaId: c.pet_breed_id ?? '',
+      tamano: c.pet_size ?? '',
+      pelo: c.pet_coat ?? '',
+      notaBano: notas,
+      serviciosWeb: (Array.isArray(c.web_services) ? c.web_services : typeof c.web_services === 'string' && c.web_services ? [c.web_services] : [])
+        .map((x) => String(x).trim())
+        .filter(Boolean),
+      audioWeb: (c.voice_note_path ?? '').trim(),
+      segundosAudio: Math.max(0, Math.round(numero(c.voice_seconds))),
+      solicitudWeb: c.web_request_id ?? '',
+      fotoWeb: (c.pet_web_photo_path ?? '').trim(),
+      clienteProvisional: Boolean(c.client_provisional),
     },
   };
 };

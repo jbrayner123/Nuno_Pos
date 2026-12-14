@@ -47,7 +47,20 @@ const RPC_PERMITIDAS = new Set([
   'update_appointment',
   'set_appointment_status',
   'breed_minutes',
+  // Ficha completa de la cita (igual que en Nuno-Baños)
+  'set_pet_breed',
+  'set_bath_note',
+  'set_appointment_extras',
+  'bath_log',
+  'team_pets',
+  'confirm_web_request',
 ]);
+
+// Fotos: como máximo 5 MB, y solo nombres seguros (ids de Supabase)
+const MAX_FOTO = 5 * 1024 * 1024;
+const idSeguro = (id) => /^[0-9a-zA-Z-]{8,64}$/.test(String(id || ''));
+// Archivos que manda la página web (audio y foto): carpeta/archivo sin "..".
+const rutaWebSegura = (p) => /^[0-9a-zA-Z_\-]+(\/[0-9a-zA-Z_.\-]+)+$/.test(String(p || '')) && !String(p).includes('..');
 
 // Las funciones de Nuno-Baños avisan un cruce de horario así: 'cruce:Luna|inicio|fin'
 const leerCruce = (mensaje) => {
@@ -105,18 +118,19 @@ const crearClienteBanos = ({
     }
   };
 
-  const pedir = async (camino, { metodo = 'POST', token, cuerpo } = {}) => {
+  const pedir = async (camino, { metodo = 'POST', token, cuerpo, bruto, tipo, cabeceras = {} } = {}) => {
     let res;
     try {
       res = await fetchFn(`${url}${camino}`, {
         method: metodo,
         headers: {
           apikey: clave,
-          'Content-Type': 'application/json',
+          'Content-Type': bruto ? tipo || 'application/octet-stream' : 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...cabeceras,
         },
-        body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-        signal: AbortSignal.timeout(15000),
+        body: bruto ? bruto : cuerpo ? JSON.stringify(cuerpo) : undefined,
+        signal: AbortSignal.timeout(bruto ? 60000 : 15000),
       });
     } catch {
       throw errorCon('No hay conexión con Nuno-Baños. Revisa el internet.', { sinRed: true });
@@ -164,6 +178,16 @@ const crearClienteBanos = ({
   };
   const sesionVencida = () => {
     sesiones[cuentaActiva()] = null;
+  };
+  // Hace la petición; si la sesión venció, entra de nuevo y la repite una vez
+  const conSesion = async (hacer) => {
+    try {
+      return await hacer(await token());
+    } catch (err) {
+      if (!err.sesionVencida) throw err;
+      sesionVencida();
+      return hacer(await token());
+    }
   };
 
   return {
@@ -238,6 +262,63 @@ const crearClienteBanos = ({
       return res.ok ? { ok: true, citas: Array.isArray(res.datos) ? res.datos : [] } : { ok: false, error: res.error };
     },
 
+    // Razas de Nuno-Baños (con cuánto dura el baño de cada una)
+    async razas() {
+      try {
+        const datos = await conSesion((t) =>
+          pedir('/rest/v1/breeds?select=id,name,minutes&active=eq.true&order=sort,name', { metodo: 'GET', token: t })
+        );
+        return {
+          ok: true,
+          razas: Array.isArray(datos)
+            ? datos.map((r) => ({ id: String(r.id), nombre: String(r.name), minutos: Number(r.minutes) || 60 }))
+            : [],
+        };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    },
+
+    // Foto de la mascota: se sube al mismo lugar que usa Nuno-Baños (pets/<id>.jpg)
+    // y se guarda en la mascota, así se ve también en el celular.
+    async subirFotoMascota(petId, bytes) {
+      if (!idSeguro(petId)) return { ok: false, error: 'Mascota no válida.' };
+      const datos = Buffer.from(bytes || []);
+      if (datos.length < 100) return { ok: false, error: 'La foto está vacía.' };
+      if (datos.length > MAX_FOTO) return { ok: false, error: 'La foto es muy pesada (máximo 5 MB).' };
+      const archivo = `${petId}.jpg`;
+      try {
+        await conSesion((t) =>
+          pedir(`/storage/v1/object/pets/${archivo}`, {
+            token: t,
+            bruto: datos,
+            tipo: 'image/jpeg',
+            cabeceras: { 'x-upsert': 'true', 'cache-control': '3600' },
+          })
+        );
+        const enlace = `${url}/storage/v1/object/public/pets/${archivo}?v=${Date.now()}`;
+        await conSesion((t) => pedir('/rest/v1/rpc/set_pet_photo', { token: t, cuerpo: { p_pet_id: petId, p_url: enlace } }));
+        return { ok: true, url: enlace };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    },
+
+    // Enlace temporal (1 hora) para ver la foto o escuchar el audio que mandó la página web
+    async enlaceWeb(ruta) {
+      if (!rutaWebSegura(ruta)) return { ok: false, error: 'Archivo no válido.' };
+      try {
+        const datos = await conSesion((t) =>
+          pedir(`/storage/v1/object/sign/web_uploads/${ruta}`, { token: t, cuerpo: { expiresIn: 3600 } })
+        );
+        const firmado = datos && (datos.signedURL || datos.signedUrl);
+        if (!firmado) return { ok: false, error: 'Nuno-Baños no devolvió el archivo.' };
+        return { ok: true, url: firmado.startsWith('http') ? firmado : `${url}/storage/v1${firmado}` };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    },
+
     // Lista de servicios ("Baño", "Baño y corte"...) que usa Nuno-Baños al agendar
     async servicios() {
       const camino = '/rest/v1/service_types?select=id,name&order=created_at';
@@ -266,6 +347,9 @@ const registrarIpcBanos = ({ ipcMain, cliente }) => {
   ipcMain.handle('banos:citas', (_e, desde, hasta) => cliente.citas(desde, hasta));
   ipcMain.handle('banos:rpc', (_e, nombre, params) => cliente.rpc(String(nombre), params && typeof params === 'object' ? params : {}));
   ipcMain.handle('banos:servicios', () => cliente.servicios());
+  ipcMain.handle('banos:razas', () => cliente.razas());
+  ipcMain.handle('banos:subirFoto', (_e, petId, bytes) => cliente.subirFotoMascota(String(petId), bytes));
+  ipcMain.handle('banos:enlaceWeb', (_e, ruta) => cliente.enlaceWeb(String(ruta)));
 };
 
 module.exports = { crearClienteBanos, registrarIpcBanos, correoDe, leerCruce, RPC_PERMITIDAS };

@@ -99,10 +99,11 @@ const servidorCitas = ({ responderRpc }) => {
   let tokenVigente = 'tok-1';
   const fetchFn = async (url, opciones) => {
     llamadas.push({ url, opciones });
-    const cuerpo = JSON.parse(opciones.body || '{}');
+    const cuerpo = typeof opciones.body === 'string' ? JSON.parse(opciones.body || '{}') : {};
     const responder = (status, datos) => ({ ok: status < 400, status, json: async () => datos });
     if (url.includes('/auth/v1/token')) return responder(200, { access_token: tokenVigente, expires_in: 3600 });
     if (opciones.headers.Authorization !== `Bearer ${tokenVigente}`) return responder(401, { message: 'JWT expired' });
+    if (url.includes('/storage/v1/object/pets/')) return responder(200, { Key: 'pets/x.jpg' });
     if (url.includes('/rest/v1/service_types')) return responder(200, [{ id: 'a', name: 'Baño' }, { id: 'b', name: 'Corte' }]);
     const nombre = url.split('/rpc/')[1];
     if (nombre === 'is_admin') {
@@ -234,4 +235,54 @@ test('al conectar sin decir cuál, la cuenta se ubica sola (Milena como administ
   const e = c.estado();
   assert.equal(e.admin, 'milena');
   assert.equal(e.caja, 'cajapos');
+});
+
+test('foto de mascota: sube a pets/<id>.jpg y la guarda en la mascota', async () => {
+  const s = servidorCitas({ responderRpc: (n, c, r) => (n === 'set_pet_photo' ? r(200, null) : r(404, {})) });
+  const c = await conectado(s);
+  const foto = new Uint8Array(2000).fill(7);
+  const res = await c.subirFotoMascota('a1b2c3d4-0000-1111-2222-333344445555', foto);
+  assert.equal(res.ok, true, res.error);
+  const subida = s.llamadas.find((l) => l.url.includes('/storage/v1/object/pets/'));
+  assert.ok(subida.url.endsWith('/storage/v1/object/pets/a1b2c3d4-0000-1111-2222-333344445555.jpg'));
+  assert.equal(subida.opciones.headers['Content-Type'], 'image/jpeg');
+  assert.equal(subida.opciones.headers['x-upsert'], 'true');
+  const guardada = s.llamadas.find((l) => l.url.includes('/rpc/set_pet_photo'));
+  assert.equal(JSON.parse(guardada.opciones.body).p_url, res.url);
+  assert.match(res.url, /\/storage\/v1\/object\/public\/pets\/a1b2c3d4-0000-1111-2222-333344445555\.jpg\?v=\d+$/);
+});
+
+test('foto de mascota: rechaza ids raros y fotos vacías o muy pesadas', async () => {
+  const s = servidorCitas({ responderRpc: (_n, _c, r) => r(200, null) });
+  const c = await conectado(s);
+  assert.equal((await c.subirFotoMascota('../otro', new Uint8Array(2000))).ok, false);
+  assert.equal((await c.subirFotoMascota('a1b2c3d4-0000', new Uint8Array(10))).ok, false);
+  assert.equal((await c.subirFotoMascota('a1b2c3d4-0000', new Uint8Array(6 * 1024 * 1024))).ok, false);
+  assert.equal(s.llamadas.filter((l) => l.url.includes('/storage/')).length, 0);
+});
+
+test('archivos de la web: enlace temporal, sin rutas raras', async () => {
+  const s = servidorCitas({ responderRpc: (_n, _c, r) => r(404, {}) });
+  const fetchBase = s.fetchFn;
+  s.fetchFn = async (url, op) =>
+    url.includes('/storage/v1/object/sign/web_uploads/')
+      ? { ok: true, status: 200, json: async () => ({ signedURL: '/object/sign/web_uploads/req1/foto.jpg?token=abc' }) }
+      : fetchBase(url, op);
+  const c = await conectado(s);
+  const ok = await c.enlaceWeb('req1/foto.jpg');
+  assert.equal(ok.ok, true);
+  assert.match(ok.url, /\/storage\/v1\/object\/sign\/web_uploads\/req1\/foto\.jpg\?token=abc$/);
+  assert.equal((await c.enlaceWeb('../secreto/x.jpg')).ok, false);
+  assert.equal((await c.enlaceWeb('sinCarpeta')).ok, false);
+});
+
+test('razas de Nuno-Baños', async () => {
+  const s = servidorCitas({ responderRpc: (_n, _c, r) => r(404, {}) });
+  const fetchBase = s.fetchFn;
+  s.fetchFn = async (url, op) =>
+    url.includes('/rest/v1/breeds')
+      ? { ok: true, status: 200, json: async () => [{ id: 'b1', name: 'Shih tzu', minutes: 120 }] }
+      : fetchBase(url, op);
+  const c = await conectado(s);
+  assert.deepEqual(await c.razas(), { ok: true, razas: [{ id: 'b1', nombre: 'Shih tzu', minutos: 120 }] });
 });

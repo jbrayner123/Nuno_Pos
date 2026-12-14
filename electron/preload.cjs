@@ -24,6 +24,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     citas: (desde, hasta) => ipcRenderer.invoke('banos:citas', desde, hasta),
     rpc: (nombre, params) => ipcRenderer.invoke('banos:rpc', nombre, params),
     servicios: () => ipcRenderer.invoke('banos:servicios'),
+    razas: () => ipcRenderer.invoke('banos:razas'),
+    subirFoto: (petId, bytes) => ipcRenderer.invoke('banos:subirFoto', petId, bytes),
+    enlaceWeb: (ruta) => ipcRenderer.invoke('banos:enlaceWeb', ruta),
   },
   excel: {
     exportarCuadres: (libro) => ipcRenderer.invoke('excel:exportarCuadres', libro),

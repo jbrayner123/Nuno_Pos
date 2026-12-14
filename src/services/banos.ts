@@ -19,6 +19,15 @@ interface ApiBanos {
   citas: (desde: string, hasta: string) => Promise<{ ok: boolean; citas?: CitaNunoBanos[]; error?: string }>;
   rpc: (nombre: string, params: Record<string, unknown>) => Promise<RespuestaRpc>;
   servicios: () => Promise<{ ok: boolean; servicios?: string[]; error?: string }>;
+  razas?: () => Promise<{ ok: boolean; razas?: RazaBanos[]; error?: string }>;
+  subirFoto?: (petId: string, bytes: Uint8Array) => Promise<{ ok: boolean; url?: string; error?: string }>;
+  enlaceWeb?: (ruta: string) => Promise<{ ok: boolean; url?: string; error?: string }>;
+}
+
+export interface RazaBanos {
+  id: string;
+  nombre: string;
+  minutos: number;
 }
 
 export interface CruceBanos {
@@ -83,6 +92,23 @@ export const rpcBanos = async <T = unknown>(nombre: string, params: Record<strin
 export const serviciosBanos = async (): Promise<{ ok: boolean; servicios?: string[]; error?: string }> => {
   const a = api();
   return a ? a.servicios() : { ok: false, error: SIN_APP.error };
+};
+
+export const razasBanos = async (): Promise<{ ok: boolean; razas?: RazaBanos[]; error?: string }> => {
+  const a = api();
+  return a && a.razas ? a.razas() : { ok: false, error: SIN_APP.error };
+};
+
+/** Sube la foto (JPEG) de una mascota y la deja guardada en su ficha. */
+export const subirFotoMascotaBanos = async (petId: string, bytes: Uint8Array): Promise<{ ok: boolean; url?: string; error?: string }> => {
+  const a = api();
+  return a && a.subirFoto ? a.subirFoto(petId, bytes) : { ok: false, error: SIN_APP.error };
+};
+
+/** Enlace temporal para ver la foto o el audio que mandaron por la web. */
+export const enlaceWebBanos = async (ruta: string): Promise<{ ok: boolean; url?: string; error?: string }> => {
+  const a = api();
+  return a && a.enlaceWeb ? a.enlaceWeb(ruta) : { ok: false, error: SIN_APP.error };
 };
 
 // Excel
