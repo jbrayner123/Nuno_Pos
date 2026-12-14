@@ -223,6 +223,7 @@ export const banosTerminados = (citas: CitaNunoBanos[]) =>
         cliente: c.client_name || undefined,
         tipo: c.bath_type || 'Baño',
         hora: Number.isNaN(d.getTime()) ? '' : `${dos(d.getHours())}:${dos(d.getMinutes())}`,
+        fechaHora: c.scheduled_at,
         total: Math.round(total),
       };
     });

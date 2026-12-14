@@ -60,6 +60,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'agenda', label: 'Agenda', icon: 'calendar_month' },
     { id: 'clientes', label: 'Clientes', icon: 'group' },
     { id: 'fiados', label: 'Fiados', icon: 'payments' },
+    { id: 'cuadre', label: 'Cuadre del día', icon: 'calculate' },
+    { id: 'dashboard', label: 'Dashboard', icon: 'monitoring', adminOnly: true },
     { id: 'administracion', label: 'Administración', icon: 'admin_panel_settings' },
   ];
 

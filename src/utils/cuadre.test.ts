@@ -176,3 +176,17 @@ test('conteo de billetes y monedas', () => {
   assert.equal(totalConteo({ '7': 3, '1000': -2 }), 0);
   assert.deepEqual(limpiarConteo({ '100000': 1, '50': 0, '7': 2 }), { '100000': 1 });
 });
+
+test('historial: solo días con movimiento; baños en vivo o del cuadre guardado', async () => {
+  const { construirHistorial, diasEntre, sumarDias, totalesBanosPorDia, categoriasDelPeriodo } = await import('./historial.ts');
+  assert.deepEqual(diasEntre('2026-11-29', '2026-12-02'), ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']);
+  assert.equal(sumarDias('2026-12-31', 1), '2027-01-01');
+  const e = base();
+  const datos = { ...e, cuadres: [{ id: '2026-12-12', fecha: '2026-12-12', total_banos: 30000, banos_origen: 'manual' as const, empleado_id: 'e', creado_en: '' }] };
+  const h = construirHistorial('2026-12-10', '2026-12-14', datos, { '2026-12-14': 70000 });
+  assert.deepEqual(h.map((r) => r.fecha), ['2026-12-12', '2026-12-13', '2026-12-14']);
+  assert.equal(h[0].totalBanos, 30000); // escrito a mano ese día
+  assert.equal(h[2].diferencia, 0);
+  assert.equal(categoriasDelPeriodo(h)[0].nombre, 'Alimentos');
+  assert.deepEqual(totalesBanosPorDia([{ fechaHora: hora(9), total: 5 }, { fechaHora: '2026-12-15T03:00:00.000Z', total: 7 }]), { '2026-12-14': 12 });
+});

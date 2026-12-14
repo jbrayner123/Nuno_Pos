@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AjustesCuadre } from './AjustesCuadre';
 import { useApp } from '../../context/AppContext';
 import { Role, TurnoCaja, Empleado } from '../../types';
 import { formatCOP, formatDateConHora, formatHoraSolo, formatFechaLegible, formatDuracionTurno } from '../../utils/formatters';
@@ -434,6 +435,8 @@ export const AdminView: React.FC = () => {
                 </button>
               </form>
             </section>
+
+            <AjustesCuadre />
           </div>
           )}
 

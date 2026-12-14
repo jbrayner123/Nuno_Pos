@@ -14,6 +14,8 @@ import { AgendaView } from './components/agenda/AgendaView';
 import { ClientesView } from './components/clientes/ClientesView';
 import { FiadosView } from './components/fiados/FiadosView';
 import { AdminView } from './components/admin/AdminView';
+import { CuadreView } from './components/cuadre/CuadreView';
+import { DashboardView } from './components/cuadre/DashboardView';
 import { WindowControls } from './components/common/WindowControls';
 import { ViewTab, Producto } from './types';
 
@@ -23,6 +25,8 @@ const TAB_ORDER: ViewTab[] = [
   'agenda',
   'clientes',
   'fiados',
+  'cuadre',
+  'dashboard',
   'administracion',
 ];
 
@@ -193,6 +197,8 @@ const MainApp: React.FC = () => {
                 { id: 'agenda', label: 'Agenda', icon: 'calendar_month' },
                 { id: 'clientes', label: 'Clientes', icon: 'group' },
                 { id: 'fiados', label: 'Fiados', icon: 'payments' },
+                { id: 'cuadre', label: 'Cuadre del día', icon: 'calculate' },
+                ...(isAdmin ? [{ id: 'dashboard', label: 'Dashboard', icon: 'monitoring' }] : []),
                 { id: 'administracion', label: 'Administración', icon: 'admin_panel_settings' },
               ].map((item) => (
                 <button
@@ -251,6 +257,8 @@ const MainApp: React.FC = () => {
               {activeTab === 'agenda' && <AgendaView />}
               {activeTab === 'clientes' && <ClientesView />}
               {activeTab === 'fiados' && <FiadosView />}
+              {activeTab === 'cuadre' && <CuadreView />}
+              {activeTab === 'dashboard' && (isAdmin ? <DashboardView /> : <CuadreView />)}
               {activeTab === 'administracion' && <AdminView />}
             </motion.div>
           </AnimatePresence>

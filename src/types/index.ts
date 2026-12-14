@@ -219,6 +219,7 @@ export interface BanoDelDia {
   cliente?: string;
   tipo: string;
   hora: string; // HH:mm
+  fechaHora?: string; // ISO de la cita
   total: number; // precio + adicionales
 }
 
