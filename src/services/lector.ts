@@ -38,6 +38,28 @@ interface ApiLector {
   onEstado: (cb: (e: EstadoLector) => void) => () => void;
   onBuscar?: (buscar: (codigo: string) => Promise<ProductoParaCelular | null | undefined> | ProductoParaCelular | null | undefined) => () => void;
   onCatalogo?: (dar: () => ProductoDeLaLista[] | undefined) => () => void;
+  onVentas?: (registrar: (lista: VentaDelCelular[]) => ResultadoVentaCelular[] | undefined) => () => void;
+}
+
+/** Una venta hecha en el celular con la caja apagada. */
+export interface VentaDelCelular {
+  id: string;
+  code: string;
+  nombre: string;
+  cantidad: number;
+  precio: number;
+  metodo: 'efectivo' | 'transferencia' | 'datafono';
+  ts: number;
+}
+
+/** Lo que la caja le contesta al celular por cada venta. */
+export interface ResultadoVentaCelular {
+  id: string;
+  estado: 'registrada' | 'espera' | 'error';
+  numero?: string;
+  motivo?: string;
+  /** Entró ahora (no la había mandado antes). */
+  nueva?: boolean;
 }
 
 /** Un producto de la lista de precios que el celular guarda para usar con la caja apagada. */

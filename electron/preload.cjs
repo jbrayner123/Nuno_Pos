@@ -80,6 +80,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('lector:catalogo', handler);
       return () => ipcRenderer.removeListener('lector:catalogo', handler);
     },
+    // Ventas hechas en el celular con la caja apagada: (lista) => [{id, estado, numero?, motivo?}]
+    onVentas: (registrar) => {
+      const handler = async (_event, pedido) => {
+        let resultados;
+        try {
+          resultados = await registrar(Array.isArray(pedido?.ventas) ? pedido.ventas : []);
+        } catch {
+          resultados = undefined;
+        }
+        ipcRenderer.send('lector:respuesta', { id: pedido?.id, resultados });
+      };
+      ipcRenderer.on('lector:ventas', handler);
+      return () => ipcRenderer.removeListener('lector:ventas', handler);
+    },
   },
   voz: {
     estado: () => ipcRenderer.invoke('voz:estado'),
