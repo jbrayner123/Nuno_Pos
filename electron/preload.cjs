@@ -28,6 +28,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     subirFoto: (petId, bytes) => ipcRenderer.invoke('banos:subirFoto', petId, bytes),
     enlaceWeb: (ruta) => ipcRenderer.invoke('banos:enlaceWeb', ruta),
   },
+  voz: {
+    estado: () => ipcRenderer.invoke('voz:estado'),
+  },
   excel: {
     exportarCuadres: (libro) => ipcRenderer.invoke('excel:exportarCuadres', libro),
   },

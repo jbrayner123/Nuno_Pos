@@ -10,6 +10,7 @@ import { ResizableSplit } from '../common/ResizableSplit';
 import { avisar } from '../../utils/dialogos';
 import { usarAgendaBanos } from './usarAgendaBanos';
 import { NuevaCitaBanos, GestionCitaBanos } from './CitasBanosModales';
+import { AvatarMascota } from './banos/FotoMascota';
 import { ETIQUETA_ESTADO_BANOS, COLORES_PASTEL, sumarMinutos, type CitaVista } from '../../utils/agendaBanos';
 import { diaCerrado, festivo, motivoCerrado } from '../../utils/festivos';
 
@@ -357,7 +358,7 @@ export const AgendaView: React.FC = () => {
     const h = Number((hora || '10:00').slice(0, 2));
     const horaAbierta = h < 9 ? '09:00' : h > 16 ? '16:00' : hora || '10:00';
     if (banos.conectada) {
-      setNuevaBanos({ fecha: fechaAbierta, hora: horaAbierta });
+      setNuevaBanos({ fecha: fechaAbierta, hora: hora ? horaAbierta : '' }); // sin hora: se sugiere la próxima libre
       return;
     }
     setCitaFecha(fechaAbierta);
@@ -695,6 +696,15 @@ export const AgendaView: React.FC = () => {
                         />
                         <span className={`flex flex-col gap-0.5 pl-2.5 pr-1.5 min-w-0 ${corta ? 'py-1' : 'py-1.5'}`}>
                           <span className="flex items-center gap-1 min-w-0">
+                            {c.remoto?.foto && !corta && (
+                              <img
+                                src={c.remoto.foto}
+                                alt=""
+                                loading="lazy"
+                                className="hidden @min-[84px]:block w-5 h-5 rounded-full object-cover shrink-0 ring-2 ring-white foto-suave"
+                                onError={(e) => (e.currentTarget.style.display = 'none')}
+                              />
+                            )}
                             <span
                               className={`font-semibold text-[#0e1c2e] text-[11px] @min-[96px]:text-[12.5px] leading-tight truncate ${
                                 apagada ? 'line-through' : ''
@@ -1036,7 +1046,7 @@ export const AgendaView: React.FC = () => {
                   </div>
                 ) : (
                   <>
-                    {citasManana.map((c) => renderCitaCard(c))}
+                    {citasManana.map((c, i) => renderCitaCard(c, i))}
 
                     {/* Midday separator (AGE-02) */}
                     {citasManana.length > 0 && citasTarde.length > 0 && (
@@ -1047,7 +1057,7 @@ export const AgendaView: React.FC = () => {
                       </div>
                     )}
 
-                    {citasTarde.map((c) => renderCitaCard(c))}
+                    {citasTarde.map((c, i) => renderCitaCard(c, i))}
                   </>
                 )}
               </div>
@@ -1784,9 +1794,10 @@ export const AgendaView: React.FC = () => {
           fecha={nuevaBanos.fecha}
           hora={nuevaBanos.hora}
           servicios={banos.servicios}
+          esAdmin={isAdmin}
           onCerrar={() => setNuevaBanos(null)}
-          onGuardada={() => {
-            setSelectedDate(nuevaBanos.fecha);
+          onGuardada={(dia) => {
+            setSelectedDate(dia);
             setNuevaBanos(null);
             banos.recargar();
           }}
@@ -1803,20 +1814,27 @@ export const AgendaView: React.FC = () => {
     </div>
   );
 
-  function renderCitaCard(c: CitaVista) {
+  function renderCitaCard(c: CitaVista, i = 0) {
     return (
       <article
         key={c.id}
         onClick={() => abrirCita(c)}
         title="Toca para ver o cambiar la cita"
-        className="flex items-center gap-3 p-3 rounded-2xl bg-[#f8fafc] hover:bg-white hover:shadow-md transition-all cursor-pointer"
+        style={{ ['--i' as string]: Math.min(i, 8) } as React.CSSProperties}
+        className={`anim-subir levantar flex items-center gap-3 p-3 rounded-2xl bg-[#f8fafc] hover:bg-white hover:shadow-md transition-all cursor-pointer ${
+          c.remoto?.estado === 'cancelled' ? 'opacity-60' : ''
+        }`}
       >
-        <div
-          className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-[#0e1c2e]"
-          style={{ backgroundColor: c.color_etiqueta }}
-        >
-          <span className="material-symbols-outlined text-xl">schedule</span>
-        </div>
+        {c.remoto ? (
+          <AvatarMascota nombre={c.remoto.mascota} foto={c.remoto.foto} color={c.color_etiqueta} tam={44} className="shrink-0" />
+        ) : (
+          <div
+            className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-[#0e1c2e]"
+            style={{ backgroundColor: c.color_etiqueta }}
+          >
+            <span className="material-symbols-outlined text-xl">schedule</span>
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="font-semibold text-sm text-[#0e1c2e] truncate">{c.servicio}</p>

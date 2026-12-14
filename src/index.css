@@ -602,3 +602,44 @@ input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   .esqueleto::after { animation: none; }
 }
+
+/* ---- Animaciones suaves (Agenda de baños) ---- */
+@keyframes nuno-aparecer {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nuno-fondo {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes nuno-subir {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nuno-pop {
+  0% { opacity: 0; transform: scale(0.7); }
+  70% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes nuno-visor {
+  from { opacity: 0; transform: scale(0.75); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes nuno-pulso {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(186, 26, 26, 0.45); }
+  50% { box-shadow: 0 0 0 10px rgba(186, 26, 26, 0); }
+}
+.anim-fondo { animation: nuno-fondo 180ms ease-out both; }
+.anim-ventana { animation: nuno-aparecer 260ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+.anim-subir { animation: nuno-subir 240ms ease-out both; animation-delay: calc(var(--i, 0) * 35ms); }
+.anim-pop { animation: nuno-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.anim-visor { animation: nuno-visor 300ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.anim-pulso { animation: nuno-pulso 1.4s ease-in-out infinite; }
+.foto-suave { transition: opacity 220ms ease-out; }
+.levantar { transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
+.levantar:hover { transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  .anim-fondo, .anim-ventana, .anim-subir, .anim-pop, .anim-visor, .anim-pulso { animation: none; }
+  .foto-suave, .levantar { transition: none; }
+  .levantar:hover { transform: none; }
+}
