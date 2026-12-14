@@ -5,12 +5,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../../context/AppContext';
-import { apiLector, escribirEnCampo, repartirCodigo, type Lectura } from '../../services/lector';
+import { apiLector, escribirEnCampo, productoDelCodigo, repartirCodigo, type Lectura } from '../../services/lector';
 
 export const RepartidorLector: React.FC = () => {
-  const { setActiveTab } = useApp();
+  const { setActiveTab, productos } = useApp();
   const [suelto, setSuelto] = useState<Lectura | null>(null);
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // El celular pregunta "¿qué es este código?" para mostrar nombre y precio
+  const ultimosProductos = useRef(productos);
+  ultimosProductos.current = productos;
+  useEffect(() => {
+    const api = apiLector();
+    if (!api?.onBuscar) return;
+    return api.onBuscar((codigo) => productoDelCodigo(ultimosProductos.current, codigo));
+  }, []);
 
   useEffect(() => {
     const api = apiLector();

@@ -52,6 +52,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('lector:estado', handler);
       return () => ipcRenderer.removeListener('lector:estado', handler);
     },
+    // La caja le dice al celular qué producto es: (codigo) => {nombre, precio, stock} | null
+    onBuscar: (buscar) => {
+      const handler = async (_event, pedido) => {
+        let producto;
+        try {
+          producto = await buscar(String(pedido?.codigo ?? ''));
+        } catch {
+          producto = undefined;
+        }
+        ipcRenderer.send('lector:respuesta', { id: pedido?.id, producto });
+      };
+      ipcRenderer.on('lector:buscar', handler);
+      return () => ipcRenderer.removeListener('lector:buscar', handler);
+    },
   },
   voz: {
     estado: () => ipcRenderer.invoke('voz:estado'),

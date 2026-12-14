@@ -25,6 +25,8 @@ const TIPOS = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.ttf': 'font/ttf',
+  '.svg': 'image/svg+xml',
 };
 
 /** IPs v4 de este PC en la red (Wi-Fi, cable, punto de acceso). */
@@ -48,7 +50,7 @@ function limpiarCodigo(valor) {
   return String(valor ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CODIGO);
 }
 
-function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, relayUrl, puerto = PUERTO, carpetaViejo }) {
+function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, relayUrl, puerto = PUERTO, carpetaViejo }) {
   fs.mkdirSync(carpeta, { recursive: true });
   const archivoConfig = path.join(carpeta, 'lector.json');
 
@@ -112,6 +114,32 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, relayUrl, puerto 
   };
   const ver = () => ({ ...estado, celulares: { ...estado.celulares }, ultimos: [...estado.ultimos], secretoDelExe: !!leerConfig().secretoDelExe });
 
+  // Pregunta a la caja qué producto es. Devuelve {nombre, precio}, null (no existe)
+  // o undefined (no se sabe: la ventana no contestó a tiempo).
+  const buscar = (codigo) =>
+    new Promise((listo) => {
+      if (typeof buscarProducto !== 'function') return listo(undefined);
+      const reloj = setTimeout(() => listo(undefined), 900);
+      Promise.resolve()
+        .then(() => buscarProducto(codigo))
+        .then(
+          (p) => {
+            clearTimeout(reloj);
+            if (p === null) return listo(null);
+            if (!p || typeof p !== 'object') return listo(undefined);
+            listo({
+              nombre: String(p.nombre || '').slice(0, 80),
+              precio: Number.isFinite(Number(p.precio)) ? Number(p.precio) : 0,
+              ...(Number.isFinite(Number(p.stock)) ? { stock: Number(p.stock) } : {}),
+            });
+          },
+          () => {
+            clearTimeout(reloj);
+            listo(undefined);
+          },
+        );
+    });
+
   const recibir = (data, origen, responder) => {
     if (!data || typeof data !== 'object') return;
     if (data.type === 'PING') {
@@ -126,8 +154,19 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, relayUrl, puerto 
       } catch {
         /* la ventana no está lista */
       }
-      responder({ type: 'SCAN_ACK', code: codigo, status: 'OK' });
       avisar();
+      const id = typeof data.id === 'string' ? data.id.slice(0, 40) : undefined;
+      // La caja contesta con el nombre y el precio (si lo conoce) para que el celular lo muestre
+      buscar(codigo).then((producto) => {
+        responder({ type: 'SCAN_ACK', code: codigo, id, status: 'OK', ...(producto === undefined ? {} : { producto }) });
+      });
+    } else if (data.type === 'LOOKUP') {
+      const codigo = limpiarCodigo(data.code);
+      if (!codigo) return;
+      const id = typeof data.id === 'string' ? data.id.slice(0, 40) : undefined;
+      buscar(codigo).then((producto) => {
+        responder({ type: 'LOOKUP_RESULT', code: codigo, id, ...(producto === undefined ? {} : { producto }) });
+      });
     } else if (data.type === 'SET_SUFFIX') {
       // La app no "teclea": el código siempre llega completo
       responder({ type: 'CONFIG_SYNC', suffix: 'enter' });
@@ -488,9 +527,35 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, relayUrl, puerto 
 function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb }) {
   const enviar = (canal, dato) => {
     const v = getVentana();
-    if (v && !v.isDestroyed()) v.webContents.send(canal, dato);
+    if (v && !v.isDestroyed()) {
+      v.webContents.send(canal, dato);
+      return true;
+    }
+    return false;
   };
+  // Preguntas a la ventana "¿qué producto es este código?" (la base de datos vive allá)
+  const esperando = new Map();
+  let siguiente = 0;
+  const buscarProducto = (codigo) =>
+    new Promise((listo) => {
+      const id = ++siguiente;
+      esperando.set(id, listo);
+      if (!enviar('lector:buscar', { id, codigo })) {
+        esperando.delete(id);
+        return listo(undefined);
+      }
+      setTimeout(() => {
+        if (esperando.delete(id)) listo(undefined);
+      }, 1000);
+    });
+  ipcMain.on('lector:respuesta', (_e, r) => {
+    const listo = r && esperando.get(r.id);
+    if (!listo) return;
+    esperando.delete(r.id);
+    listo(r.producto === null ? null : r.producto && typeof r.producto === 'object' ? r.producto : undefined);
+  });
   const lector = crearLector({
+    buscarProducto,
     carpeta,
     carpetaWeb,
     carpetaViejo: process.env.APPDATA ? path.join(process.env.APPDATA, 'NUNO-Lector') : undefined,

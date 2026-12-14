@@ -132,3 +132,38 @@ test('usa el secreto del NUNO Lector .exe si ya estaba en el PC', async () => {
   assert.strictEqual((await lector.qr('internet')).texto, `https://relay.prueba/phone/${sala}?pair=nuno`);
   assert.strictEqual(lector.estado().secretoDelExe, true);
 });
+
+test('la caja le dice al celular el nombre y el precio (o que no existe)', async () => {
+  const catalogo = { 7701: { nombre: 'Dog Chow 2kg', precio: 32000, stock: 5 } };
+  let lenta = false;
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18447,
+    relayUrl: '',
+    buscarProducto: (c) => (lenta ? new Promise(() => {}) : catalogo[c] ?? null),
+  });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18447/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', (m) => r.push(JSON.parse(m.toString())));
+  await new Promise((ok) => ws.on('open', ok));
+
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7701', format: 'EAN_13', id: 'a1' }));
+  ws.send(JSON.stringify({ type: 'SCAN', code: '999', format: 'EAN_13', id: 'a2' }));
+  ws.send(JSON.stringify({ type: 'LOOKUP', code: '7701', id: 'b1' }));
+  await esperar(() => r.filter((x) => x.type === 'SCAN_ACK' || x.type === 'LOOKUP_RESULT').length === 3);
+  const ack1 = r.find((x) => x.id === 'a1');
+  assert.deepStrictEqual(ack1.producto, { nombre: 'Dog Chow 2kg', precio: 32000, stock: 5 });
+  assert.strictEqual(r.find((x) => x.id === 'a2').producto, null);
+  assert.strictEqual(r.find((x) => x.id === 'b1').type, 'LOOKUP_RESULT');
+  assert.strictEqual(r.find((x) => x.id === 'b1').producto.nombre, 'Dog Chow 2kg');
+
+  // Si la ventana no contesta, igual confirma (sin producto) para no dejar al celular esperando
+  lenta = true;
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7701', format: 'EAN_13', id: 'a3' }));
+  await esperar(() => r.some((x) => x.id === 'a3'), 3000);
+  assert.strictEqual('producto' in r.find((x) => x.id === 'a3'), false);
+  ws.close();
+  await lector.apagar();
+});

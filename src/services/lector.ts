@@ -36,7 +36,35 @@ interface ApiLector {
   reintentar: () => Promise<EstadoLector>;
   onCodigo: (cb: (l: Lectura) => void) => () => void;
   onEstado: (cb: (e: EstadoLector) => void) => () => void;
+  onBuscar?: (buscar: (codigo: string) => Promise<ProductoParaCelular | null | undefined> | ProductoParaCelular | null | undefined) => () => void;
 }
+
+/** Lo que el celular muestra del producto que escaneó. */
+export interface ProductoParaCelular {
+  nombre: string;
+  precio: number;
+  stock: number;
+}
+
+interface ProductoBuscable {
+  id: string;
+  nombre: string;
+  precio_venta: number;
+  stock_actual: number;
+  activo: boolean;
+  codigo_barras?: string | null;
+  sku?: string | null;
+}
+
+/** Busca el producto con la misma regla que la Caja (código de barras, SKU o id exactos). */
+export const productoDelCodigo = (productos: ProductoBuscable[], codigo: string): ProductoParaCelular | null => {
+  const q = codigo.trim().toLowerCase();
+  if (!q) return null;
+  const p = productos.find(
+    (x) => x.activo && ((x.codigo_barras || '').trim().toLowerCase() === q || (x.sku || '').toLowerCase() === q || x.id.toLowerCase() === q),
+  );
+  return p ? { nombre: p.nombre, precio: p.precio_venta, stock: p.stock_actual } : null;
+};
 
 export const apiLector = (): ApiLector | null => {
   const e = typeof window !== 'undefined' ? (window as { electronAPI?: { lector?: ApiLector } }).electronAPI : undefined;

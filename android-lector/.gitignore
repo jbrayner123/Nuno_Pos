@@ -1,0 +1,10 @@
+# Se genera al armar: copia de electron/lector/web
+app/src/main/assets/
+build/
+app/build/
+.gradle/
+local.properties
+*.apk
+*.keystore
+*.jks
+*.pem

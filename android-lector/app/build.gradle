@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.lanscanner.pos'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.lanscanner.pos"
+        minSdk 24
+        targetSdk 35
+        versionCode 2
+        versionName "2.0.0"
+    }
+
+    buildTypes {
+        release {
+            // Firmada con la llave de pruebas de este computador (no hay llave de tienda)
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            debuggable true
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Las pantallas del celular son las mismas que sirve la caja (electron/lector/web):
+// se copian aquí antes de armar el APK, así nunca quedan distintas.
+tasks.register('copiarPantallasDeLaCaja', Sync) {
+    from "${rootDir}/../electron/lector/web"
+    into "${projectDir}/src/main/assets"
+}
+preBuild.dependsOn 'copiarPantallasDeLaCaja'
+
+configurations.all {
+    resolutionStrategy {
+        force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
+        force 'org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22'
+        eachDependency { DependencyResolveDetails details ->
+            if (details.requested.group == 'org.jetbrains.kotlin') {
+                if (details.requested.name == 'kotlin-stdlib-jdk7' || details.requested.name == 'kotlin-stdlib-jdk8') {
+                    details.useTarget("org.jetbrains.kotlin:kotlin-stdlib:1.8.22")
+                }
+            }
+        }
+    }
+}
+
+dependencies {
+    constraints {
+        implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22") {
+            because("kotlin-stdlib-jdk7 is part of kotlin-stdlib")
+        }
+        implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22") {
+            because("kotlin-stdlib-jdk8 is part of kotlin-stdlib")
+        }
+    }
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.12.0'
+}
