@@ -225,6 +225,7 @@ export interface BanoDelDia {
   hora: string; // HH:mm
   fechaHora?: string; // ISO de la cita
   total: number; // precio + adicionales
+  base?: number; // solo el precio del baño (sin adicionales)
 }
 
 export interface Cuadre {

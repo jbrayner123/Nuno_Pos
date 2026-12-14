@@ -10,6 +10,8 @@ export interface EstadoBanos {
   error: string | null;
   banos: BanoDelDia[]; // terminados en el rango
   porDia: Record<string, number> | null; // null = sin datos en vivo
+  /** Lo mismo, pero solo el precio del baño, sin adicionales (para el Dashboard). */
+  porDiaSoloBano: Record<string, number> | null;
   recargar: () => void;
 }
 
@@ -20,6 +22,7 @@ export const usarBanos = (desde: string, hasta: string): EstadoBanos => {
   const [error, setError] = useState<string | null>(null);
   const [banos, setBanos] = useState<BanoDelDia[]>([]);
   const [porDia, setPorDia] = useState<Record<string, number> | null>(null);
+  const [porDiaSoloBano, setPorDiaSoloBano] = useState<Record<string, number> | null>(null);
   const [vuelta, setVuelta] = useState(0);
 
   useEffect(() => {
@@ -34,6 +37,7 @@ export const usarBanos = (desde: string, hasta: string): EstadoBanos => {
         if (!est.configurado) {
           setBanos([]);
           setPorDia(null);
+          setPorDiaSoloBano(null);
           return;
         }
         const res = await citasBanos(rangoDelDia(desde).desde, rangoDelDia(hasta).hasta);
@@ -42,11 +46,13 @@ export const usarBanos = (desde: string, hasta: string): EstadoBanos => {
           setError(res.error || 'No se pudieron traer los baños.');
           setBanos([]);
           setPorDia(null);
+          setPorDiaSoloBano(null);
           return;
         }
         const lista = banosTerminados(res.citas || []);
         setBanos(lista);
         setPorDia(totalesBanosPorDia(lista.map((b) => ({ fechaHora: b.fechaHora || '', total: b.total }))));
+        setPorDiaSoloBano(totalesBanosPorDia(lista.map((b) => ({ fechaHora: b.fechaHora || '', total: b.base ?? b.total }))));
       } finally {
         if (vivo) setCargando(false);
       }
@@ -57,5 +63,5 @@ export const usarBanos = (desde: string, hasta: string): EstadoBanos => {
   }, [desde, hasta, vuelta]);
 
   const recargar = useCallback(() => setVuelta((v) => v + 1), []);
-  return { cargando, configurado, error, banos, porDia, recargar };
+  return { cargando, configurado, error, banos, porDia, porDiaSoloBano, recargar };
 };

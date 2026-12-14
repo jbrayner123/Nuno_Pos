@@ -60,7 +60,16 @@ export const DashboardView: React.FC = () => {
   const suma = (fn: (r: (typeof historial)[number]) => number) => historial.reduce((a, r) => a + fn(r), 0);
   const ventasTotal = suma((r) => r.corte);
   const ganancia = useMemo(() => gananciaDe(ventas, productos, desde, hasta, devoluciones), [ventas, productos, desde, hasta, devoluciones]);
-  const banosTotal = suma((r) => r.totalBanos);
+  // En el Dashboard los baños cuentan solo el precio del baño, sin los adicionales
+  // (el Cuadre del día sí los suma, porque esa plata entra a la caja).
+  const soloBano = (r: (typeof historial)[number]) => {
+    const g = cuadres.find((c) => c.fecha === r.fecha);
+    if (g && g.banos_origen === 'manual') return r.totalBanos;
+    if (banos.porDiaSoloBano) return banos.porDiaSoloBano[r.fecha] || 0;
+    if (g && g.banos_detalle && g.banos_detalle.some((b) => b.base !== undefined)) return g.banos_detalle.reduce((a, b) => a + (b.base ?? b.total), 0);
+    return r.totalBanos;
+  };
+  const banosTotal = suma(soloBano);
   const gastosTotal = suma((r) => r.totalGastos);
   const ingreso = ventasTotal + banosTotal;
   const conDiferencia = historial.filter((r) => r.diferencia !== null);
@@ -183,7 +192,7 @@ export const DashboardView: React.FC = () => {
           dias={dias}
           series={[
             { nombre: 'Ventas de la tienda', color: COLORES_SERIE[0], valores: historial.map((r) => r.corte) },
-            { nombre: 'Baños', color: COLORES_SERIE[1], valores: historial.map((r) => r.totalBanos) },
+            { nombre: 'Baños', color: COLORES_SERIE[1], valores: historial.map(soloBano) },
           ]}
         />
       </div>
@@ -246,7 +255,7 @@ export const DashboardView: React.FC = () => {
                 <tr key={r.fecha} className="border-b border-[#eef1f6] last:border-0">
                   <td className="py-2 pr-2 font-body">{r.fecha}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.corte)}</td>
-                  <td className="py-2 pr-2 text-right">{formatCOP(r.totalBanos)}</td>
+                  <td className="py-2 pr-2 text-right">{formatCOP(soloBano(r))}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.totalGastos)}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.restante)}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.total)}</td>

@@ -161,6 +161,8 @@ test('baños: solo los terminados, precio + adicionales', () => {
     { id: '5', scheduled_at: hora(13), status: 'in_bath', price: 50000 },
   ]);
   assert.deepEqual(lista.map((b) => b.total), [48000, 35000]);
+  // El Dashboard usa solo el precio del baño, sin adicionales
+  assert.deepEqual(lista.map((b) => b.base), [40000, 35000]);
   assert.equal(lista[0].hora, '09:00');
 });
 

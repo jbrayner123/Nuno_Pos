@@ -215,7 +215,8 @@ export const banosTerminados = (citas: CitaNunoBanos[]) =>
     .filter((c) => c.status === 'done')
     .map((c) => {
       const extras = Array.isArray(c.extras) ? c.extras : [];
-      const total = Math.max(0, Number(c.price) || 0) + suma(extras.map((x) => Math.max(0, Number(x?.amount) || 0)));
+      const base = Math.max(0, Number(c.price) || 0);
+      const total = base + suma(extras.map((x) => Math.max(0, Number(x?.amount) || 0)));
       const d = new Date(c.scheduled_at);
       return {
         id: String(c.id),
@@ -225,5 +226,6 @@ export const banosTerminados = (citas: CitaNunoBanos[]) =>
         hora: Number.isNaN(d.getTime()) ? '' : `${dos(d.getHours())}:${dos(d.getMinutes())}`,
         fechaHora: c.scheduled_at,
         total: Math.round(total),
+        base: Math.round(base),
       };
     });
