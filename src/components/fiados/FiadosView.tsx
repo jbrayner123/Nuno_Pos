@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { conPuntos, soloDigitos } from '../common/formulario';
 import { useApp } from '../../context/AppContext';
+import { usarBuscadorListo } from '../../hooks/usarBuscadorListo';
 import { formatCOP, formatTelefono, formatDateConHora } from '../../utils/formatters';
 import { PinGate } from '../common/PinGate';
 import { avisar } from '../../utils/dialogos';
@@ -23,6 +24,9 @@ export const FiadosView: React.FC = () => {
   const [pinOk, setPinOk] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
+  // El cursor queda en el buscador: se escribe sin hacer clic
+  const buscarRef = useRef<HTMLInputElement>(null);
+  usarBuscadorListo(buscarRef);
   const [soloDeben, setSoloDeben] = useState(true);
   const [isFiadoModalOpen, setIsFiadoModalOpen] = useState(false);
 
@@ -271,6 +275,7 @@ export const FiadosView: React.FC = () => {
                   search
                 </span>
                 <input
+                  ref={buscarRef}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}

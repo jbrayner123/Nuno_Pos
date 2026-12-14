@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { accionDeTecla } from './atajos.ts';
+import { accionDeTecla, teclaParaBuscador } from './atajos.ts';
 
 const t = (key: string, extra: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({ key, ctrlKey: false, altKey: false, metaKey: false, ...extra });
 
@@ -28,4 +28,20 @@ test('letras y combinaciones raras no hacen nada', () => {
   assert.strictEqual(accionDeTecla(t('a'), false), null);
   assert.strictEqual(accionDeTecla(t('F1', { altKey: true }), false), null);
   assert.strictEqual(accionDeTecla(t('F3'), false), null); // F3/F4 son de toda la app
+});
+
+test('buscador listo: las letras van al buscador si no se escribe en otra casilla', () => {
+  const body = { tagName: 'BODY' } as Element;
+  const boton = { tagName: 'BUTTON' } as Element;
+  const casilla = { tagName: 'INPUT' } as Element;
+  assert.strictEqual(teclaParaBuscador(t('7'), body), true);
+  assert.strictEqual(teclaParaBuscador(t('7'), null), true);
+  assert.strictEqual(teclaParaBuscador(t('a'), boton), true);
+  assert.strictEqual(teclaParaBuscador(t('7'), casilla), false);
+  // No se roban atajos, teclas especiales ni el espacio sobre un botón
+  assert.strictEqual(teclaParaBuscador(t('F3'), body), false);
+  assert.strictEqual(teclaParaBuscador(t('Enter'), body), false);
+  assert.strictEqual(teclaParaBuscador(t('p', { ctrlKey: true }), body), false);
+  assert.strictEqual(teclaParaBuscador(t(' '), boton), false);
+  assert.strictEqual(teclaParaBuscador(t(' '), body), true);
 });

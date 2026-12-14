@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
+import { usarBuscadorListo } from '../../hooks/usarBuscadorListo';
 import { Cliente, Mascota } from '../../types';
 import { formatCOP, formatTelefono, formatDateConHora } from '../../utils/formatters';
 import { DogIcon, CatIcon, PetSpeciesIcon } from '../common/PetIcons';
@@ -35,6 +36,9 @@ export const ClientesView: React.FC = () => {
   const verFiados = isAdmin || fichaPinOk;
 
   const [searchQuery, setSearchQuery] = useState('');
+  // El cursor queda en el buscador: se escribe sin hacer clic
+  const buscarRef = useRef<HTMLInputElement>(null);
+  usarBuscadorListo(buscarRef);
   const [soloConDeuda, setSoloConDeuda] = useState(false);
 
   // Detail Drawer / Panel
@@ -363,6 +367,7 @@ export const ClientesView: React.FC = () => {
             search
           </span>
           <input
+                  ref={buscarRef}
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Producto, TipoMovimientoStock } from '../../types';
 import { formatCOP, plural } from '../../utils/formatters';
+import { usarBuscadorListo } from '../../hooks/usarBuscadorListo';
 
 interface InventarioViewProps {
   onOpenCreateProduct: () => void;
@@ -76,12 +77,17 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     return () => window.removeEventListener('keydown', handleEsc);
   }, []);
 
-  // Filtered list (without SKU search)
+  // Busca por nombre, código de barras o SKU
   const filteredProductos = productos.filter((p) => {
     // If not admin, show only active products
     if (!isAdmin && !p.activo) return false;
 
-    const matchesSearch = p.nombre.toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      p.nombre.toLowerCase().includes(q) ||
+      (p.codigo_barras || '').toLowerCase().includes(q) ||
+      (p.sku || '').toLowerCase().includes(q);
 
     const matchesCat = !selectedCategoria || p.categoria_id === selectedCategoria;
 
@@ -112,6 +118,24 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     setAdjustNote('');
   };
 
+  // Código escaneado (pistola, celular o Enter): si es exacto, se abre la ficha del producto
+  const buscarRef = useRef<HTMLInputElement>(null);
+  const abrirPorCodigo = (codigo: string) => {
+    const q = codigo.trim().toLowerCase();
+    if (!q) return;
+    setSearchTerm(codigo.trim());
+    const exacto = productos.find(
+      (p) =>
+        (isAdmin || p.activo) &&
+        ((p.codigo_barras || '').trim().toLowerCase() === q || (p.sku || '').trim().toLowerCase() === q || p.id.toLowerCase() === q),
+    );
+    if (!exacto) return;
+    // Acceso rápido: se abre de una vez el panel para sumar o sacar unidades
+    if (canAdjustStock && exacto.activo) handleOpenAdjust(exacto, '+');
+    else setDetailProduct(exacto);
+  };
+  usarBuscadorListo(buscarRef, { onCodigo: abrirPorCodigo, activo: !adjustModalProduct && !detailProduct });
+
   const handleConfirmAdjust = (e: React.FormEvent) => {
     e.preventDefault();
     if (!adjustModalProduct) return;
@@ -141,10 +165,21 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
               search
             </span>
             <input
+              ref={buscarRef}
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Busca un producto..."
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  abrirPorCodigo(searchTerm);
+                } else if (e.key === 'Escape' && searchTerm) {
+                  setSearchTerm('');
+                }
+              }}
+              placeholder="Busca por nombre o escanea el código..."
+              aria-label="Buscar producto por nombre o código"
+              data-scanner-ignore="true"
               className="w-full pl-9 pr-3 py-2 bg-[#FBFBF9] border-2 border-[#0e1c2e] neo-shadow-sm font-body text-xs focus:outline-none focus:ring-2 focus:ring-[#006a61]"
             />
           </div>
@@ -562,6 +597,8 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                           setAdjustType(t);
                           setAdjustReason(t === '+' ? 'compra' : 'merma');
                           if (t === '-' && qtyNum > stockNow) setAdjustQty(String(Math.max(1, stockNow)));
+                          // El cursor vuelve a la cantidad para escribir de una vez
+                          setTimeout(() => document.getElementById('ajuste-cantidad')?.focus(), 0);
                         }}
                         disabled={t === '-' && stockNow <= 0}
                         className={`rounded-full py-2 font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-40 ${
@@ -598,6 +635,10 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                         required
                         value={adjustQty}
                         onChange={(e) => setAdjustQty(e.target.value)}
+                        id="ajuste-cantidad"
+                        autoFocus
+                        onFocus={(e) => e.currentTarget.select()}
+                        aria-label="Cuántas unidades"
                         className="w-28 h-16 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] text-center font-display font-bold text-3xl text-[#0e1c2e] focus:outline-none focus:ring-2 focus:ring-[#86f2e4]"
                       />
                       <button

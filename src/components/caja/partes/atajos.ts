@@ -41,6 +41,19 @@ export const EVENTO_ELEGIR_CLIENTE = 'nuno:atajo-cliente';
 export const escribiendoEn = (el: Element | null) =>
   !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el as HTMLElement).isContentEditable);
 
+/** ¿Esta tecla debe ir al buscador? (solo letras/números/símbolos sueltos, sin Ctrl/Alt) */
+export const teclaParaBuscador = (
+  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
+  enfocado: Element | null,
+): boolean => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.key.length !== 1) return false; // F1, Enter, flechas, etc.
+  if (escribiendoEn(enfocado)) return false; // ya está escribiendo en otra casilla
+  // La barra espaciadora sobre un botón lo presiona: no se roba
+  if (e.key === ' ' && enfocado && enfocado.tagName !== 'BODY') return false;
+  return true;
+};
+
 /** ¿Hay alguna ventana o aviso abierto encima de la pantalla? */
 export const hayVentanaEncima = () =>
   !!document.querySelector('[data-ventana-nuno], .nuno-dialogo, .nuno-flotante') ||
