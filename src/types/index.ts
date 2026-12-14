@@ -228,6 +228,17 @@ export interface BanoDelDia {
   base?: number; // solo el precio del baño (sin adicionales)
 }
 
+/** Revisión de un pago por transferencia: si la plata llegó o no. Sin revisión = por confirmar. */
+export interface RevisionTransferencia {
+  id: string; // id del pago (venta) o del abono de fiado
+  origen: 'venta' | 'abono';
+  estado: 'confirmada' | 'no_llego';
+  nota?: string;
+  empleado_id: string;
+  empleado_nombre: string;
+  revisado_en: string;
+}
+
 export interface Cuadre {
   id: string; // = fecha
   fecha: string; // YYYY-MM-DD
@@ -275,9 +286,11 @@ export interface Configuracion {
   copias_guardar?: number; // Cuántas copias se dejan (5 si no se cambia)
   copias_ultima?: string; // Fecha y hora ISO de la última copia automática
   copias_error?: string;
+  // Las transferencias desde esta fecha se revisan (¿llegó la plata?); las de antes cuentan como confirmadas
+  transferencias_desde?: string;
 }
 
-export type ViewTab = 'inventario' | 'caja' | 'agenda' | 'clientes' | 'fiados' | 'cuadre' | 'dashboard' | 'administracion' | 'lector';
+export type ViewTab = 'inventario' | 'caja' | 'agenda' | 'clientes' | 'fiados' | 'cuadre' | 'transferencias' | 'dashboard' | 'administracion' | 'lector';
 
 // ---------- Base de datos local (SQLite en el proceso principal de Electron) ----------
 
@@ -297,7 +310,8 @@ export type TablaDB =
   | 'auditoria'
   | 'gastos'
   | 'pagos_proveedor'
-  | 'cuadres';
+  | 'cuadres'
+  | 'revisiones_transferencia';
 
 export type Operacion =
   | { tipo: 'upsert'; tabla: TablaDB; fila: object }
@@ -321,6 +335,7 @@ export interface Datos {
   gastos: Gasto[];
   pagosProveedor: PagoProveedor[];
   cuadres: Cuadre[];
+  revisionesTransferencia?: RevisionTransferencia[];
   configuracion: Partial<Configuracion> | null;
   meta: { migracion_localstorage?: string; pines_4_digitos?: string };
 }

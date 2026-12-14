@@ -4,6 +4,8 @@ import { formatCOP, plural } from '../../utils/formatters';
 import { fechaLocal, hoyLocal } from '../../utils/cuadre';
 import { categoriasDelPeriodo, construirHistorial, cuadreDelDia, sumarDias } from '../../utils/historial';
 import { usarBanos } from './usarBanos';
+import { usarTransferencias } from '../../hooks/usarTransferencias';
+import { sinConfirmarPorDia } from '../../utils/transferencias';
 import { gananciaDe } from '../../utils/ganancia';
 import { exportarCuadreExcel } from './exportar';
 import { BarrasHorizontales, COLORES_SERIE, ColumnasPorDia, Leyenda } from './Graficas';
@@ -42,7 +44,10 @@ const Kpi: React.FC<{ titulo: string; valor: string; nota?: string; icono: strin
 
 export const DashboardView: React.FC = () => {
   const app = useApp();
-  const { ventas, devoluciones, turnos, movimientosFiado, productos, categorias, gastos, pagosProveedor, cuadres, clientes, configuracion } = app;
+  const { ventas, devoluciones, turnos, movimientosFiado, productos, categorias, gastos, pagosProveedor, cuadres, clientes, configuracion, setActiveTab } = app;
+  // Transferencias: solo se suman las confirmadas (las pendientes o que no llegaron se restan)
+  const transferencias = usarTransferencias();
+  const sinConfirmar = useMemo(() => sinConfirmarPorDia(transferencias.lista), [transferencias.lista]);
   const [periodo, setPeriodo] = useState<Periodo>('30');
   const { desde, hasta } = rangoDe(periodo);
   const banos = usarBanos(desde, hasta);
@@ -58,7 +63,11 @@ export const DashboardView: React.FC = () => {
 
   const dias = historial.map((r) => r.fecha);
   const suma = (fn: (r: (typeof historial)[number]) => number) => historial.reduce((a, r) => a + fn(r), 0);
-  const ventasTotal = suma((r) => r.corte);
+  const ventasDe = (r: (typeof historial)[number]) => Math.max(0, r.corte - (sinConfirmar[r.fecha] || 0));
+  const ventasTotal = suma(ventasDe);
+  const enRango = transferencias.lista.filter((t) => t.dia >= desde && t.dia <= hasta && t.origen === 'venta');
+  const pendRango = enRango.filter((t) => t.estado === 'pendiente');
+  const noLlegoRango = enRango.filter((t) => t.estado === 'no_llego');
   const ganancia = useMemo(() => gananciaDe(ventas, productos, desde, hasta, devoluciones), [ventas, productos, desde, hasta, devoluciones]);
   // En el Dashboard los baños cuentan solo el precio del baño, sin los adicionales
   // (el Cuadre del día sí los suma, porque esa plata entra a la caja).
@@ -76,7 +85,7 @@ export const DashboardView: React.FC = () => {
   const descuadrados = conDiferencia.filter((r) => r.diferencia !== 0);
   const metodos = [
     { nombre: 'Efectivo', valor: suma((r) => r.efectivo.valor) },
-    { nombre: 'Transferencias', valor: suma((r) => r.transferencias.valor) },
+    { nombre: 'Transferencias', valor: Math.max(0, suma((r) => r.transferencias.valor - (sinConfirmar[r.fecha] || 0))) },
     { nombre: 'Datáfono', valor: suma((r) => r.datafono.valor) },
     { nombre: 'Deben (fiado)', valor: suma((r) => r.deben.valor) },
   ];
@@ -150,6 +159,35 @@ export const DashboardView: React.FC = () => {
         </div>
       )}
 
+      {(pendRango.length > 0 || noLlegoRango.length > 0) && (
+        <div role="status" className="rounded-2xl px-4 py-3 text-sm bg-[#fff4cc] text-[#5c4300] flex flex-wrap items-center gap-2">
+          <span className="material-symbols-outlined text-lg">account_balance</span>
+          <span>
+            {pendRango.length > 0 && (
+              <>
+                Faltan por confirmar <strong>{plural(pendRango.length, 'transferencia')}</strong> ({formatCOP(pendRango.reduce((a, t) => a + t.monto, 0))})
+              </>
+            )}
+            {pendRango.length > 0 && noLlegoRango.length > 0 && ' · '}
+            {noLlegoRango.length > 0 && (
+              <>
+                <strong>{plural(noLlegoRango.length, 'transferencia')}</strong> no {noLlegoRango.length === 1 ? 'llegó' : 'llegaron'} ({formatCOP(noLlegoRango.reduce((a, t) => a + t.monto, 0))})
+              </>
+            )}
+            . No están sumadas en las ventas.
+          </span>
+          {pendRango.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('transferencias')}
+              className="ml-auto h-8 px-4 rounded-full bg-[#5c4300] hover:bg-[#3d2e00] text-white text-xs font-headline font-bold cursor-pointer"
+            >
+              Revisar ahora
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         <Kpi icono="storefront" titulo="Ventas de la tienda" valor={formatCOP(ventasTotal)} nota={plural(suma((r) => r.numeroVentas), 'venta')} />
         <Kpi
@@ -191,7 +229,7 @@ export const DashboardView: React.FC = () => {
           titulo="Ingresos por día"
           dias={dias}
           series={[
-            { nombre: 'Ventas de la tienda', color: COLORES_SERIE[0], valores: historial.map((r) => r.corte) },
+            { nombre: 'Ventas de la tienda', color: COLORES_SERIE[0], valores: historial.map(ventasDe) },
             { nombre: 'Baños', color: COLORES_SERIE[1], valores: historial.map(soloBano) },
           ]}
         />
@@ -254,7 +292,7 @@ export const DashboardView: React.FC = () => {
               {[...historial].reverse().map((r) => (
                 <tr key={r.fecha} className="border-b border-[#eef1f6] last:border-0">
                   <td className="py-2 pr-2 font-body">{r.fecha}</td>
-                  <td className="py-2 pr-2 text-right">{formatCOP(r.corte)}</td>
+                  <td className="py-2 pr-2 text-right">{formatCOP(ventasDe(r))}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(soloBano(r))}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.totalGastos)}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.restante)}</td>

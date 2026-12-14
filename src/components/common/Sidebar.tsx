@@ -7,6 +7,7 @@ import nunoLogo from '../../assets/nuno-logo.png';
 import { AvatarModal } from './AvatarModal';
 import { resolveAvatarUrl } from '../../utils/avatarHelper';
 import { celularesConectados, usarEstadoLector } from '../../services/lector';
+import { usarTransferencias } from '../../hooks/usarTransferencias';
 
 interface SidebarProps {
   isCollapsed?: boolean;
@@ -45,6 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const [estadoLector] = usarEstadoLector();
   const celulares = celularesConectados(estadoLector);
+  const porRevisar = usarTransferencias().resumen.pendientes.cuantas;
 
   const isAdmin = currentUser?.rol === 'administrador';
   const brandName = isAdmin ? 'NUNO Admin' : 'NUNO Pet Shop';
@@ -66,6 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'clientes', label: 'Clientes', icon: 'group' },
     { id: 'fiados', label: 'Fiados', icon: 'payments' },
     { id: 'cuadre', label: 'Cuadre del día', icon: 'calculate' },
+    { id: 'transferencias', label: 'Transferencias', icon: 'account_balance' },
     { id: 'dashboard', label: 'Dashboard', icon: 'monitoring', adminOnly: true },
     { id: 'lector', label: 'Lector celular', icon: 'barcode_reader' },
     { id: 'administracion', label: 'Administración', icon: 'admin_panel_settings' },
@@ -206,6 +209,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 </AnimatePresence>
               </div>
+
+              {/* Transferencias que faltan por revisar */}
+              {item.id === 'transferencias' && porRevisar > 0 && (
+                <span
+                  title={`${plural(porRevisar, 'transferencia')} por revisar`}
+                  className={`bg-[#f8db42] text-[#3d2e00] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
+                >
+                  {!isCollapsed && porRevisar}
+                </span>
+              )}
 
               {/* Celulares conectados al lector */}
               {item.id === 'lector' && celulares > 0 && (

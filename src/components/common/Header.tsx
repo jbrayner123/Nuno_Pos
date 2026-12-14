@@ -49,6 +49,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
       subtitle: 'Lo que entró, lo que salió y si la caja cuadra',
       icon: 'calculate',
     },
+    transferencias: {
+      title: 'Transferencias',
+      subtitle: 'Revisa si llegó la plata de cada transferencia',
+      icon: 'account_balance',
+    },
     dashboard: {
       title: 'Dashboard',
       subtitle: 'Cómo van las ventas, los baños y los gastos',

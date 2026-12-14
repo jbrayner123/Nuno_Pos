@@ -144,6 +144,30 @@ test('versión 3: una base de la versión 2 recibe costo de venta y enlace con N
   assert.equal(d.mascotas[0].foto_url, 'https://x/y.jpg');
 });
 
+test('versión 4: una base de la versión 3 recibe la revisión de transferencias sin perder datos', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const ruta = path.join(carpetaTemporal(), 'nuno.db');
+  const vieja = new DatabaseSync(ruta);
+  for (let v = 0; v < 3; v++) {
+    vieja.exec('BEGIN');
+    vieja.exec(MIGRACIONES[v]);
+    vieja.exec(`PRAGMA user_version = ${v + 1}`);
+    vieja.exec('COMMIT');
+  }
+  vieja.prepare("INSERT INTO clientes (id, nombre_completo, telefono, activo, creado_en) VALUES ('c-1', 'Ana', '300', 1, 'x')").run();
+  vieja.close();
+
+  const db = abrirBase(ruta);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, MIGRACIONES.length);
+  assert.equal(cargarTodo(db).clientes[0].nombre_completo, 'Ana');
+  assert.deepEqual(cargarTodo(db).revisionesTransferencia, []);
+  const fila = { id: 'pag-1', origen: 'venta', estado: 'no_llego', nota: 'No aparece en Nequi', empleado_id: 'e', empleado_nombre: 'Katherin', revisado_en: '2026-12-14T15:00:00Z' };
+  assert.deepEqual(ejecutar(db, [{ tipo: 'upsert', tabla: 'revisiones_transferencia', fila }]), { ok: true });
+  assert.deepEqual(cargarTodo(db).revisionesTransferencia[0], fila);
+  assert.deepEqual(ejecutar(db, [{ tipo: 'borrar', tabla: 'revisiones_transferencia', id: 'pag-1' }]), { ok: true });
+  assert.deepEqual(cargarTodo(db).revisionesTransferencia, []);
+});
+
 test('guarda gastos, pagos a proveedor, cuadres y el conteo de apertura (JSON)', () => {
   const db = baseNueva();
   const conteo = { 50000: 2, 20000: 3 };
