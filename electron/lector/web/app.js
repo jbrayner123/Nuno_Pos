@@ -420,7 +420,7 @@ class ScannerEngine {
             this.flushPendingQueue();
             pedirLista();
           } else {
-            updateStatusBadge('connecting', 'La caja está apagada');
+            sinCaja('apagada');
           }
         } else if (data.type === 'CATALOG') {
           listaPrecios.recibirParte(data);
@@ -446,7 +446,9 @@ class ScannerEngine {
           updateStatusBadge('disconnected', 'Enlace vencido: vincula otra vez');
           this.scheduleReconnect(4000);
         } else {
-          updateStatusBadge(this.failCount > 2 ? 'disconnected' : 'connecting', this.failCount > 2 ? 'Sin conexión · reintentando' : 'Reconectando…');
+          // Sigue intentando en silencio; mientras tanto se trabaja con lo guardado
+          if (this.failCount > 2) sinCaja(this.isRelayConnection() ? 'internet' : 'apagada');
+          else updateStatusBadge('connecting', 'Conectando…');
           this.scheduleReconnect(Math.min(1000 * this.failCount, 5000));
         }
       };
@@ -479,7 +481,7 @@ class ScannerEngine {
     if (enviados) {
       historial.guardar();
       pintarTodo();
-      mostrarToast(enviados === 1 ? 'Se mandó 1 código que estaba en espera' : `Se mandaron ${enviados} códigos que estaban en espera`);
+      mostrarToast(enviados === 1 ? 'Se pasó a la caja 1 código anotado' : `Se pasaron a la caja ${enviados} códigos anotados`);
     }
   }
 
@@ -578,9 +580,9 @@ function enviarCodigo(code, format) {
     scannerEngine.pendingQueue.push(payload);
     scannerEngine.playScannerBeep();
     historial.agregar(item);
-    if (nombrePrecio) aviso(`${nombrePrecio} · en espera`, 'espera', 3200, true);
-    else if (listaPrecios.mapa.size) aviso('En espera · no está en la lista guardada', 'espera', 3000);
-    else aviso(scannerEngine.pcOnline === false ? 'En espera: la caja está apagada' : 'En espera: se manda al conectar', 'espera', 2600);
+    if (nombrePrecio) aviso(`${svgIcono('check', 16, 2.4)} ${nombrePrecio}`, 'ok', 3000, true);
+    else if (listaPrecios.mapa.size) aviso('No está en la lista guardada · quedó anotado', 'espera', 3000);
+    else aviso(`${svgIcono('check', 16, 2.4)} Leído · quedó anotado`, 'ok', 2600, true);
     scannerEngine.connectWebSocket();
   }
   pintarTodo(item.id);
@@ -863,6 +865,13 @@ function flashLaserSuccess() {
   setTimeout(() => viewfinderElem.classList.remove('exito'), 440);
 }
 
+// Sin caja la app sigue trabajando: no "espera", usa la lista de precios guardada
+function sinCaja(motivo) {
+  const conLista = listaPrecios.mapa.size > 0;
+  const base = motivo === 'internet' ? 'Sin Internet' : 'Caja apagada';
+  updateStatusBadge('sin-caja', conLista ? `${base} · con precios guardados` : base);
+}
+
 function updateStatusBadge(state, text) {
   statusBadge.dataset.estado = state;
   statusText.textContent = text;
@@ -989,7 +998,7 @@ function nombreDe(item) {
 
 function etiquetaDe(item) {
   if (item.estado === 'no') return '<span class="tag no">No existe</span>';
-  if (item.estado === 'espera') return '<span class="tag espera">En espera</span>';
+  if (item.estado === 'espera') return '<span class="tag espera">Anotado</span>';
   if (item.estado === 'enviando') return '<span class="tag enviando">Enviando</span>';
   return '';
 }
@@ -1172,9 +1181,10 @@ function actualizarVinculo() {
     estado = 'ok';
   }
   const conectado = statusBadge.dataset.estado === 'connected';
+  const apagada = statusBadge.dataset.estado === 'sin-caja';
   linkStatusText.textContent = texto;
-  linkStatus.dataset.state = estado === 'ok' && !conectado ? 'warn' : estado;
-  linkStatusTag.textContent = estado === 'none' ? 'Sin vincular' : conectado ? 'Conectado' : 'Sin conexión';
+  linkStatus.dataset.state = estado === 'ok' && !conectado ? (apagada ? 'apagada' : 'warn') : estado;
+  linkStatusTag.textContent = estado === 'none' ? 'Sin vincular' : conectado ? 'Conectado' : apagada ? 'Caja apagada' : 'Conectando…';
 }
 
 // El estado de la tarjeta sigue al de la conexión

@@ -110,7 +110,9 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     );
   };
 
+  const [abiertoPorCodigo, setAbiertoPorCodigo] = useState('');
   const handleOpenAdjust = (prod: Producto, type: '+' | '-') => {
+    setAbiertoPorCodigo('');
     setAdjustModalProduct(prod);
     setAdjustType(type);
     setAdjustQty('1');
@@ -131,7 +133,10 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     );
     if (!exacto) return;
     // Acceso rápido: se abre de una vez el panel para sumar o sacar unidades
-    if (canAdjustStock && exacto.activo) handleOpenAdjust(exacto, '+');
+    if (canAdjustStock && exacto.activo) {
+      handleOpenAdjust(exacto, '+');
+      setAbiertoPorCodigo(codigo.trim());
+    }
     else setDetailProduct(exacto);
   };
   usarBuscadorListo(buscarRef, { onCodigo: abrirPorCodigo, activo: !adjustModalProduct && !detailProduct });
@@ -562,28 +567,61 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
 
             return (
               <div className="w-full max-w-md bg-white border-[3px] border-[#0e1c2e] neo-shadow-xl flex flex-col cursor-default">
-                {/* Header */}
-                <div className={`px-6 pt-6 pb-4 flex justify-between items-start gap-3 ${isAdd ? 'bg-[#86f2e4]/25' : 'bg-[#ffdad6]/50'}`}>
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${isAdd ? 'bg-[#86f2e4] text-[#00201d]' : 'bg-[#ffdad6] text-[#ba1a1a]'}`}>
-                      <span className="material-symbols-outlined text-2xl">{isAdd ? 'add_circle' : 'remove_circle'}</span>
+                {/* Cabecera: el producto es lo principal, para saber bien cuál se está cambiando */}
+                {(() => {
+                  const cat = getCategoryInfo(adjustModalProduct.categoria_id);
+                  const codigo = adjustModalProduct.codigo_barras || adjustModalProduct.sku;
+                  return (
+                    <div className={`relative px-6 pt-5 pb-5 ${isAdd ? 'bg-[#86f2e4]/25' : 'bg-[#ffdad6]/50'}`}>
+                      <div className="flex items-center justify-between gap-3 mb-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full pl-2 pr-3 py-1 text-xs font-bold ${
+                            isAdd ? 'bg-[#86f2e4] text-[#00201d]' : 'bg-[#ffdad6] text-[#93000a]'
+                          }`}
+                        >
+                          <span className="material-symbols-outlined text-base">{isAdd ? 'add_circle' : 'remove_circle'}</span>
+                          {isAdd ? 'Agregar unidades a' : 'Sacar unidades de'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAdjustModalProduct(null)}
+                          className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center shadow-sm cursor-pointer shrink-0"
+                          title="Cerrar"
+                          aria-label="Cerrar"
+                        >
+                          <span className="material-symbols-outlined text-base">close</span>
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="w-20 h-20 rounded-2xl border-2 border-[#0e1c2e] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                          {adjustModalProduct.imagen_url ? (
+                            <img src={adjustModalProduct.imagen_url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="material-symbols-outlined text-[#006a61] text-4xl">pets</span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-display font-bold text-xl leading-tight text-[#0e1c2e] line-clamp-2" title={adjustModalProduct.nombre}>
+                            {adjustModalProduct.nombre}
+                          </h3>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#0e1c2e]/70">
+                            {codigo && <span className="font-mono">{codigo}</span>}
+                            <span className="rounded-md px-1.5 py-0.5 font-semibold text-[#0e1c2e]" style={{ background: cat.color_etiqueta }}>
+                              {cat.nombre}
+                            </span>
+                            <span className="font-mono font-semibold text-[#0e1c2e]">{formatCOP(adjustModalProduct.precio_venta)}</span>
+                          </div>
+                        </div>
+                      </div>
+                      {abiertoPorCodigo && (
+                        <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1 text-xs font-semibold text-[#006a61]">
+                          <span className="material-symbols-outlined text-sm">barcode_reader</span>
+                          Encontrado por el código <span className="font-mono">{abiertoPorCodigo}</span>
+                        </p>
+                      )}
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="font-display font-bold text-lg text-[#0e1c2e]">
-                        {isAdd ? 'Agregar unidades' : 'Sacar unidades'}
-                      </h3>
-                      <p className="text-xs text-[#0e1c2e]/60 truncate">{adjustModalProduct.nombre}</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAdjustModalProduct(null)}
-                    className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center shadow-sm cursor-pointer shrink-0"
-                    title="Cerrar"
-                  >
-                    <span className="material-symbols-outlined text-base">close</span>
-                  </button>
-                </div>
+                  );
+                })()}
 
                 <form onSubmit={handleConfirmAdjust} className="px-6 pb-6 pt-4 flex flex-col gap-5 text-sm">
                   {/* Add / remove switch (only admins can take stock out) */}

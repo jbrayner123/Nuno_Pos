@@ -115,6 +115,7 @@ input { font: inherit; color: inherit; user-select: text; -webkit-user-select: t
 .caja-chip[data-estado="connected"] small::before { background: var(--menta); }
 .caja-chip[data-estado="connecting"] small::before { background: var(--amarillo); animation: parpadeo 1s infinite; }
 .caja-chip[data-estado="disconnected"] small::before { background: #ff8a80; }
+.caja-chip[data-estado="sin-caja"] small::before { background: #c3c8d2; }
 @keyframes parpadeo { 50% { opacity: .3; } }
 
 .modo { position: absolute; top: calc(var(--safe-top) + 70px); left: 50%; transform: translateX(-50%); display: flex; background: rgba(14,28,46,.6); border-radius: 11px; padding: 3px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -191,7 +192,7 @@ input { font: inherit; color: inherit; user-select: text; -webkit-user-select: t
 .r.nuevo { animation: entra .35s ease-out; }
 .tag { white-space: nowrap; font: 700 10.5px Figtree, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; }
 .tag.no { background: var(--rojo-fondo); color: var(--rojo); }
-.tag.espera { background: #fdf1b5; color: #5c4300; }
+.tag.espera { background: #eef1f7; color: #3d4a5c; }
 .tag.enviando { background: #eef1f7; color: var(--suave); }
 .otra { white-space: nowrap; font: 600 12px Figtree, sans-serif; color: var(--verde); text-decoration: underline; padding: 6px 2px; margin: -6px 0; }
 .vacio { text-align: center; color: var(--suave); font-size: 14px; padding: 18px 0; }
