@@ -265,11 +265,18 @@ export interface AuditoriaLog {
   creado_en: string;
 }
 
+export interface AvisosTelegramConfig {
+  stock_bajo: boolean; // un producto bajó de su mínimo
+  agotado: boolean; // un producto llegó a cero
+  cierre: boolean; // resumen al cerrar la caja
+}
+
 export interface Configuracion {
   nombre_negocio: string;
   stock_minimo_defecto: number;
   plazo_devolucion_dias: number;
-  correos_alerta: string[];
+  /** Avisos por Telegram que están prendidos (si falta, todos prendidos) */
+  telegram_avisos?: AvisosTelegramConfig;
   telefono_contacto: string;
   pin_fiados?: string; // PIN cashiers must type to open Fiados (set by an admin)
   base_caja?: number; // Base con la que se abre la caja cada día (160.000 si no se cambia)

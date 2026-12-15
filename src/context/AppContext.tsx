@@ -58,6 +58,11 @@ import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
 import { avisar } from '../utils/dialogos';
 import type { VentaDelCelular, ResultadoVentaCelular } from '../services/lector';
 import { deudasSaldadasDelTurno } from '../utils/deudasSaldadas';
+import { listaTransferencias, resumenTransferencias } from '../utils/transferencias';
+import { avisosPrendidos, textoCierre, type DatosCierre } from '../utils/avisosTelegram';
+import { enviarTelegram } from '../services/telegram';
+import { leyendaCierre, tarjetaCierre } from '../utils/tarjetasTelegram';
+import { recursosTarjeta } from '../utils/recursosTarjeta';
 
 interface AppContextType {
   currentUser: Empleado | null;
@@ -1315,6 +1320,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTurnoActual(null); // Shift is now closed
     setTurnos([turnoCerrado, ...turnos.filter((t) => t.id !== turnoCerrado.id)]);
     setAuditoria((prev) => [audit, ...prev]);
+
+    // Resumen por Telegram (si está conectado). Si falla, la caja sigue normal.
+    if (avisosPrendidos(configuracion.telegram_avisos).cierre) {
+      try {
+        const porMetodo = { efectivo: 0, transferencia: 0, datafono: 0, fiado: 0 };
+        for (const v of ventasDelTurno) for (const p of v.pagos) if (p.metodo in porMetodo) porMetodo[p.metodo] += p.monto;
+        const devolucionesTurno = devoluciones.filter((d) => d.turno_id === turnoActual.id).reduce((a, d) => a + d.total, 0);
+        const pendientes = resumenTransferencias(
+          listaTransferencias({
+            ventas,
+            movimientosFiado,
+            revisiones: revisionesTransferencia,
+            desde: configuracion.transferencias_desde,
+          })
+        ).pendientes;
+        const quien = empleados.find((e) => e.id === turnoActual.empleado_id)?.nombre_completo || currentUser?.nombre_completo || 'Caja';
+        const datosCierre: DatosCierre = {
+            empleado: quien,
+            abierto_en: turnoActual.abierto_en,
+            cerrado_en: turnoCerrado.cerrado_en!,
+            ventas: ventasDelTurno.length,
+            porMetodo,
+            deudasSaldadas: deudas.total,
+            devoluciones: devolucionesTurno,
+            base: turnoActual.monto_inicial,
+            esperado: efectivoEsperado,
+            contado: efectivoContado,
+            diferencia,
+            transferenciasPorRevisar: pendientes,
+            nota: notas,
+          };
+        let html: string | null = null;
+        try {
+          html = tarjetaCierre(datosCierre, recursosTarjeta());
+        } catch {
+          html = null;
+        }
+        void enviarTelegram({ texto: textoCierre(datosCierre), leyenda: leyendaCierre(datosCierre), html });
+      } catch {
+        // un aviso que no sale no puede dañar el cierre
+      }
+    }
   };
 
   // Administration actions

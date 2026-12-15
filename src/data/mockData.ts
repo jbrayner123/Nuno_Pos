@@ -70,6 +70,6 @@ export const INITIAL_CONFIGURACION: Configuracion = {
   nombre_negocio: 'NUNO Pet Shop',
   stock_minimo_defecto: 5,
   plazo_devolucion_dias: 30,
-  correos_alerta: ['alertas@nunopetshop.com', 'admin@nunopetshop.com'],
+  telegram_avisos: { stock_bajo: true, agotado: true, cierre: true },
   telefono_contacto: '+57 300 123 4567',
 };

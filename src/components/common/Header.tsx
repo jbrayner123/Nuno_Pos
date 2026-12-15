@@ -15,6 +15,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
     turnoActual,
     stockAlerts,
     setActiveAlertModal,
+    setActiveTab,
     getTotalSaldoFiadoPendiente,
   } = useApp();
 
@@ -131,9 +132,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.93 }}
           transition={{ type: 'spring', stiffness: 400, damping: 17 }}
-          onClick={() => setActiveAlertModal('stock_bajo')}
+          onClick={() => {
+            setActiveAlertModal('stock_bajo');
+            setActiveTab('administracion');
+          }}
           className="relative bg-white hover:bg-[#fbcfe8] rounded-full p-2 sm:px-3.5 sm:py-2 shadow-sm flex items-center gap-1.5 cursor-pointer transition-colors"
-          title="Ver alertas por correo simuladas"
+          title="Ver productos con pocas unidades"
         >
           <motion.span
             animate={stockAlerts.length > 0 ? { rotate: [0, -10, 10, -10, 0] } : {}}
