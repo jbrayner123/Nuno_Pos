@@ -236,6 +236,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={(e) => {
                     e.stopPropagation();
                     setActiveAlertModal('stock_bajo');
+                    setActiveTab('administracion');
                   }}
                   title={`${plural(stockAlerts.length, 'producto')} con pocas unidades`}
                   className={`bg-[#EF4444] text-white rounded-full font-mono font-bold cursor-pointer hover:scale-110 transition-transform ${

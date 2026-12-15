@@ -8,7 +8,7 @@ import { Sidebar } from './components/common/Sidebar';
 import { Header } from './components/common/Header';
 import { TurnoModal } from './components/common/TurnoModal';
 import { usarClientesBanos } from './components/clientes/usarClientesBanos';
-import { EmailAlertModal } from './components/common/EmailAlertModal';
+import { AvisosStockTelegram } from './components/common/AvisosStockTelegram';
 import { InventarioView } from './components/inventario/InventarioView';
 import { NuevoProductoModal } from './components/inventario/NuevoProductoModal';
 import { CajaView } from './components/caja/CajaView';
@@ -345,7 +345,6 @@ const MainApp: React.FC = () => {
         }}
         productToEdit={productToEdit}
       />
-      <EmailAlertModal />
       <RepartidorLector />
     </div>
   );
@@ -355,6 +354,7 @@ export default function App() {
   return (
     <AppProvider>
       <RespondedorLector />
+      <AvisosStockTelegram />
       <MainApp />
     </AppProvider>
   );

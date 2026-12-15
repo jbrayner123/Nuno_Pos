@@ -4,6 +4,7 @@ const { pathToFileURL } = require('url');
 const { crearServicioDatos, registrarIpc } = require('./db/ipc.cjs');
 const { rutaDesdeUrl } = require('./db/imagenes.cjs');
 const { crearClienteBanos, registrarIpcBanos } = require('./banos.cjs');
+const { crearTelegram, registrarIpcTelegram, crearRenderizador } = require('./telegram.cjs');
 const { registrarIpcExcel } = require('./excel/ipc.cjs');
 const { registrarVoz } = require('./voz.cjs');
 const { registrarImpresora } = require('./impresora.cjs');
@@ -126,6 +127,15 @@ app.whenReady().then(() => {
   }
   registrarIpc({ ipcMain, dialog, getVentana: () => mainWindow, servicio: servicioDatos });
   registrarIpcBanos({ ipcMain, cliente: crearClienteBanos({ carpetaDatos, safeStorage }) });
+  registrarIpcTelegram({
+    ipcMain,
+    telegram: crearTelegram({
+      carpetaDatos,
+      safeStorage,
+      api: process.env.NUNO_TELEGRAM_API || undefined,
+      renderizar: crearRenderizador({ BrowserWindow }),
+    }),
+  });
   registrarIpcExcel({ ipcMain, dialog, getVentana: () => mainWindow });
   registrarImpresora({ ipcMain, BrowserWindow, getVentana: () => mainWindow });
   // Lector de códigos con el celular (lo que antes hacía el NUNO Lector .exe)

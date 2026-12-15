@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { textoMovimiento } from '../../utils/textoMovimiento';
 import { AjustesCuadre } from './AjustesCuadre';
+import { AjustesTelegram } from './AjustesTelegram';
+import { avisosPrendidos } from '../../utils/avisosTelegram';
 import { CopiasAutomaticas } from './CopiasAutomaticas';
 import { ReciboImpresora } from './ReciboImpresora';
 import { DetalleCierre } from './DetalleCierre';
@@ -18,6 +20,7 @@ export const AdminView: React.FC = () => {
     addEmpleado,
     toggleEmpleadoActivo,
     auditoria,
+    activeAlertModal,
     setActiveAlertModal,
     stockAlerts,
     productos,
@@ -64,6 +67,14 @@ export const AdminView: React.FC = () => {
   const [activeAdminTab, setActiveAdminTab] = useState<'operaciones' | 'cajas' | 'alertas'>('operaciones');
   const [alertSubTab, setAlertSubTab] = useState<'stock_bajo' | 'agotados' | 'plantillas'>('stock_bajo');
   const [expandedProdId, setExpandedProdId] = useState<string | null>(null);
+
+  // El botón de alertas (arriba o en el menú) abre esta pestaña
+  useEffect(() => {
+    if (!activeAlertModal) return;
+    setActiveAdminTab('alertas');
+    setAlertSubTab(activeAlertModal === 'agotado' ? 'agotados' : 'stock_bajo');
+    setActiveAlertModal(null);
+  }, [activeAlertModal, setActiveAlertModal]);
 
   // Cajas History Admin State
   const [filtroPeriodoCajas, setFiltroPeriodoCajas] = useState<'todos' | 'hoy' | 'ayer' | 'semana'>('todos');
@@ -303,14 +314,6 @@ export const AdminView: React.FC = () => {
                       >
                         <span className="material-symbols-outlined text-base">inventory_2</span>
                         Reponer en Inventario
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveAlertModal(agotado ? 'agotado' : 'stock_bajo')}
-                        className="px-4 py-2 rounded-full bg-white border border-[#e6e9f0] hover:bg-[#f5f7fb] text-sm font-semibold text-[#0e1c2e] flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <span className="material-symbols-outlined text-base">mail</span>
-                        Ver correo de aviso
                       </button>
                     </div>
                   </div>
@@ -578,7 +581,7 @@ export const AdminView: React.FC = () => {
             {([
               { id: 'stock_bajo', label: 'Quedan pocos', value: lowStockProds.length, icon: 'warning', tint: 'bg-[#fef9c3] text-[#854d0e]', ring: 'ring-[#f8db42]' },
               { id: 'agotados', label: 'Agotados', value: outOfStockProds.length, icon: 'error', tint: 'bg-[#ffdad6] text-[#ba1a1a]', ring: 'ring-[#fca5a5]' },
-              { id: 'plantillas', label: 'Correos de aviso', value: 3, icon: 'mark_email_read', tint: 'bg-[#86f2e4]/40 text-[#006a61]', ring: 'ring-[#86f2e4]' },
+              { id: 'plantillas', label: 'Avisos por Telegram', value: Object.values(avisosPrendidos(configuracion.telegram_avisos)).filter(Boolean).length, icon: 'send', tint: 'bg-[#229ED9]/15 text-[#1c7fb3]', ring: 'ring-[#229ED9]' },
             ] as const).map((s) => {
               const isActive = alertSubTab === s.id;
               return (
@@ -627,31 +630,7 @@ export const AdminView: React.FC = () => {
               </>
             ) : (
               <>
-                {cardTitle('mark_email_read', 'Correos de aviso', 'bg-[#86f2e4]/40 text-[#006a61]')}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {[
-                    { modal: 'stock_bajo' as const, title: 'Quedan pocos', desc: 'Cuando un producto baja de su mínimo.', icon: 'warning', tint: 'bg-[#fef9c3]', fg: 'text-[#854d0e]' },
-                    { modal: 'agotado' as const, title: 'Se agotó', desc: 'Cuando un producto llega a cero.', icon: 'error', tint: 'bg-[#ffdad6]', fg: 'text-[#ba1a1a]' },
-                    { modal: 'resumen_venta' as const, title: 'Ventas del día', desc: 'Resumen diario de ventas y clientes.', icon: 'insights', tint: 'bg-[#86f2e4]/40', fg: 'text-[#006a61]' },
-                  ].map((p) => (
-                    <div key={p.modal} className={`rounded-2xl p-4 flex flex-col gap-3 ${p.tint}`}>
-                      <span className={`w-10 h-10 rounded-full bg-white flex items-center justify-center ${p.fg}`}>
-                        <span className="material-symbols-outlined">{p.icon}</span>
-                      </span>
-                      <div>
-                        <h4 className="font-display font-bold text-[#0e1c2e]">{p.title}</h4>
-                        <p className="text-sm text-[#0e1c2e]/70 mt-0.5">{p.desc}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveAlertModal(p.modal)}
-                        className="mt-auto w-full py-2 rounded-full bg-white hover:bg-white/70 text-sm font-semibold text-[#0e1c2e] cursor-pointer transition-colors"
-                      >
-                        Ver ejemplo
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                <AjustesTelegram />
               </>
             )}
           </section>
