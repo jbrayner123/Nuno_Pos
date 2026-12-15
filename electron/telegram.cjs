@@ -17,15 +17,7 @@ const VIDA_CODIGO = 15 * 60 * 1000;
 
 const tokenValido = (t) => /^\d{5,15}:[A-Za-z0-9_-]{30,60}$/.test(String(t || '').trim());
 
-// renderizar(html) → Buffer con la foto (JPG) de la tarjeta. Si falta o falla, se manda solo el texto.
-const crearTelegram = ({
-  carpetaDatos,
-  safeStorage,
-  fetchFn = (...a) => globalThis.fetch(...a),
-  api = API,
-  reloj = () => Date.now(),
-  renderizar = null,
-}) => {
+const crearTelegram = ({ carpetaDatos, safeStorage, fetchFn = (...a) => globalThis.fetch(...a), api = API, reloj = () => Date.now() }) => {
   const ruta = path.join(carpetaDatos, ARCHIVO);
   // Mensajes que no salieron (sin internet): se reintentan solos
   let pendientes = [];
@@ -60,24 +52,15 @@ const crearTelegram = ({
     fs.renameSync(tmp, ruta);
   };
 
-  // foto: Buffer opcional; si viene, se manda como archivo (multipart) en el campo "photo"
-  const llamar = async (token, metodo, cuerpo, foto) => {
+  const llamar = async (token, metodo, cuerpo) => {
     let res;
     try {
-      let opciones;
-      if (foto) {
-        const form = new FormData();
-        for (const [k, v] of Object.entries(cuerpo || {})) form.append(k, typeof v === 'string' ? v : JSON.stringify(v));
-        form.append('photo', new Blob([foto], { type: 'image/jpeg' }), 'nuno.jpg');
-        opciones = { method: 'POST', body: form, signal: AbortSignal.timeout(30000) };
-      } else {
-        opciones = {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(cuerpo || {}),
-          signal: AbortSignal.timeout(15000),
-        };
-      }
+      const opciones = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cuerpo || {}),
+        signal: AbortSignal.timeout(15000),
+      };
       res = await fetchFn(`${api}/bot${token}/${metodo}`, opciones);
     } catch {
       const e = new Error('No hay conexión con Telegram. Revisa el internet.');
@@ -194,25 +177,20 @@ const crearTelegram = ({
     return { ok: true };
   };
 
-  // Manda un aviso a todas las personas conectadas. Un aviso es { texto, leyenda?, foto? }:
-  // con foto va la tarjeta y la leyenda debajo; sin foto, el texto completo.
-  const mandarAhora = async (d, aviso) => {
+  // Manda un texto (HTML de Telegram) a todas las personas conectadas.
+  const mandarAhora = async (d, texto) => {
     let enviados = 0;
     let error = null;
     let sinRed = false;
     const bloqueados = [];
     for (const c of d.chats) {
       try {
-        if (aviso.foto) {
-          await llamar(d.token, 'sendPhoto', { chat_id: String(c.id), caption: aviso.leyenda || '', parse_mode: 'HTML' }, aviso.foto);
-        } else {
-          await llamar(d.token, 'sendMessage', {
-            chat_id: Number(c.id),
-            text: aviso.texto,
-            parse_mode: 'HTML',
-            link_preview_options: { is_disabled: true },
-          });
-        }
+        await llamar(d.token, 'sendMessage', {
+          chat_id: Number(c.id),
+          text: texto,
+          parse_mode: 'HTML',
+          link_preview_options: { is_disabled: true },
+        });
         enviados++;
       } catch (e) {
         if (e.bloqueado) bloqueados.push(c.nombre);
@@ -223,41 +201,23 @@ const crearTelegram = ({
     return { enviados, error, sinRed, bloqueados };
   };
 
-  const prepararAviso = async (entrada) => {
-    const e = typeof entrada === 'string' ? { texto: entrada } : entrada || {};
-    const aviso = {
-      texto: String(e.texto || '').trim().slice(0, MAX_TEXTO),
-      leyenda: String(e.leyenda || '').trim().slice(0, 1000),
-      foto: null,
-    };
-    if (e.html && renderizar) {
-      try {
-        aviso.foto = await renderizar(String(e.html));
-      } catch {
-        aviso.foto = null; // si no se pudo dibujar, va el texto
-      }
-    }
-    return aviso;
-  };
-
-  const enviar = async (entrada) => {
+  // Si no hay internet queda guardado y se reintenta.
+  const enviar = async (textoCrudo) => {
+    const texto = String(textoCrudo || '').trim().slice(0, MAX_TEXTO);
+    if (!texto) return { ok: false, error: 'Mensaje vacío.' };
     const d = leer();
     if (!d.token) return { ok: false, error: 'Telegram no está configurado.' };
     if (!d.chats.length) return { ok: false, error: 'Nadie está conectado al bot todavía.' };
-    const aviso = await prepararAviso(entrada);
-    if (!aviso.texto && !aviso.foto) return { ok: false, error: 'Mensaje vacío.' };
     // Primero lo que quedó atrás, en orden
     await reintentar();
-    let r = await mandarAhora(d, aviso);
-    // Si Telegram no aceptó la foto (y sí hay internet), se intenta con el texto
-    if (aviso.foto && !r.enviados && !r.sinRed && aviso.texto) r = await mandarAhora(d, { ...aviso, foto: null });
+    const r = await mandarAhora(d, texto);
     if (r.sinRed) {
-      pendientes.push(aviso);
+      pendientes.push(texto);
       if (pendientes.length > MAX_PENDIENTES) pendientes = pendientes.slice(-MAX_PENDIENTES);
       return { ok: false, guardado: true, error: r.error };
     }
     return r.enviados > 0
-      ? { ok: true, enviados: r.enviados, bloqueados: r.bloqueados, conFoto: !!aviso.foto }
+      ? { ok: true, enviados: r.enviados, bloqueados: r.bloqueados }
       : { ok: false, error: r.error, bloqueados: r.bloqueados };
   };
 
@@ -291,47 +251,10 @@ const registrarIpcTelegram = ({ ipcMain, telegram }) => {
   ipcMain.handle('telegram:nuevoCodigo', () => telegram.nuevoCodigo());
   ipcMain.handle('telegram:buscarPersonas', () => telegram.buscarPersonas());
   ipcMain.handle('telegram:quitarPersona', (_e, id) => telegram.quitarPersona(String(id)));
-  ipcMain.handle('telegram:enviar', (_e, aviso) =>
-    telegram.enviar(
-      typeof aviso === 'string'
-        ? aviso
-        : { texto: String(aviso?.texto || ''), leyenda: String(aviso?.leyenda || ''), html: aviso?.html ? String(aviso.html).slice(0, 8_000_000) : '' }
-    )
-  );
+  ipcMain.handle('telegram:enviar', (_e, texto) => telegram.enviar(String(texto || '')));
   // Si se fue el internet, cada minuto se intenta mandar lo que quedó guardado
   const t = setInterval(() => telegram.reintentar().catch(() => {}), 60 * 1000);
   if (t.unref) t.unref();
 };
 
-// Dibuja la tarjeta HTML en una ventana invisible y devuelve la foto (JPG).
-const crearRenderizador = ({ BrowserWindow }) => async (html) => {
-  const os = require('node:os');
-  const archivo = path.join(os.tmpdir(), `nuno-tarjeta-${process.pid}-${Date.now()}.html`);
-  fs.writeFileSync(archivo, html, 'utf8');
-  const ANCHO = 960; // la tarjeta mide 480 y se dibuja al doble para que se vea nítida
-  const w = new BrowserWindow({
-    show: false,
-    width: ANCHO,
-    height: 600,
-    useContentSize: true,
-    webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false },
-  });
-  try {
-    await w.loadFile(archivo);
-    // Espera letras y fotos (máximo 4 segundos)
-    const alto = await w.webContents.executeJavaScript(`(async () => {
-      const fotos = [...document.images].map((i) => i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }));
-      await Promise.race([Promise.all([document.fonts.ready, ...fotos]), new Promise((r) => setTimeout(r, 4000))]);
-      return Math.ceil(document.documentElement.getBoundingClientRect().height);
-    })()`);
-    w.setContentSize(ANCHO, Math.min(4000, Math.max(200, Number(alto) || 600)));
-    await new Promise((r) => setTimeout(r, 250));
-    const imagen = await w.webContents.capturePage();
-    return imagen.toJPEG(90);
-  } finally {
-    w.destroy();
-    fs.rmSync(archivo, { force: true });
-  }
-};
-
-module.exports = { crearTelegram, registrarIpcTelegram, crearRenderizador, tokenValido };
+module.exports = { crearTelegram, registrarIpcTelegram, tokenValido };

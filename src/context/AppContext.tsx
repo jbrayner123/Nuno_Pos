@@ -61,8 +61,6 @@ import { deudasSaldadasDelTurno } from '../utils/deudasSaldadas';
 import { listaTransferencias, resumenTransferencias } from '../utils/transferencias';
 import { avisosPrendidos, textoCierre, type DatosCierre } from '../utils/avisosTelegram';
 import { enviarTelegram } from '../services/telegram';
-import { leyendaCierre, tarjetaCierre } from '../utils/tarjetasTelegram';
-import { recursosTarjeta } from '../utils/recursosTarjeta';
 
 interface AppContextType {
   currentUser: Empleado | null;
@@ -1335,6 +1333,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             desde: configuracion.transferencias_desde,
           })
         ).pendientes;
+        const unidades = new Map<string, { nombre: string; cantidad: number }>();
+        for (const v of ventasDelTurno)
+          for (const it of v.items) {
+            const u = unidades.get(it.producto_id) || { nombre: it.nombre_producto, cantidad: 0 };
+            u.cantidad += it.cantidad;
+            unidades.set(it.producto_id, u);
+          }
+        const masVendidos = [...unidades.values()].sort((a, b) => b.cantidad - a.cantidad).slice(0, 3);
         const quien = empleados.find((e) => e.id === turnoActual.empleado_id)?.nombre_completo || currentUser?.nombre_completo || 'Caja';
         const datosCierre: DatosCierre = {
             empleado: quien,
@@ -1349,15 +1355,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             contado: efectivoContado,
             diferencia,
             transferenciasPorRevisar: pendientes,
+            masVendidos,
             nota: notas,
           };
-        let html: string | null = null;
-        try {
-          html = tarjetaCierre(datosCierre, recursosTarjeta());
-        } catch {
-          html = null;
-        }
-        void enviarTelegram({ texto: textoCierre(datosCierre), leyenda: leyendaCierre(datosCierre), html });
+        void enviarTelegram(textoCierre(datosCierre));
       } catch {
         // un aviso que no sale no puede dañar el cierre
       }
