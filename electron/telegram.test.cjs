@@ -102,7 +102,7 @@ test('enviar llega a todas; sin internet se guarda y se reintenta', async () => 
   tg.enviados.length = 0;
 
   const r = await t.enviar('⚠️ Quedan pocos: Dog Chow');
-  assert.deepStrictEqual(r, { ok: true, enviados: 2, bloqueados: [], conFoto: false });
+  assert.deepStrictEqual(r, { ok: true, enviados: 2, bloqueados: [] });
 
   tg.sinRed = true;
   const caido = await t.enviar('Se agotó: Arena');
@@ -125,35 +125,3 @@ test('enviar llega a todas; sin internet se guarda y se reintenta', async () => 
   assert.strictEqual(t.estado().configurado, false);
 });
 
-test('con tarjeta va como foto con leyenda; si la foto falla, va el texto', async () => {
-  const tg = falso();
-  const dibujos = [];
-  const t = crearTelegram({
-    carpetaDatos: carpetaNueva(),
-    fetchFn: tg.fetch,
-    renderizar: async (html) => {
-      dibujos.push(html);
-      if (html.includes('ROTO')) throw new Error('no se pudo');
-      return Buffer.from('JPG-FALSO');
-    },
-  });
-  await t.guardarToken(TOKEN);
-  tg.updates.push(msg(1, 111, t.nuevoCodigo().codigo));
-  await t.buscarPersonas();
-  tg.enviados.length = 0;
-
-  const r = await t.enviar({ texto: 'texto largo', leyenda: '🧾 <b>Cierre</b>', html: '<p>tarjeta</p>' });
-  assert.strictEqual(r.conFoto, true);
-  assert.deepStrictEqual(tg.enviados[0], { chat_id: '111', caption: '🧾 <b>Cierre</b>', parse_mode: 'HTML', foto: 'JPG-FALSO', tipo: 'foto' });
-
-  // No se pudo dibujar: va el texto
-  await t.enviar({ texto: 'solo texto', leyenda: 'x', html: 'ROTO' });
-  assert.strictEqual(tg.enviados.at(-1).text, 'solo texto');
-
-  // Telegram no aceptó la foto: también va el texto
-  tg.fotoMala = true;
-  const r3 = await t.enviar({ texto: 'plan B', leyenda: 'x', html: '<p>ok</p>' });
-  assert.strictEqual(r3.ok, true);
-  assert.strictEqual(tg.enviados.at(-1).text, 'plan B');
-  assert.strictEqual(dibujos.length, 3);
-});

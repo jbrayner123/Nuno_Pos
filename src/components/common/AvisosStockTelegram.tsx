@@ -3,10 +3,8 @@
 // ajustes de inventario. Junta los cambios de unos segundos en un solo mensaje.
 import { useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { avisosPrendidos, cambiosDeStock, fotoDeStock, textoStock, type ProductoStock } from '../../utils/avisosTelegram';
+import { avisosPrendidos, cambiosDeStock, fotoDeStock, textoStock, type ProductoAviso, type ProductoStock } from '../../utils/avisosTelegram';
 import { enviarTelegram } from '../../services/telegram';
-import { leyendaStock, tarjetaStock, type ProductoTarjeta } from '../../utils/tarjetasTelegram';
-import { completa, recursosTarjeta } from '../../utils/recursosTarjeta';
 
 const ESPERA_MS = 4000;
 // Si de un golpe cambian muchísimos (por ejemplo al cargar una copia de seguridad), no es una venta: no se avisa
@@ -48,35 +46,18 @@ export const AvisosStockTelegram = () => {
       reloj.current = null;
       const pendiente = { pocos: [...cola.current.pocos.values()], agotados: [...cola.current.agotados.values()] };
       cola.current = { pocos: new Map(), agotados: new Map() };
-      const pr = prendidos.current;
-      const elegidos = { agotados: pr.agotado ? pendiente.agotados : [], pocos: pr.stock_bajo ? pendiente.pocos : [] };
-      const texto = textoStock(pendiente, pr);
-      if (!texto) return;
-      // La tarjeta usa los datos completos del producto (foto, categoría, precio)
-      const aTarjeta = (x: ProductoStock): ProductoTarjeta => {
+      // El aviso dice también categoría, precio y proveedor
+      const completar = (x: ProductoStock): ProductoAviso => {
         const p = vivos.current.productos.find((q) => q.id === x.id);
         const cat = p ? vivos.current.categorias.find((c) => c.id === p.categoria_id) : undefined;
-        return {
-          nombre: x.nombre,
-          stock: x.stock_actual,
-          minimo: x.stock_minimo,
-          precio: p?.precio_venta ?? 0,
-          imagen: completa(p?.imagen_url),
-          categoria: cat?.nombre,
-          color: cat?.color_etiqueta,
-        };
+        return { ...x, categoria: cat?.nombre, precio: p?.precio_venta, proveedor: p?.proveedor || undefined };
       };
-      let html: string | null = null;
-      try {
-        html = tarjetaStock(
-          { agotados: elegidos.agotados.map(aTarjeta), pocos: elegidos.pocos.map(aTarjeta) },
-          new Date().toISOString(),
-          recursosTarjeta()
-        );
-      } catch {
-        html = null;
-      }
-      void enviarTelegram({ texto, leyenda: leyendaStock(elegidos), html });
+      const texto = textoStock(
+        { agotados: pendiente.agotados.map(completar), pocos: pendiente.pocos.map(completar) },
+        prendidos.current,
+        new Date().toISOString()
+      );
+      if (texto) void enviarTelegram(texto);
     }, ESPERA_MS);
   }, [productos, estadoDatos]);
 

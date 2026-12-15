@@ -4,9 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { esAdmin } from '../../utils/permissions';
 import { confirmar } from '../../utils/dialogos';
-import { avisosPrendidos } from '../../utils/avisosTelegram';
-import { tarjetaStock } from '../../utils/tarjetasTelegram';
-import { recursosTarjeta, completa } from '../../utils/recursosTarjeta';
+import { avisosPrendidos, textoStock } from '../../utils/avisosTelegram';
 import {
   buscarPersonasTelegram,
   enviarTelegram,
@@ -121,31 +119,25 @@ export const AjustesTelegram: React.FC = () => {
     recargar();
   };
 
-  // Prueba: manda una tarjeta con productos reales de la tienda
+  // Prueba: un mensaje igual a los de verdad, con los productos que tienen menos unidades
   const probar = async () => {
     setOcupado('prueba');
     setMensaje(null);
     const ejemplos = [...productos].filter((p) => p.activo).sort((a, b) => a.stock_actual - b.stock_actual).slice(0, 2);
-    const aTarjeta = (p: (typeof productos)[number]) => {
-      const cat = categorias.find((c) => c.id === p.categoria_id);
-      return {
-        nombre: p.nombre,
-        stock: p.stock_actual,
-        minimo: p.stock_minimo,
-        precio: p.precio_venta,
-        imagen: completa(p.imagen_url),
-        categoria: cat?.nombre,
-        color: cat?.color_etiqueta,
-      };
-    };
-    const agotados = ejemplos.filter((p) => p.stock_actual <= 0).map(aTarjeta);
-    const pocos = ejemplos.filter((p) => p.stock_actual > 0).map(aTarjeta);
-    const html = ejemplos.length ? tarjetaStock({ agotados, pocos }, new Date().toISOString(), recursosTarjeta()) : null;
-    const r = await enviarTelegram({
-      texto: '🐾 <b>Prueba de NUNO Pet Shop</b>\nSi te llegó esto, los avisos funcionan.',
-      leyenda: '🐾 <b>Prueba de NUNO Pet Shop</b>\nAsí te van a llegar los avisos.',
-      html,
+    const completar = (p: (typeof productos)[number]) => ({
+      ...p,
+      categoria: categorias.find((c) => c.id === p.categoria_id)?.nombre,
+      precio: p.precio_venta,
+      proveedor: p.proveedor || undefined,
     });
+    const ejemplo = textoStock(
+      { agotados: ejemplos.filter((p) => p.stock_actual <= 0).map(completar), pocos: ejemplos.filter((p) => p.stock_actual > 0).map(completar) },
+      avisosPrendidos(),
+      new Date().toISOString()
+    );
+    const r = await enviarTelegram(
+      `🐾 <b>PRUEBA DE NUNO PET SHOP</b>\nSi te llegó esto, los avisos funcionan. Así se ven:${ejemplo ? `\n\n${ejemplo}` : ''}`
+    );
     setOcupado(null);
     if (r.ok) setMensaje({ ok: true, texto: `Prueba enviada a ${r.enviados} persona${r.enviados === 1 ? '' : 's'}.` });
     else if (r.guardado) setMensaje({ ok: false, texto: 'No hay internet: la prueba se manda sola cuando vuelva.' });

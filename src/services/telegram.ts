@@ -25,13 +25,6 @@ export interface RespuestaTelegram {
   bloqueados?: string[];
 }
 
-/** texto: va solo si no se pudo hacer la foto. html: la tarjeta. leyenda: lo que va debajo de la foto. */
-export interface AvisoTelegram {
-  texto: string;
-  leyenda?: string;
-  html?: string | null;
-}
-
 interface ApiTelegram {
   estado: () => Promise<EstadoTelegram>;
   guardarToken: (token: string) => Promise<RespuestaTelegram>;
@@ -39,7 +32,7 @@ interface ApiTelegram {
   nuevoCodigo: () => Promise<RespuestaTelegram>;
   buscarPersonas: () => Promise<RespuestaTelegram>;
   quitarPersona: (id: string) => Promise<RespuestaTelegram>;
-  enviar: (aviso: string | AvisoTelegram) => Promise<RespuestaTelegram>;
+  enviar: (texto: string) => Promise<RespuestaTelegram>;
 }
 
 const api = (): ApiTelegram | null => {
@@ -75,4 +68,4 @@ export const nuevoCodigoTelegram = () => seguro((a) => a.nuevoCodigo());
 export const buscarPersonasTelegram = () => seguro((a) => a.buscarPersonas());
 export const quitarPersonaTelegram = (id: string) => seguro((a) => a.quitarPersona(id));
 /** Manda el aviso a todas las personas conectadas. Nunca falla hacia afuera. */
-export const enviarTelegram = (aviso: string | AvisoTelegram) => seguro((a) => a.enviar(aviso));
+export const enviarTelegram = (texto: string) => seguro((a) => a.enviar(texto));

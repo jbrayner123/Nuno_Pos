@@ -45,29 +45,63 @@ export const fotoDeStock = (productos: ProductoStock[]) => new Map(productos.map
 /** Telegram lee los mensajes como HTML: los nombres se escapan para que no rompan el formato. */
 export const esc = (t: string) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Filas "nombre ........ $valor" alineadas (van dentro de <pre>, letra de ancho fijo). */
-const tabla = (filas: [string, string][]) => {
-  const ancho = Math.max(...filas.map(([a]) => a.length));
-  const anchoValor = Math.max(...filas.map(([, b]) => b.length));
-  return `<pre>${filas.map(([a, b]) => esc(`${a.padEnd(ancho + 2)}${b.padStart(anchoValor)}`)).join('\n')}</pre>`;
+const LINEA = '━━━━━━━━━━━━━━━━';
+
+/** Datos extra (opcionales) para que el aviso diga más que el nombre. */
+export interface ProductoAviso extends ProductoStock {
+  categoria?: string;
+  precio?: number;
+  proveedor?: string;
+}
+
+/** ▰▰▱▱▱: qué tan lleno está respecto al mínimo */
+export const barrita = (stock: number, minimo: number) => {
+  const llenas = minimo > 0 ? Math.max(1, Math.min(5, Math.round((stock / minimo) * 5))) : 1;
+  return '▰'.repeat(llenas) + '▱'.repeat(5 - llenas);
 };
 
-export const textoStock = (c: CambiosStock, prendidos: AvisosTelegramConfig): string | null => {
-  const partes: string[] = [];
-  if (prendidos.agotado && c.agotados.length) {
-    partes.push(
-      `<b>🔴 Se ${c.agotados.length > 1 ? 'agotaron' : 'agotó'}</b>\n<blockquote>${c.agotados.map((p) => esc(p.nombre)).join('\n')}</blockquote>`
+const hora = (iso: string) =>
+  new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' });
+const dia = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Bogota' });
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+const detalleProducto = (p: ProductoAviso) =>
+  [p.categoria ? esc(p.categoria) : '', p.precio ? plata(p.precio) : '', p.proveedor ? `🚚 ${esc(p.proveedor)}` : '']
+    .filter(Boolean)
+    .join(' · ');
+
+export const textoStock = (c: { pocos: ProductoAviso[]; agotados: ProductoAviso[] }, prendidos: AvisosTelegramConfig, cuando?: string): string | null => {
+  const agotados = prendidos.agotado ? c.agotados : [];
+  const pocos = prendidos.stock_bajo ? c.pocos : [];
+  if (!agotados.length && !pocos.length) return null;
+  const b: string[] = [];
+  const titulo = agotados.length && pocos.length ? 'HAY QUE REPONER' : agotados.length ? 'PRODUCTO AGOTADO' : 'QUEDAN POCAS UNIDADES';
+  b.push(`📦 <b>${titulo}</b>${cuando ? `\n<i>${mayuscula(dia(cuando))} · ${hora(cuando)}</i>` : ''}\n${LINEA}`);
+  if (agotados.length) {
+    b.push(
+      `🔴 <b>Se ${agotados.length > 1 ? `agotaron (${agotados.length})` : 'agotó'}</b>\n<blockquote>${agotados
+        .map((p) => {
+          const det = detalleProducto(p);
+          return `▸ <b>${esc(p.nombre)}</b>\n   Quedan <b>0</b> · mínimo ${p.stock_minimo}${det ? `\n   ${det}` : ''}`;
+        })
+        .join('\n\n')}</blockquote>`
     );
   }
-  if (prendidos.stock_bajo && c.pocos.length) {
-    partes.push(
-      `<b>🟡 Quedan pocos</b>\n<blockquote>${c.pocos
-        .map((p) => `${esc(p.nombre)}\n└ quedan <b>${p.stock_actual}</b> · mínimo ${p.stock_minimo}`)
-        .join('\n')}</blockquote>`
+  if (pocos.length) {
+    b.push(
+      `🟡 <b>Quedan pocos${pocos.length > 1 ? ` (${pocos.length})` : ''}</b>\n<blockquote>${pocos
+        .map((p) => {
+          const det = detalleProducto(p);
+          return `▸ <b>${esc(p.nombre)}</b>\n   ${barrita(p.stock_actual, p.stock_minimo)}  quedan <b>${p.stock_actual}</b> · mínimo ${p.stock_minimo}${
+            det ? `\n   ${det}` : ''
+          }`;
+        })
+        .join('\n\n')}</blockquote>`
     );
   }
-  if (!partes.length) return null;
-  return ['<b>📦 Aviso de inventario</b>', ...partes, '<i>👉 Revísalo en Inventario para pedir más.</i>'].join('\n\n');
+  b.push(`${LINEA}\n👉 <i>Pídelos al proveedor o revisa Inventario.</i>`);
+  return b.join('\n\n');
 };
 
 export interface DatosCierre {
@@ -83,51 +117,69 @@ export interface DatosCierre {
   contado: number;
   diferencia: number;
   transferenciasPorRevisar?: { cuantas: number; total: number };
+  masVendidos?: { nombre: string; cantidad: number }[];
   nota?: string;
 }
 
-const hora = (iso: string) =>
-  new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' });
-const dia = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Bogota' });
-
-const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const duracion = (desde: string, hasta: string) => {
+  const min = Math.max(0, Math.round((new Date(hasta).getTime() - new Date(desde).getTime()) / 60000));
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+};
 
 export const textoCierre = (d: DatosCierre): string => {
   const total = d.porMetodo.efectivo + d.porMetodo.transferencia + d.porMetodo.datafono + d.porMetodo.fiado;
   const metodos: [keyof DatosCierre['porMetodo'], string][] = [
-    ['efectivo', 'Efectivo'],
-    ['transferencia', 'Transferencia'],
-    ['datafono', 'Datáfono'],
-    ['fiado', 'Fiado'],
+    ['efectivo', '💵 Efectivo'],
+    ['transferencia', '📲 Transferencia'],
+    ['datafono', '💳 Datáfono'],
+    ['fiado', '📝 Fiado'],
   ];
-  const filasPago = metodos.filter(([k]) => d.porMetodo[k]).map(([k, n]) => [n, plata(d.porMetodo[k])] as [string, string]);
-  const b: string[] = [
-    '<b>🧾 Cierre de caja</b>',
-    `<i>${esc(mayuscula(dia(d.cerrado_en)))}\n👤 ${esc(d.empleado)} · ${hora(d.abierto_en)} → ${hora(d.cerrado_en)}</i>`,
-    `<b>💰 Vendieron ${plata(total)}</b>  ·  ${d.ventas} venta${d.ventas === 1 ? '' : 's'}` + (filasPago.length ? `\n${tabla(filasPago)}` : ''),
-  ];
+  const b: string[] = [];
+  b.push(
+    `🧾 <b>CIERRE DE CAJA</b>\n<i>${mayuscula(dia(d.cerrado_en))} · ${duracion(d.abierto_en, d.cerrado_en)} abierta</i>\n👤 ${esc(
+      d.empleado
+    )}  ·  🕗 ${hora(d.abierto_en)} → ${hora(d.cerrado_en)}\n${LINEA}`
+  );
+
+  const pagos = metodos
+    .filter(([k]) => d.porMetodo[k])
+    .map(([k, n]) => `${n}: <b>${plata(d.porMetodo[k])}</b> <i>(${Math.round((d.porMetodo[k] / Math.max(1, total)) * 100)}%)</i>`);
+  b.push(
+    `💰 <b>VENDIERON ${plata(total)}</b>\n${d.ventas} venta${d.ventas === 1 ? '' : 's'}${
+      d.ventas ? ` · promedio ${plata(total / d.ventas)}` : ''
+    }${pagos.length ? `\n<blockquote>${pagos.join('\n')}</blockquote>` : ''}`
+  );
+
+  if (d.masVendidos && d.masVendidos.length) {
+    const medallas = ['🥇', '🥈', '🥉'];
+    b.push(
+      `🏆 <b>Lo más vendido</b>\n${d.masVendidos
+        .slice(0, 3)
+        .map((p, i) => `${medallas[i]} ${esc(p.nombre)} <i>× ${p.cantidad}</i>`)
+        .join('\n')}`
+    );
+  }
+
   const extras: string[] = [];
   if (d.deudasSaldadas) extras.push(`🤝 Deudas saldadas: <b>${plata(d.deudasSaldadas)}</b>`);
   if (d.devoluciones) extras.push(`↩️ Devoluciones: <b>${plata(d.devoluciones)}</b>`);
   if (extras.length) b.push(extras.join('\n'));
+
   let resultado: string;
-  if (d.diferencia === 0) resultado = '✅ <b>Cuadró exacto</b>';
+  if (d.diferencia === 0) resultado = '✅ <b>¡Cuadró exacto!</b>';
   else if (d.diferencia > 0) resultado = `🟡 <b>Sobró ${plata(d.diferencia)}</b>`;
   else resultado = `🔴 <b>Faltó ${plata(-d.diferencia)}</b>`;
   b.push(
-    `<b>🗄 Cajón</b>\n${tabla([
-      ['Base', plata(d.base)],
-      ['Debía haber', plata(d.esperado)],
-      ['Contaron', plata(d.contado)],
-    ])}\n${resultado}`
+    `🗄 <b>CAJÓN</b>\n<blockquote>Base: ${plata(d.base)}\nDebía haber: <b>${plata(d.esperado)}</b>\nContaron: <b>${plata(d.contado)}</b></blockquote>\n${resultado}`
   );
+
   if (d.transferenciasPorRevisar && d.transferenciasPorRevisar.cuantas > 0) {
     const t = d.transferenciasPorRevisar;
-    b.push(
-      `⏳ <b>${t.cuantas} transferencia${t.cuantas > 1 ? 's' : ''} sin confirmar</b> (${plata(t.total)})\n<i>Revísalas en Transferencias.</i>`
-    );
+    b.push(`⏳ <b>${t.cuantas} transferencia${t.cuantas > 1 ? 's' : ''} sin confirmar</b> · ${plata(t.total)}\n<i>Revísalas en Transferencias.</i>`);
   }
-  if (d.nota && d.nota.trim()) b.push(`<blockquote>📝 ${esc(d.nota.trim().slice(0, 300))}</blockquote>`);
+  if (d.nota && d.nota.trim()) b.push(`📝 <b>Nota</b>\n<blockquote>${esc(d.nota.trim().slice(0, 300))}</blockquote>`);
+  b.push(`${LINEA}\n🐾 <i>NUNO Pet Shop</i>`);
   return b.join('\n\n');
 };
