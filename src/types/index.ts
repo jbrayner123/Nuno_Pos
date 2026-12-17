@@ -257,12 +257,22 @@ export interface AuditoriaLog {
   id: string;
   empleado_id: string;
   empleado_nombre: string;
-  accion: 'venta' | 'devolucion' | 'anulacion' | 'ajuste_stock' | 'apertura_caja' | 'cierre_caja' | 'abono_fiado' | 'cargo_fiado' | 'edicion_producto' | 'copia_seguridad';
+  accion: 'venta' | 'devolucion' | 'anulacion' | 'ajuste_stock' | 'apertura_caja' | 'cierre_caja' | 'abono_fiado' | 'cargo_fiado' | 'edicion_producto' | 'copia_seguridad' | 'abrir_cajon';
   entidad: string;
   entidad_id: string;
   monto?: number;
   detalle: string;
   creado_en: string;
+}
+
+export interface CajonConfig {
+  activo: boolean;
+  conexion: 'windows' | 'red'; // impresora instalada en Windows o impresora de red
+  impresora?: string; // nombre en Windows ('' = la del recibo o la predeterminada)
+  host?: string; // IP de la impresora de red
+  puerto?: number; // casi siempre 9100
+  pin?: 0 | 1; // 0 = pin 2 (normal), 1 = pin 5
+  al_cobrar_efectivo: boolean; // se abre solo al cobrar con efectivo
 }
 
 export interface AvisosTelegramConfig {
@@ -286,6 +296,8 @@ export interface Configuracion {
   direccion?: string;
   mensaje_recibo?: string; // Ej: "¡Gracias por consentir a tu mascota!"
   impresora?: string; // Nombre de la impresora en Windows ('' = preguntar cada vez)
+  /** Cajón monedero conectado a la impresora térmica (se abre con nuno-hw) */
+  cajon?: CajonConfig;
   papel_mm?: 58 | 80;
   imprimir_siempre?: boolean; // Imprime solo al terminar cada venta
   // Copias de seguridad automáticas

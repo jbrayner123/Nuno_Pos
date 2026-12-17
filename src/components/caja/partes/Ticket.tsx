@@ -162,9 +162,12 @@ export const Ticket: React.FC<{
   onNuevoCliente: () => void;
   onCobrar: () => void;
   onVentasDelDia: () => void;
-}> = ({ c, clientes, mascotas, verTelefono, saldo, cajaAbierta, aviso, onCerrarAviso, onNuevoCliente, onCobrar, onVentasDelDia }) => {
+  /** Solo si el cajón está prendido en Administración */
+  onAbrirCajon?: () => void;
+}> = ({ c, clientes, mascotas, verTelefono, saldo, cajaAbierta, aviso, onCerrarAviso, onNuevoCliente, onCobrar, onVentasDelDia, onAbrirCajon }) => {
   const { cuenta, cuentas } = c;
   const t = totalesDe(cuenta);
+  const malo = /no abrió/.test(aviso);
   const [editando, setEditando] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<'descuento' | 'domicilio' | null>(null);
   const [menu, setMenu] = useState(false);
@@ -279,15 +282,20 @@ export const Ticket: React.FC<{
             </div>
           )}
         </div>
+        {onAbrirCajon && (
+          <button type="button" onClick={onAbrirCajon} title="Abrir el cajón de la plata" aria-label="Abrir cajón" className="w-8 h-8 rounded-full bg-white hover:bg-[#fef08a] flex items-center justify-center cursor-pointer shrink-0">
+            <span className="material-symbols-outlined text-lg">inbox</span>
+          </button>
+        )}
         <button type="button" onClick={c.nueva} title="Abrir otro ticket (F6)" aria-label="Abrir otro ticket" className="w-8 h-8 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] flex items-center justify-center cursor-pointer shrink-0">
           <span className="material-symbols-outlined text-lg">add</span>
         </button>
       </div>
 
       {aviso && (
-        <div className="anim-subir shrink-0 mx-3 mt-3 rounded-2xl bg-[#dcfce7] px-3 py-2 text-[#166534] text-xs font-semibold flex items-center justify-between gap-2">
+        <div className={`anim-subir shrink-0 mx-3 mt-3 rounded-2xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 ${malo ? 'bg-[#fff4cc] text-[#5c4300]' : 'bg-[#dcfce7] text-[#166534]'}`}>
           <span className="flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-base">check_circle</span>
+            <span className="material-symbols-outlined text-base">{malo ? 'warning' : 'check_circle'}</span>
             {aviso}
           </span>
           <button type="button" onClick={onCerrarAviso} title="Cerrar aviso" className="w-6 h-6 rounded-full hover:bg-white/60 flex items-center justify-center cursor-pointer">

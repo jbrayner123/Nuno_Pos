@@ -21,6 +21,7 @@ import { usarLector } from './partes/usarLector';
 import { EVENTO_ELEGIR_CLIENTE, usarAtajosCaja, type AccionCaja } from './partes/atajos';
 import { ListaAtajos } from './partes/ListaAtajos';
 import { esComun } from './partes/tipos';
+import { cajonDe } from '../../services/cajon';
 
 type Ventanita = null | 'cobrar' | 'cliente' | 'clienteFiado' | 'comun' | 'ventas' | 'atajos';
 
@@ -63,7 +64,7 @@ const usarPanelRapidos = () => {
 };
 
 export const CajaView: React.FC = () => {
-  const { productos, categorias, clientes, mascotas, ventas, turnoActual, registrarVenta, currentUser, getStockStatus, getClienteSaldoFiado } = useApp();
+  const { productos, categorias, clientes, mascotas, ventas, turnoActual, registrarVenta, currentUser, getStockStatus, getClienteSaldoFiado, configuracion, abrirCajon } = useApp();
   const cajaAbierta = turnoActual?.estado === 'abierto';
   const esAdmin = currentUser?.rol === 'administrador';
   const c = usarCuentas();
@@ -205,12 +206,25 @@ export const CajaView: React.FC = () => {
       descuento: t.descuento,
     });
     if (!r.success || !r.venta) return r.error || 'No se pudo registrar la venta.';
+    // El cajón se abre solo si pagaron algo en efectivo y está prendido; si falla, la venta ya quedó
+    const cajon = cajonDe(configuracion);
+    if (cajon.activo && cajon.al_cobrar_efectivo && pagos.some((p) => p.metodo === 'efectivo' && p.monto > 0)) {
+      void abrirCajon('efectivo', r.venta.numero).then((x) => {
+        if (!x.success) setAviso(`Venta ${r.venta!.numero} registrada, pero el cajón no abrió: ${x.error}`);
+      });
+    }
     const enEspera = c.cuentas.find((k) => k.id !== cuenta.id && k.cart.length > 0);
     c.cerrar(cuenta.id);
     setVentana(null);
     setRecibo({ venta: r.venta, recibido: recibido || undefined });
     setAviso(enEspera ? `Venta ${r.venta.numero} lista. Sigue la Caja ${enEspera.numero}, que estaba en espera.` : `Venta ${r.venta.numero} registrada.`);
     return null;
+  };
+
+  const botonCajon = async () => {
+    if (!cajaAbierta) return pedirAbrirCaja();
+    const r = await abrirCajon('boton');
+    setAviso(r.success ? 'Cajón abierto.' : `El cajón no abrió: ${r.error}`);
   };
 
   const principal = (
@@ -255,6 +269,7 @@ export const CajaView: React.FC = () => {
           onNuevoCliente={() => setVentana('cliente')}
           onCobrar={() => setVentana('cobrar')}
           onVentasDelDia={() => setVentana('ventas')}
+          onAbrirCajon={cajonDe(configuracion).activo ? botonCajon : undefined}
         />
       </div>
     </div>

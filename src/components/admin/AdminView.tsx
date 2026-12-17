@@ -5,6 +5,7 @@ import { AjustesTelegram } from './AjustesTelegram';
 import { avisosPrendidos } from '../../utils/avisosTelegram';
 import { CopiasAutomaticas } from './CopiasAutomaticas';
 import { ReciboImpresora } from './ReciboImpresora';
+import { CajonMonedero } from './CajonMonedero';
 import { DetalleCierre } from './DetalleCierre';
 import { useApp } from '../../context/AppContext';
 import { Role, TurnoCaja, Empleado } from '../../types';
@@ -407,6 +408,7 @@ export const AdminView: React.FC = () => {
 
             <CopiasAutomaticas />
             <ReciboImpresora />
+            <CajonMonedero />
 
             {/* Fiados PIN for cashiers */}
             <section className={`${card} p-5 flex flex-col gap-4`}>

@@ -34,6 +34,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     subirFoto: (petId, bytes) => ipcRenderer.invoke('banos:subirFoto', petId, bytes),
     enlaceWeb: (ruta) => ipcRenderer.invoke('banos:enlaceWeb', ruta),
   },
+  hw: {
+    estado: () => ipcRenderer.invoke('hw:estado'),
+    impresoras: () => ipcRenderer.invoke('hw:impresoras'),
+    cajon: (opciones) => ipcRenderer.invoke('hw:cajon', opciones),
+    prueba: (opciones) => ipcRenderer.invoke('hw:prueba', opciones),
+  },
   telegram: {
     estado: () => ipcRenderer.invoke('telegram:estado'),
     guardarToken: (token) => ipcRenderer.invoke('telegram:guardarToken', token),
