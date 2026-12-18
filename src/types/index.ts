@@ -189,7 +189,10 @@ export interface TurnoCaja {
   diferencia?: number;
   notas_cierre?: string;
   estado: 'abierto' | 'cerrado';
-  conteo_apertura?: Record<string, number>; // Billetes y monedas contados al abrir: { "50000": 2, ... }
+  conteo_apertura?: Record<string, number>; // (versiones viejas) billetes y monedas contados al abrir
+  apertura_billetes?: number; // Con cuánto en billetes se abrió la caja
+  apertura_monedas?: number; // Con cuánto en monedas se abrió la caja
+  conteo_cierre?: Record<string, number>; // Billetes y monedas contados al cerrar: { "50000": 2, ... }
 }
 
 // ---------- Cuadre del día ----------

@@ -26,9 +26,12 @@ export const exportarCuadreExcel = async (p: {
   const historial = construirHistorial(p.desde, p.hasta, datos, p.banosPorDia);
   const nombreCliente = (id: string) => p.clientes.find((c) => c.id === id)?.nombre_completo || 'Cliente';
   const enPeriodo = (f: string) => f >= p.desde && f <= p.hasta;
-  const turnoDelDia = datos.turnos
-    .filter((t) => t.conteo_apertura && t.abierto_en && fechaLocal(t.abierto_en) === fecha)
-    .sort((a, b) => a.abierto_en.localeCompare(b.abierto_en))[0];
+  const turnosDelDia = datos.turnos
+    .filter((t) => t.abierto_en && fechaLocal(t.abierto_en) === fecha)
+    .sort((a, b) => a.abierto_en.localeCompare(b.abierto_en));
+  const turnoDelDia = turnosDelDia.find((t) => t.conteo_apertura);
+  const primerTurno = turnosDelDia[0];
+  const ultimoCierre = [...turnosDelDia].reverse().find((t) => t.conteo_cierre);
 
   const libro = construirLibro({
     negocio: p.negocio,
@@ -46,6 +49,9 @@ export const exportarCuadreExcel = async (p: {
           ? []
           : p.banosDelDia.map((b) => ({ mascota: b.mascota, tipo: b.tipo, hora: b.hora, total: b.total })),
       conteoApertura: turnoDelDia?.conteo_apertura,
+      aperturaBilletes: primerTurno?.apertura_billetes,
+      aperturaMonedas: primerTurno?.apertura_monedas,
+      conteoCierre: ultimoCierre?.conteo_cierre,
       banosOrigen: p.guardado?.banos_origen === 'manual' || !p.banosPorDia ? 'manual' : 'nuno-banos',
     },
     periodoTexto: p.desde === p.hasta ? fechaTexto(p.desde) : `del ${fechaTexto(p.desde)} al ${fechaTexto(p.hasta)}`,

@@ -82,7 +82,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
   })();
 
   return (
-    <header className="sticky top-0 z-30 bg-[#f5f6fa]/90 backdrop-blur-md border-b border-[#ecedf2] pl-4 pr-32 sm:pr-36 md:pl-7 md:pr-40 h-[76px] md:h-[86px] flex items-center justify-between gap-3 font-body">
+    <header className="sticky top-0 z-30 shrink-0 bg-[#f5f6fa]/90 backdrop-blur-md border-b border-[#ecedf2] pl-4 pr-32 sm:pr-36 md:pl-7 md:pr-40 h-[76px] md:h-[86px] flex items-center justify-between gap-3 font-body">
       {/* Mobile toggle & Title */}
       <div className="flex items-center gap-3 min-w-0">
         <button

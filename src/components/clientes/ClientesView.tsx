@@ -44,19 +44,29 @@ export const ClientesView: React.FC = () => {
   // Detail Drawer / Panel
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
   const listaRef = useRef<HTMLElement>(null);
+  const [activeDossierTab, setActiveDossierTab] = useState<
+    'resumen' | 'mascotas' | 'citas' | 'compras' | 'fiados'
+  >('resumen');
   useEffect(() => {
     try {
       const id = sessionStorage.getItem('nuno_open_cliente_id');
       if (!id) return;
       sessionStorage.removeItem('nuno_open_cliente_id');
       const c = clientes.find((x) => x.id === id);
-      if (c) setSelectedCliente(c);
+      if (!c) return;
+      setSelectedCliente(c);
+      setActiveDossierTab('fiados');
+      // La ficha sale junto a su fila: se baja hasta ella (puede estar muy abajo en la lista)
+      let intentos = 0;
+      const bajar = () => {
+        const fila = document.querySelector<HTMLElement>(`[data-fila="${CSS.escape(c.id)}"]`);
+        if (fila) fila.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else if (intentos++ < 20) setTimeout(bajar, 100);
+      };
+      setTimeout(bajar, 350);
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [activeDossierTab, setActiveDossierTab] = useState<
-    'resumen' | 'mascotas' | 'citas' | 'compras' | 'fiados'
-  >('resumen');
 
   // Interface for pets in client form
   interface FormMascota {
@@ -444,7 +454,7 @@ export const ClientesView: React.FC = () => {
                       key={c.id}
                       data-fila={c.id}
                       onClick={() => setSelectedCliente(c)}
-                      className={`relative rounded-[30px] px-4 py-3.5 flex items-center gap-4 cursor-pointer transition-colors ${
+                      className={`relative scroll-mt-28 rounded-[30px] px-4 py-3.5 flex items-center gap-4 cursor-pointer transition-colors ${
                         isSelected ? 'bg-[#a6dcd4]' : 'bg-white hover:bg-[#fbfbfd]'
                       }`}
                     >

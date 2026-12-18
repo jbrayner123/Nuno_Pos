@@ -127,8 +127,8 @@ interface AppContextType {
 
   turnoActual: TurnoCaja | null;
   turnos: TurnoCaja[];
-  abrirTurno: (montoInicial?: number, conteo?: Record<string, number>) => void;
-  cerrarTurno: (efectivoContado: number, notas?: string) => void;
+  abrirTurno: (montoInicial?: number, partes?: { billetes: number; monedas: number }) => void;
+  cerrarTurno: (efectivoContado: number, notas?: string, conteo?: Record<string, number>) => void;
 
   movimientosFiado: MovimientoFiado[];
   registrarAbonoFiado: (
@@ -1223,7 +1223,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Open & Close Cash Shift
-  const abrirTurno = (montoInicial?: number, conteo?: Record<string, number>) => {
+  const abrirTurno = (montoInicial?: number, partes?: { billetes: number; monedas: number }) => {
     // Sort closed shifts by closed date descending to guarantee the most recent closed shift
     const cerrados = turnos
       .filter((t) => t.estado === 'cerrado' && t.efectivo_contado !== undefined)
@@ -1250,7 +1250,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       abierto_en: ahora(),
       monto_inicial: monto,
       estado: 'abierto',
-      ...(conteo && Object.keys(conteo).length > 0 ? { conteo_apertura: conteo } : {}),
+      ...(partes ? { apertura_billetes: partes.billetes, apertura_monedas: partes.monedas } : {}),
     };
 
     // Cualquier turno que siguiera abierto queda cerrado
@@ -1264,7 +1264,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         entidad: 'cierres_caja',
         entidad_id: nuevoTurno.id,
         monto: monto,
-        detalle: `Apertura de turno ${idTurno} con base de $${monto.toLocaleString('es-CO')}${conteo && Object.keys(conteo).length > 0 ? ' (contada por billetes y monedas)' : ''}`,
+        detalle: `Apertura de turno ${idTurno} con base de $${monto.toLocaleString('es-CO')}${partes ? ` (billetes $${partes.billetes.toLocaleString('es-CO')}, monedas $${partes.monedas.toLocaleString('es-CO')})` : ''}`,
       }),
       empleado_id: currentUser?.id || 'emp-1',
     };
@@ -1277,7 +1277,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuditoria((prev) => [audit, ...prev]);
   };
 
-  const cerrarTurno = (efectivoContado: number, notas?: string) => {
+  const cerrarTurno = (efectivoContado: number, notas?: string, conteo?: Record<string, number>) => {
     if (!turnoActual) return;
 
     // Calculate expected cash: initial + cash sales - cash refunds
@@ -1302,6 +1302,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       efectivo_contado: efectivoContado,
       diferencia,
       notas_cierre: notas,
+      ...(conteo && Object.keys(conteo).length > 0 ? { conteo_cierre: conteo } : {}),
       estado: 'cerrado',
     };
 

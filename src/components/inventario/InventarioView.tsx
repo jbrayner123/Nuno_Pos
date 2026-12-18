@@ -6,6 +6,7 @@ import { usarBuscadorListo } from '../../hooks/usarBuscadorListo';
 import { pinCorrecto } from '../../utils/pin';
 import { guardarBloqueo, leerBloqueo, quedan, registrarFallo, reiniciarBloqueo, segundosQueFaltan, textoEspera } from '../../utils/bloqueoPin';
 import { Ventana } from '../common/formulario';
+import { AjustarStock } from './AjustarStock';
 
 /** Pide el PIN de la administradora que está en la caja para mostrar lo que vale el inventario. */
 const PedirPinValor: React.FC<{ pinGuardado?: string; onBien: () => void; onCerrar: () => void }> = ({ pinGuardado, onBien, onCerrar }) => {
@@ -472,252 +473,24 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
         )}
       </div>
 
-      {/* ADJUST STOCK MODAL (INV-05) */}
+      {/* Agregar o sacar unidades */}
       {adjustModalProduct && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAdjustModalProduct(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/60 backdrop-blur-sm p-4 cursor-pointer"
-        >
-          {(() => {
-            const isAdd = adjustType === '+';
-            const stockNow = adjustModalProduct.stock_actual;
-            const qtyNum = Math.max(0, parseInt(adjustQty, 10) || 0);
-            const maxQty = isAdd ? 9999 : stockNow;
-            const stockAfter = isAdd ? stockNow + qtyNum : Math.max(0, stockNow - qtyNum);
-            const setQty = (n: number) => setAdjustQty(String(Math.min(maxQty, Math.max(1, n))));
-            const reasons: { id: TipoMovimientoStock; label: string; hint: string; icon: string }[] = isAdd
-              ? [
-                  { id: 'compra', label: 'Llegó mercancía', hint: 'Compra al proveedor', icon: 'local_shipping' },
-                  { id: 'conteo', label: 'Conté y había más', hint: 'Sobraban unidades', icon: 'fact_check' },
-                  { id: 'ajuste', label: 'Corrección', hint: 'Arreglar un error', icon: 'tune' },
-                ]
-              : [
-                  { id: 'merma', label: 'Se dañó o venció', hint: 'Ya no se puede vender', icon: 'heart_broken' },
-                  { id: 'conteo', label: 'Conté y había menos', hint: 'Faltaban unidades', icon: 'fact_check' },
-                  { id: 'ajuste', label: 'Corrección', hint: 'Arreglar un error', icon: 'tune' },
-                ];
-
-            return (
-              <div className="w-full max-w-md bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl flex flex-col cursor-default">
-                {/* Cabecera: el producto es lo principal, para saber bien cuál se está cambiando */}
-                {(() => {
-                  const cat = getCategoryInfo(adjustModalProduct.categoria_id);
-                  const codigo = adjustModalProduct.codigo_barras || adjustModalProduct.sku;
-                  return (
-                    <div className={`relative px-6 pt-5 pb-5 ${isAdd ? 'bg-[#a6dcd4]/25' : 'bg-[#ffdad6]/50'}`}>
-                      <div className="flex items-center justify-between gap-3 mb-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full pl-2 pr-3 py-1 text-xs font-bold ${
-                            isAdd ? 'bg-[#a6dcd4] text-[#1c1c1e]' : 'bg-[#ffdad6] text-[#93000a]'
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-base">{isAdd ? 'add_circle' : 'remove_circle'}</span>
-                          {isAdd ? 'Agregar unidades a' : 'Sacar unidades de'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setAdjustModalProduct(null)}
-                          className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#1c1c1e] flex items-center justify-center shadow-sm cursor-pointer shrink-0"
-                          title="Cerrar"
-                          aria-label="Cerrar"
-                        >
-                          <span className="material-symbols-outlined text-base">close</span>
-                        </button>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <div className="w-20 h-20 rounded-2xl border-2 border-[#1c1c1e] bg-white overflow-hidden shrink-0 flex items-center justify-center">
-                          {adjustModalProduct.imagen_url ? (
-                            <img src={adjustModalProduct.imagen_url} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="material-symbols-outlined text-[#2f7d7d] text-4xl">pets</span>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-display font-bold text-xl leading-tight text-[#1c1c1e] line-clamp-2" title={adjustModalProduct.nombre}>
-                            {adjustModalProduct.nombre}
-                          </h3>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#1c1c1e]/70">
-                            {codigo && <span className="font-mono">{codigo}</span>}
-                            <span className="rounded-md px-1.5 py-0.5 font-semibold text-[#1c1c1e]" style={{ background: cat.color_etiqueta }}>
-                              {cat.nombre}
-                            </span>
-                            <span className="font-mono font-semibold text-[#1c1c1e]">{formatCOP(adjustModalProduct.precio_venta)}</span>
-                          </div>
-                        </div>
-                      </div>
-                      {abiertoPorCodigo && (
-                        <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1 text-xs font-semibold text-[#2f7d7d]">
-                          <span className="material-symbols-outlined text-sm">barcode_reader</span>
-                          Encontrado por el código <span className="font-mono">{abiertoPorCodigo}</span>
-                        </p>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                <form onSubmit={handleConfirmAdjust} className="px-6 pb-6 pt-4 flex flex-col gap-5 text-sm">
-                  {/* Add / remove switch (only admins can take stock out) */}
-                  {isAdmin && (
-                  <div className="grid grid-cols-2 gap-1 p-1 bg-[#f5f6fa] rounded-full">
-                    {(['+', '-'] as const).map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => {
-                          setAdjustType(t);
-                          setAdjustReason(t === '+' ? 'compra' : 'merma');
-                          if (t === '-' && qtyNum > stockNow) setAdjustQty(String(Math.max(1, stockNow)));
-                          // El cursor vuelve a la cantidad para escribir de una vez
-                          setTimeout(() => document.getElementById('ajuste-cantidad')?.focus(), 0);
-                        }}
-                        disabled={t === '-' && stockNow <= 0}
-                        className={`rounded-full py-2 font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-40 ${
-                          adjustType === t
-                            ? t === '+'
-                              ? 'bg-white text-[#2f7d7d] shadow-sm'
-                              : 'bg-white text-[#d9534f] shadow-sm'
-                            : 'text-gray-500 hover:text-[#1c1c1e]'
-                        }`}
-                      >
-                        <span className="material-symbols-outlined text-base">{t === '+' ? 'add' : 'remove'}</span>
-                        {t === '+' ? 'Agregar' : 'Sacar'}
-                      </button>
-                    ))}
-                  </div>
-                  )}
-
-                  {/* Quantity stepper */}
-                  <div className="flex flex-col items-center gap-3">
-                    <span className="text-xs font-semibold text-gray-500">¿Cuántas unidades?</span>
-                    <div className="flex items-center gap-4">
-                      <button
-                        type="button"
-                        onClick={() => setQty(qtyNum - 1)}
-                        className="w-12 h-12 rounded-full bg-[#f5f6fa] hover:bg-[#ffdad6] text-[#1c1c1e] flex items-center justify-center cursor-pointer"
-                        title="Una menos"
-                      >
-                        <span className="material-symbols-outlined">remove</span>
-                      </button>
-                      <input
-                        type="number"
-                        min="1"
-                        max={maxQty}
-                        required
-                        value={adjustQty}
-                        onChange={(e) => setAdjustQty(e.target.value)}
-                        id="ajuste-cantidad"
-                        autoFocus
-                        onFocus={(e) => e.currentTarget.select()}
-                        aria-label="Cuántas unidades"
-                        className="w-28 h-16 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] text-center font-display font-bold text-3xl text-[#1c1c1e] focus:outline-none focus:ring-2 focus:ring-[#a6dcd4]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setQty(qtyNum + 1)}
-                        disabled={!isAdd && qtyNum >= stockNow}
-                        className="w-12 h-12 rounded-full bg-[#f5f6fa] hover:bg-[#a6dcd4] text-[#1c1c1e] flex items-center justify-center cursor-pointer disabled:opacity-40"
-                        title="Una más"
-                      >
-                        <span className="material-symbols-outlined">add</span>
-                      </button>
-                    </div>
-                    {isAdd && (
-                      <div className="flex gap-2">
-                        {[5, 10, 20].map((n) => (
-                          <button
-                            key={n}
-                            type="button"
-                            onClick={() => setQty(n)}
-                            className="rounded-full px-3 py-1 text-xs font-semibold bg-[#f2f3f8] hover:bg-[#a6dcd4]/50 text-[#1c1c1e] cursor-pointer"
-                          >
-                            {n}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Live preview */}
-                  <div className="flex items-center justify-center gap-3 rounded-2xl bg-[#f5f6fa] py-3 px-4">
-                    <div className="text-center">
-                      <span className="block text-[11px] text-gray-500">Ahora tienes</span>
-                      <strong className="font-display text-xl text-[#1c1c1e]">{stockNow}</strong>
-                    </div>
-                    <span className="material-symbols-outlined text-gray-400">arrow_forward</span>
-                    <div className="text-center">
-                      <span className="block text-[11px] text-gray-500">Te quedarán</span>
-                      <strong className={`font-display text-xl ${isAdd ? 'text-[#2f7d7d]' : 'text-[#d9534f]'}`}>
-                        {stockAfter}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {/* Reason as chips (no native select) */}
-                  <div className="flex flex-col gap-2">
-                    <span className="text-xs font-semibold text-gray-500">¿Por qué?</span>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {reasons.map((r) => {
-                        const isSel = adjustReason === r.id;
-                        return (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => setAdjustReason(r.id)}
-                            className={`rounded-2xl p-3 text-left flex sm:flex-col items-center sm:items-start gap-2 cursor-pointer transition-all border ${
-                              isSel
-                                ? 'bg-[#a6dcd4]/30 border-[#a6dcd4] shadow-sm'
-                                : 'bg-white border-[#ecedf2] hover:bg-[#f5f6fa]'
-                            }`}
-                          >
-                            <span className={`material-symbols-outlined text-xl ${isSel ? 'text-[#2f7d7d]' : 'text-gray-400'}`}>
-                              {r.icon}
-                            </span>
-                            <span>
-                              <span className="block text-xs font-semibold text-[#1c1c1e] leading-tight">{r.label}</span>
-                              <span className="block text-[11px] text-gray-500 leading-tight mt-0.5">{r.hint}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Note */}
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-semibold text-gray-500">Nota (opcional)</span>
-                    <textarea
-                      rows={2}
-                      value={adjustNote}
-                      onChange={(e) => setAdjustNote(e.target.value)}
-                      placeholder="Ej: factura 123, lote vencido..."
-                      className="w-full rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#a6dcd4]"
-                    />
-                  </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAdjustModalProduct(null)}
-                      className="px-5 py-3 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] font-semibold cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="submit"
-                      className={`flex-1 py-3 rounded-full text-white font-semibold shadow-md cursor-pointer transition-colors ${
-                        isAdd ? 'bg-[#1c1c1e] hover:bg-[#3a3a3e]' : 'bg-[#d9534f] hover:bg-[#93000a]'
-                      }`}
-                    >
-                      {isAdd ? `Agregar ${qtyNum || ''} al stock` : `Sacar ${qtyNum || ''} del stock`}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            );
-          })()}
-        </div>
+        <AjustarStock
+          producto={adjustModalProduct}
+          categoria={getCategoryInfo(adjustModalProduct.categoria_id)}
+          puedeSacar={isAdmin}
+          tipo={adjustType}
+          onTipo={setAdjustType}
+          cantidad={adjustQty}
+          onCantidad={setAdjustQty}
+          motivo={adjustReason}
+          onMotivo={setAdjustReason}
+          nota={adjustNote}
+          onNota={setAdjustNote}
+          porCodigo={abiertoPorCodigo}
+          onCerrar={() => setAdjustModalProduct(null)}
+          onGuardar={handleConfirmAdjust}
+        />
       )}
 
       {/* PRODUCT DETAIL MODAL */}

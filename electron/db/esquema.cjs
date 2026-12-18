@@ -42,9 +42,10 @@ const TABLAS = {
     columnas: [
       'id', 'empleado_id', 'abierto_en', 'cerrado_en', 'monto_inicial', 'efectivo_esperado',
       'efectivo_contado', 'diferencia', 'notas_cierre', 'estado', 'conteo_apertura',
+      'apertura_billetes', 'apertura_monedas', 'conteo_cierre',
     ],
     booleanas: [],
-    json: ['conteo_apertura'],
+    json: ['conteo_apertura', 'conteo_cierre'],
   },
   ventas: {
     columnas: [
@@ -127,13 +128,18 @@ const COLUMNAS_V3 = {
   mascotas: ['banos_id', 'foto_url'],
 };
 
+// Versión 5: la caja se abre diciendo billetes y monedas; los billetes se cuentan al cerrar
+const COLUMNAS_V5 = {
+  turnos_caja: ['apertura_billetes', 'apertura_monedas', 'conteo_cierre'],
+};
+
 // Columnas comunes para la futura sincronización con la nube (Fase 2)
 const COLUMNAS_SYNC = 'actualizado_en TEXT, sincronizado INTEGER NOT NULL DEFAULT 0';
 
 const crearTabla = (nombre) => {
   const t = TABLAS[nombre];
   const pk = t.pk || 'id';
-  const nuevas = [...(COLUMNAS_NUEVAS[nombre] || []), ...(COLUMNAS_V3[nombre] || [])];
+  const nuevas = [...(COLUMNAS_NUEVAS[nombre] || []), ...(COLUMNAS_V3[nombre] || []), ...(COLUMNAS_V5[nombre] || [])];
   const cols = t.columnas
     .filter((c) => TABLAS_V2.includes(nombre) || TABLAS_V4.includes(nombre) || !nuevas.includes(c))
     .map((c) => (c === pk ? `${c} TEXT PRIMARY KEY` : `${c}`));
@@ -171,6 +177,7 @@ const MIGRACIONES = [
     'CREATE INDEX idx_clientes_banos ON clientes(banos_id);',
   ].join('\n'),
   [...TABLAS_V4.map(crearTabla)].join('\n'),
+  [...Object.entries(COLUMNAS_V5).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
 ];
 
 const aplicarMigraciones = (db) => {
