@@ -19,7 +19,7 @@ const TABLAS = {
     columnas: [
       'id', 'sku', 'nombre', 'categoria_id', 'unidad_medida', 'precio_venta', 'precio_compra', 'costo',
       'color_etiqueta', 'stock_actual', 'stock_minimo', 'proveedor', 'descripcion', 'codigo_barras',
-      'imagen_url', 'activo', 'creado_en',
+      'imagen_url', 'activo', 'creado_en', 'por_revisar',
     ],
     booleanas: ['activo'],
   },
@@ -133,13 +133,18 @@ const COLUMNAS_V5 = {
   turnos_caja: ['apertura_billetes', 'apertura_monedas', 'conteo_cierre'],
 };
 
+// Versión 6: productos que se crearon desde el celular y falta que una administradora los revise
+const COLUMNAS_V6 = {
+  productos: ['por_revisar'],
+};
+
 // Columnas comunes para la futura sincronización con la nube (Fase 2)
 const COLUMNAS_SYNC = 'actualizado_en TEXT, sincronizado INTEGER NOT NULL DEFAULT 0';
 
 const crearTabla = (nombre) => {
   const t = TABLAS[nombre];
   const pk = t.pk || 'id';
-  const nuevas = [...(COLUMNAS_NUEVAS[nombre] || []), ...(COLUMNAS_V3[nombre] || []), ...(COLUMNAS_V5[nombre] || [])];
+  const nuevas = [...(COLUMNAS_NUEVAS[nombre] || []), ...(COLUMNAS_V3[nombre] || []), ...(COLUMNAS_V5[nombre] || []), ...(COLUMNAS_V6[nombre] || [])];
   const cols = t.columnas
     .filter((c) => TABLAS_V2.includes(nombre) || TABLAS_V4.includes(nombre) || !nuevas.includes(c))
     .map((c) => (c === pk ? `${c} TEXT PRIMARY KEY` : `${c}`));
@@ -178,6 +183,7 @@ const MIGRACIONES = [
   ].join('\n'),
   [...TABLAS_V4.map(crearTabla)].join('\n'),
   [...Object.entries(COLUMNAS_V5).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
+  [...Object.entries(COLUMNAS_V6).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
 ];
 
 const aplicarMigraciones = (db) => {

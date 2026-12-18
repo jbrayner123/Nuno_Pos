@@ -39,7 +39,53 @@ interface ApiLector {
   onBuscar?: (buscar: (codigo: string) => Promise<ProductoParaCelular | null | undefined> | ProductoParaCelular | null | undefined) => () => void;
   onCatalogo?: (dar: () => ProductoDeLaLista[] | undefined) => () => void;
   onVentas?: (registrar: (lista: VentaDelCelular[]) => ResultadoVentaCelular[] | undefined) => () => void;
+  onProductos?: (registrar: (lista: ProductoDelCelular[]) => ResultadoProductoCelular[] | undefined) => () => void;
+  onFormulario?: (dar: () => FormularioCelular | undefined) => () => void;
 }
+
+/** Un producto nuevo creado en el celular (ya revisado por electron/lector). */
+export interface ProductoDelCelular {
+  id: string;
+  code: string;
+  nombre: string;
+  categoria: string;
+  unidad: string;
+  costo: number;
+  precio: number;
+  unidades: number;
+  minimo: number;
+  proveedor: string;
+  notas: string;
+  foto?: string;
+  ts: number;
+}
+
+/** Lo que la caja le contesta al celular por cada producto. */
+export interface ResultadoProductoCelular {
+  id: string;
+  estado: 'creado' | 'existe' | 'espera' | 'error';
+  nombre?: string;
+  motivo?: string;
+}
+
+/** Botones del formulario del celular: los tipos (categorías) y presentaciones de la caja. */
+export interface FormularioCelular {
+  categorias: string[];
+  unidades: string[];
+}
+
+/** El producto que ya tiene ese código (activo o no), para no crearlo dos veces. */
+export const productoConCodigo = <T extends ProductoBuscable>(productos: T[], codigo: string): T | undefined => {
+  const q = codigo.trim().toLowerCase();
+  if (!q) return undefined;
+  return productos.find((x) => (x.codigo_barras || '').trim().toLowerCase() === q || (x.sku || '').trim().toLowerCase() === q);
+};
+
+/** Mismo nombre sin importar mayúsculas, tildes ni espacios de más. */
+export const mismoNombre = (a: string, b: string) => {
+  const n = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return n(a) === n(b);
+};
 
 /** Una venta hecha en el celular con la caja apagada. */
 export interface VentaDelCelular {

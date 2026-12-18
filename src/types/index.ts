@@ -39,6 +39,7 @@ export interface Producto {
   imagen_url?: string;
   activo: boolean;
   creado_en: string;
+  por_revisar?: string; // Lo creó alguien desde el celular: falta que una administradora lo revise
 }
 
 export type TipoMovimientoStock = 'compra' | 'venta' | 'devolucion' | 'merma' | 'ajuste' | 'conteo';
