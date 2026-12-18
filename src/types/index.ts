@@ -286,6 +286,28 @@ export interface AvisosTelegramConfig {
   clientes_inactivos: boolean; // clientes habituales que llevan 40 días o más sin venir
 }
 
+/** Una fila de la mercancía que llegó desde el celular (apartado "Rellenar inventario"). */
+export interface FilaEntradaCelular {
+  code: string;
+  producto_id?: string;
+  nombre?: string;
+  antes?: number;
+  ahora?: number;
+  llegaron: number;
+  costo?: number; // costo nuevo por unidad (si lo pusieron en el celular)
+  costo_antes?: number;
+  error?: string; // p. ej. "No está en la caja"
+}
+
+/** Mercancía que llegó y se sumó desde el celular. Se guarda para no sumarla dos veces y poder deshacerla. */
+export interface EntradaCelular {
+  id: string;
+  ts: string;
+  proveedor?: string;
+  filas: FilaEntradaCelular[];
+  deshecha?: boolean;
+}
+
 export interface Configuracion {
   nombre_negocio: string;
   stock_minimo_defecto: number;
@@ -293,6 +315,7 @@ export interface Configuracion {
   /** Avisos por Telegram que están prendidos (si falta, todos prendidos) */
   telegram_avisos?: AvisosTelegramConfig;
   telegram_recordados?: Record<string, string>; // cliente → último día que vino cuando se le recordó por Telegram
+  lector_entradas?: EntradaCelular[]; // últimas entradas de mercancía hechas desde el celular
   telefono_contacto: string;
   pin_fiados?: string; // PIN cashiers must type to open Fiados (set by an admin)
   base_caja?: number; // Base con la que se abre la caja cada día (160.000 si no se cambia)

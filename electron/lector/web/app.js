@@ -11,7 +11,8 @@
  *                   FORM_REQUEST, PRODUCTOS_NUEVOS {productos: [{id, code, nombre, categoria, unidad, costo, precio, unidades, minimo, proveedor, notas, foto?}]}
  *   caja → celular: PONG, SCAN_ACK {code, id, producto?}, LOOKUP_RESULT {code, id, producto?},
  *                   VENTAS_ACK {resultados: [{id, estado: registrada|espera|error, numero?, motivo?}]},
- *                   FORM_DATA {categorias, unidades}, PRODUCTOS_ACK {resultados: [{id, estado: creado|existe|espera|error, nombre?, motivo?}]},
+ *                   (ENTRADA {entrada: {id, proveedor, items: [{code, cantidad, costo?}], ts}}: mercancía que llegó)
+ *                   FORM_DATA {categorias, unidades, trozos, entradas}, ENTRADA_ACK {resultado: {id, estado, filas}}, PRODUCTOS_ACK {resultados: [{id, estado: creado|existe|espera|error, nombre?, motivo?}]},
  *                   CONFIG_SYNC, PC_STATUS (relay: la caja se conectó o se apagó)
  *   producto: {nombre, precio, stock} | null (no existe) | ausente (la caja no sabe / versión vieja)
  */
@@ -44,6 +45,9 @@ const ICONOS = {
   ojo: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   nube: '<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/>',
   reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  carrito: '<path d="M3 4h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 8H6.2"/><circle cx="10" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
+  caja: '<path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/>',
+  camion: '<path d="M2.5 6.5h11v9h-11zM13.5 9.5h4l3 3v3h-7z"/><circle cx="6.5" cy="17.5" r="1.7"/><circle cx="17" cy="17.5" r="1.7"/>',
 };
 const TAM_ICONO = { mas: [22, 2.4], menos: [18, 2.4], barras: [40, 2.4], cerrar: [34, 2.4], borrar: [26, 1.8], atras: [20, 2.2], flecha: [20, 2.2] };
 
@@ -215,6 +219,7 @@ function pedirLista() {
   scannerEngine.send({ type: 'CATALOG_REQUEST', version: listaPrecios.version });
   // De paso: los tipos de producto de la caja y los productos nuevos que quedaron en espera
   if (typeof cajaRecibeProductos !== 'undefined') cajaRecibeProductos = false; // conexión nueva: hay que volver a preguntar
+  if (typeof cajaRecibeEntradas !== 'undefined') cajaRecibeEntradas = false;
   scannerEngine.send({ type: 'FORM_REQUEST' });
 }
 
@@ -399,6 +404,7 @@ class ScannerEngine {
     if (!clean) return;
     if (!this.isTriggerActive) return;
     if (pila.includes('vender-modal')) return; // primero se decide si lo compró
+    if (pila.some((id) => id.startsWith('rell-'))) return; // primero se dice cuántas llegaron
 
     const now = performance.now();
     if (clean === this.lastCode && now - this.lastScanTime < this.COOLDOWN_MS) return;
@@ -511,6 +517,8 @@ class ScannerEngine {
           recibirVentasAck(data);
         } else if (data.type === 'FORM_DATA') {
           recibirFormulario(data);
+        } else if (data.type === 'ENTRADA_ACK') {
+          recibirEntradaAck(data);
         } else if (data.type === 'PRODUCTOS_ACK') {
           recibirProductosAck(data);
         } else if (data.type === 'SCAN_ACK') {
@@ -649,6 +657,10 @@ function guardarHost(host) {
 const relojesConfirmacion = new Map();
 
 function enviarCodigo(code, format) {
+  if (apartado === 'rellenar') {
+    leerParaRellenar(code);
+    return null;
+  }
   const item = { id: nuevoId(), code, format: String(format || 'CODE'), ts: Date.now(), estado: 'enviando' };
   const payload = { type: 'SCAN', code, format: item.format, id: item.id, timestamp: item.ts };
   const guardado = listaPrecios.buscar(code);
@@ -1046,7 +1058,7 @@ const is2DFormat = (format) => /qr|data_?matrix|aztec|maxicode/i.test(String(for
 function routeDetections(lista) {
   if (!lista || !lista.length) return;
   // Mientras se agrega un producto la cámara solo sirve para la foto
-  if (pila.some((id) => id.startsWith('nuevo-'))) return;
+  if (pila.some((id) => id.startsWith('nuevo-') || id.startsWith('rell-'))) return;
   if (pairingMode) {
     const qr = lista.find((b) => is2DFormat(b.format));
     if (qr) handlePairingScan(qr.rawValue);
@@ -1358,10 +1370,15 @@ const BARRAS = { // [iconos oscuros arriba, iconos oscuros abajo, color]
   'nuevo-hoja': [false, true, '#0e1c2e'],
   'nuevo-form': [true, true, '#fbfbf9'],
   'nuevo-listo': [false, false, '#006a61'],
+  'rell-hoja': [false, true, '#0e1c2e'],
+  'rell-pedido': [true, true, '#fbfbf9'],
+  'rell-listo': [false, false, '#006a61'],
+  rellenar: [true, true, '#f8db42'],
   onboarding: [true, true, '#fbcfe8'],
 };
 
 function setSystemBars(id) {
+  if (id === 'view-scanner' && typeof apartado !== 'undefined' && apartado === 'rellenar') id = 'rellenar';
   const [arriba, abajo, color] = BARRAS[id] || BARRAS['view-scanner'];
   try {
     if (window.NativeUI && typeof window.NativeUI.setSystemBars === 'function') window.NativeUI.setSystemBars(!!arriba, !!abajo);
@@ -1654,7 +1671,7 @@ function sendManualCode() {
   if (!code) return;
   cerrar('manual-modal');
   enviarCodigo(code, 'MANUAL');
-  mostrarToast(`Mandado a la caja: ${code}`);
+  if (apartado !== 'rellenar') mostrarToast(`Mandado a la caja: ${code}`);
 }
 
 $('teclas').addEventListener('click', (e) => {
@@ -1848,6 +1865,8 @@ function recibirFormulario(d) {
   // Una caja que no junta trozos no puede recibir productos con foto por Internet: se trata como versión vieja
   cajaRecibeProductos = d.trozos === true;
   if (cajaRecibeProductos) setTimeout(pasarProductos, 200);
+  cajaRecibeEntradas = d.entradas === true;
+  if (cajaRecibeEntradas) setTimeout(pasarEntradas, 400);
   const lista = (l) => (Array.isArray(l) ? l.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 40) : []);
   formularioCaja = { categorias: lista(d.categorias), unidades: lista(d.unidades) };
   try { localStorage.setItem(CLAVE_FORMULARIO, JSON.stringify(formularioCaja)); } catch (e) {}
@@ -2135,6 +2154,7 @@ let listoDe = null; // el producto que se está mostrando en la pantalla verde
 let productosEnCamino = null;
 
 function mandarNuevo(item) {
+  quitarFaltante(item.code);
   nuevos.items.unshift(item);
   nuevos.guardar();
   listaPrecios.mapa.set(item.code.toLowerCase(), { nombre: item.nombre, precio: item.precio });
@@ -2268,3 +2288,431 @@ function recibirProductosAck(data) {
   else if (nuevos.pendientes().length) setTimeout(pasarProductos, 500);
 }
 setInterval(pasarProductos, 30 * 1000);
+
+// =============================================================
+// APARTADO "RELLENAR INVENTARIO"
+// Cuando llega mercancía se escanea cada producto, se dice cuántas llegaron
+// (y si el costo cambió) y se manda el pedido a la caja, que suma las unidades.
+// Sin conexión el pedido queda guardado y se manda solo al volver.
+// Cada pedido lleva un id: la caja nunca lo suma dos veces.
+// =============================================================
+const CLAVE_APARTADO = 'nuno_lector_apartado';
+const CLAVE_PEDIDO = 'nuno_lector_pedido';
+const CLAVE_ENTRADAS = 'nuno_lector_entradas';
+var apartado = localStorage.getItem(CLAVE_APARTADO) === 'rellenar' ? 'rellenar' : 'vender';
+var cajaRecibeEntradas = false;
+
+const pedido = { proveedor: '', items: [] }; // items: {code, nombre, precio, stock?, costoAntes?, costo?, cantidad, falta?}
+try {
+  const d = JSON.parse(localStorage.getItem(CLAVE_PEDIDO) || 'null');
+  if (d && Array.isArray(d.items)) {
+    pedido.proveedor = String(d.proveedor || '').slice(0, 80);
+    pedido.items = d.items.filter((x) => x && x.code).slice(0, 80);
+  }
+} catch (e) {}
+function guardarPedido() {
+  try { localStorage.setItem(CLAVE_PEDIDO, JSON.stringify(pedido)); } catch (e) {}
+}
+
+const entradas = {
+  items: [], // {id, proveedor, items: [{code, nombre, cantidad, costo?}], ts, estado: pendiente|sumada|repetida|error, filas?, motivo?}
+  cargar() {
+    try {
+      const d = JSON.parse(localStorage.getItem(CLAVE_ENTRADAS) || '[]');
+      this.items = Array.isArray(d) ? d.filter((x) => x && x.id && Array.isArray(x.items)).slice(0, 30) : [];
+    } catch (e) {
+      this.items = [];
+    }
+  },
+  guardar() {
+    try { localStorage.setItem(CLAVE_ENTRADAS, JSON.stringify(this.items.slice(0, 30))); } catch (e) {}
+  },
+  pendientes() {
+    return this.items.filter((x) => x.estado === 'pendiente');
+  },
+};
+entradas.cargar();
+
+const COLORES_INI = ['#006a61', '#7c3aed', '#c2410c', '#0369a1', '#be185d', '#4d7c0f', '#b45309', '#0e1c2e'];
+function iniDe(x) {
+  const nombre = String(x.nombre || x.code || '?').trim();
+  let h = 0;
+  for (const c of String(x.code)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `<span class="r-ini" style="background:${COLORES_INI[h % COLORES_INI.length]}">${escapar(nombre.charAt(0).toUpperCase() || '?')}</span>`;
+}
+const unidades = (n) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
+const buenos = () => pedido.items.filter((x) => !x.falta);
+
+// ---------- pestañas ----------
+function ponerApartado(cual, sinVibrar) {
+  apartado = cual === 'rellenar' ? 'rellenar' : 'vender';
+  try { localStorage.setItem(CLAVE_APARTADO, apartado); } catch (e) {}
+  viewScanner.classList.toggle('rellenar', apartado === 'rellenar');
+  document.querySelectorAll('#apartados button').forEach((b) => {
+    const si = b.dataset.apartado === apartado;
+    b.classList.toggle('si', si);
+    b.setAttribute('aria-selected', String(si));
+  });
+  if (apartado === 'rellenar') {
+    $('globo-rellenar').hidden = true;
+    try { localStorage.setItem('nuno_globo_rellenar', '1'); } catch (e) {}
+  }
+  if (!sinVibrar) vibrar(10);
+  pintarRellenar();
+  barrasDeArriba();
+  if (Date.now() >= avisoHasta) aviso(textoAvisoBase());
+}
+document.querySelectorAll('#apartados button').forEach((b) => b.addEventListener('click', () => ponerApartado(b.dataset.apartado)));
+$('globo-ok').addEventListener('click', () => {
+  $('globo-rellenar').hidden = true;
+  try { localStorage.setItem('nuno_globo_rellenar', '1'); } catch (e) {}
+});
+if (!localStorage.getItem('nuno_globo_rellenar') && apartado === 'vender') $('globo-rellenar').hidden = false;
+
+// ---------- la tira de abajo ----------
+function pintarRellenar(codeNuevo) {
+  const lista = pedido.items;
+  const u = buenos().reduce((a, x) => a + x.cantidad, 0);
+  const r = $('rell-resumen');
+  r.classList.toggle('vacio', !lista.length);
+  r.textContent = lista.length ? `Ver pedido y mandar · +${u}` : 'Escanea lo que llegó';
+  $('rell-filas').innerHTML = lista.length
+    ? lista.slice().reverse().map((x) => {
+      if (x.falta) {
+        return `<div class="rfila no${x.code === codeNuevo ? ' nueva' : ''}">${iniDe({ code: x.code, nombre: '!' })}<div><b class="mono">${escapar(x.code)}</b><small>No está en la caja</small></div><button type="button" class="mas" data-crear="${escapar(x.code)}">Crearlo</button></div>`;
+      }
+      const sub = Number.isFinite(x.stock) ? `Había ${x.stock} · quedarán ${x.stock + x.cantidad}` : `Se suman ${unidades(x.cantidad)}`;
+      return `<div class="rfila${x.code === codeNuevo ? ' nueva' : ''}" data-editar="${escapar(x.code)}">${iniDe(x)}<div><b>${escapar(x.nombre)}</b><small>${sub}</small></div><span class="mas">+${x.cantidad}</span></div>`;
+    }).join('')
+    : '<p class="tira-vacia">Escanea cada producto que llegó y di cuántas unidades trajeron. Al final lo mandas a la caja.</p>';
+  if (pila.includes('rell-pedido')) pintarPedido();
+}
+$('rell-filas').addEventListener('click', (e) => {
+  const crear = e.target.closest('[data-crear]');
+  if (crear) return abrirFormularioNuevo(crear.dataset.crear, true);
+  const fila = e.target.closest('[data-editar]');
+  if (!fila) return;
+  const x = pedido.items.find((i) => i.code === fila.dataset.editar);
+  if (x) abrirHojaRellenar(x);
+});
+$('rell-cab').addEventListener('click', () => {
+  if (!pedido.items.length) return mostrarToast('Primero escanea lo que llegó');
+  abrir('rell-pedido', pintarPedido);
+});
+
+function quitarFaltante(code) {
+  const i = pedido.items.findIndex((x) => x.falta && x.code === code);
+  if (i === -1) return;
+  pedido.items.splice(i, 1);
+  guardarPedido();
+  pintarRellenar();
+}
+
+// ---------- leer un código ----------
+let leyendoRellenar = false;
+async function leerParaRellenar(code) {
+  if (leyendoRellenar) return;
+  leyendoRellenar = true;
+  flashLaserSuccess();
+  try {
+    let producto;
+    if (conectadoConCaja()) {
+      const r = await scannerEngine.lookup(code);
+      if (r && 'producto' in r) producto = r.producto; // null = no existe
+    }
+    if (producto === undefined) {
+      const guardado = listaPrecios.buscar(code);
+      if (guardado) producto = { nombre: guardado.nombre, precio: guardado.precio };
+      else if (listaPrecios.mapa.size) producto = null;
+    }
+    const ya = pedido.items.find((x) => x.code === code);
+    if (producto === null) {
+      scannerEngine.playScannerBeep('mal');
+      if (!ya) {
+        pedido.items.push({ code, falta: true, cantidad: 0 });
+        guardarPedido();
+      }
+      pintarRellenar(code);
+      aviso(`No está en la caja · toca "Crearlo" abajo`, 'no', 3600);
+      return;
+    }
+    if (producto === undefined) {
+      scannerEngine.playScannerBeep('mal');
+      aviso('Sin lista de precios: conecta una vez con la caja', 'espera', 3600);
+      return;
+    }
+    scannerEngine.playScannerBeep();
+    const datos = {
+      code,
+      nombre: producto.nombre || code,
+      precio: Number(producto.precio) || 0,
+      ...(Number.isFinite(Number(producto.stock)) && producto.stock !== undefined ? { stock: Number(producto.stock) } : ya && Number.isFinite(ya.stock) ? { stock: ya.stock } : {}),
+      ...(Number(producto.costo) > 0 ? { costoAntes: Number(producto.costo) } : ya && ya.costoAntes ? { costoAntes: ya.costoAntes } : {}),
+    };
+    abrirHojaRellenar(datos);
+  } finally {
+    leyendoRellenar = false;
+  }
+}
+
+// ---------- hoja "¿Cuántas llegaron?" ----------
+let rh = null;
+function abrirHojaRellenar(datos) {
+  const ya = pedido.items.find((x) => x.code === datos.code && !x.falta);
+  rh = { ...datos, cantidad: 1, yaHay: ya ? ya.cantidad : 0 };
+  $('rell-ini').outerHTML = iniDe(rh).replace('class="r-ini"', 'class="r-ini" id="rell-ini"');
+  $('rell-nombre').textContent = rh.nombre;
+  $('rell-codigo').textContent = rh.code;
+  $('rell-hay').textContent = Number.isFinite(rh.stock) ? unidades(rh.stock) : '—';
+  $('rell-precio').textContent = rh.precio ? pesos(rh.precio) : '—';
+  $('rell-ya').hidden = !rh.yaHay;
+  $('rell-ya').textContent = rh.yaHay ? `Ya anotaste ${unidades(rh.yaHay)} de este producto. Lo que pongas aquí se suma.` : '';
+  $('rell-tag-txt').textContent = rh.yaHay ? 'Ya está en el pedido' : 'Ya está en la caja';
+  $('rell-tag').classList.toggle('lista', !!rh.yaHay);
+  $('rell-costo').value = ya && ya.costo ? conPuntos(String(ya.costo)) : '';
+  $('rell-costo-antes').innerHTML = rh.costoAntes ? `Antes<br><b class="mono">${pesos(rh.costoAntes)}</b>` : '';
+  pintarHoja();
+  abrir('rell-hoja');
+}
+function pintarHoja() {
+  if (!rh) return;
+  $('rell-cant').value = String(rh.cantidad);
+  document.querySelectorAll('#rell-atajos button').forEach((b) => b.classList.toggle('si', Number(b.dataset.n) === rh.cantidad));
+  const total = rh.yaHay + rh.cantidad;
+  $('rell-quedan').textContent = Number.isFinite(rh.stock) ? `${rh.stock} → ${rh.stock + total}` : `+${total}`;
+  $('rell-sumar').disabled = rh.cantidad < 1;
+}
+function cambiarCantidad(n) {
+  if (!rh) return;
+  rh.cantidad = Math.max(1, Math.min(9999, Math.round(n) || 1));
+  vibrar(10);
+  pintarHoja();
+}
+$('rell-menos').addEventListener('click', () => cambiarCantidad(rh.cantidad - 1));
+$('rell-mas').addEventListener('click', () => cambiarCantidad(rh.cantidad + 1));
+$('rell-atajos').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) cambiarCantidad(Number(b.dataset.n));
+});
+$('rell-cant').addEventListener('input', () => {
+  if (!rh) return;
+  const v = soloDigitos($('rell-cant').value).slice(0, 4);
+  rh.cantidad = Math.min(9999, Number(v) || 0);
+  if (v !== $('rell-cant').value) $('rell-cant').value = v;
+  const total = rh.yaHay + rh.cantidad;
+  $('rell-quedan').textContent = Number.isFinite(rh.stock) ? `${rh.stock} → ${rh.stock + total}` : `+${total}`;
+  document.querySelectorAll('#rell-atajos button').forEach((b) => b.classList.toggle('si', Number(b.dataset.n) === rh.cantidad));
+  $('rell-sumar').disabled = rh.cantidad < 1;
+});
+$('rell-cant').addEventListener('blur', () => { if (rh && rh.cantidad < 1) cambiarCantidad(1); });
+$('rell-costo').addEventListener('input', (e) => { e.target.value = conPuntos(e.target.value).slice(0, 13); });
+$('rell-hoja-fondo').addEventListener('click', () => cerrar('rell-hoja'));
+$('rell-sumar').addEventListener('click', () => {
+  if (!rh || rh.cantidad < 1) return;
+  const costo = Number(soloDigitos($('rell-costo').value)) || 0;
+  let x = pedido.items.find((i) => i.code === rh.code && !i.falta);
+  if (!x) {
+    x = { code: rh.code, nombre: rh.nombre, precio: rh.precio, cantidad: 0 };
+    pedido.items.push(x);
+  } else {
+    // va al final: es lo último que se tocó
+    pedido.items.splice(pedido.items.indexOf(x), 1);
+    pedido.items.push(x);
+  }
+  x.nombre = rh.nombre;
+  x.precio = rh.precio;
+  if (Number.isFinite(rh.stock)) x.stock = rh.stock;
+  if (rh.costoAntes) x.costoAntes = rh.costoAntes;
+  if (costo > 0) x.costo = costo;
+  x.cantidad = Math.min(9999, x.cantidad + rh.cantidad);
+  guardarPedido();
+  const n = rh.cantidad;
+  const nombre = rh.nombre;
+  rh = null;
+  cerrar('rell-hoja');
+  pintarRellenar(x.code);
+  aviso(`${svgIcono('check', 16, 2.4)} +${n} · ${escapar(nombre)}`, 'ok', 2600, true);
+});
+
+// ---------- pantalla "Pedido de hoy" ----------
+function pintarPedido() {
+  $('rellp-proveedor').value = pedido.proveedor;
+  const lista = pedido.items.slice().reverse();
+  $('rellp-lista').innerHTML = lista.length
+    ? lista.map((x) => {
+      if (x.falta) {
+        return `<div class="rp-fila no">${iniDe({ code: x.code, nombre: '!' })}<div><b>${escapar(x.code)}</b><small>No está en la caja · no se manda</small></div><div><button type="button" class="rp-crear" data-crear="${escapar(x.code)}">${svgIcono('mas', 15, 2.6)} Crearlo</button><button type="button" class="rp-quitar" data-quitar="${escapar(x.code)}">Quitar</button></div></div>`;
+      }
+      const sub = [Number.isFinite(x.stock) ? `Había ${x.stock}` : '', x.costo ? `costo ${pesos(x.costo)}` : x.costoAntes ? `costo ${pesos(x.costoAntes)}` : ''].filter(Boolean).join(' · ');
+      return `<div class="rp-fila">${iniDe(x)}<div><b>${escapar(x.nombre)}</b><small>${sub || escapar(x.code)}</small></div><div class="rp-mini"><button type="button" data-menos="${escapar(x.code)}" aria-label="Una menos">${svgIcono('menos')}</button><b>${x.cantidad}</b><button type="button" data-mas="${escapar(x.code)}" aria-label="Una más">${svgIcono('mas')}</button></div></div>`;
+    }).join('')
+    : '<p class="rp-vacio">El pedido está vacío.</p>';
+  const b = buenos();
+  const u = b.reduce((a, x) => a + x.cantidad, 0);
+  const conCosto = b.filter((x) => x.costo || x.costoAntes);
+  const plata = conCosto.reduce((a, x) => a + x.cantidad * (x.costo || x.costoAntes), 0);
+  $('rellp-total').innerHTML = `<div><span>Productos</span><b>${b.length}</b></div><div><span>Unidades</span><b>${u}</b></div><div><span>Costo</span><b>${conCosto.length ? pesos(plata) : '—'}</b></div>`;
+  $('rellp-mandar').disabled = !b.length;
+}
+$('rellp-lista').addEventListener('click', (e) => {
+  const crear = e.target.closest('[data-crear]');
+  if (crear) return abrirFormularioNuevo(crear.dataset.crear, true);
+  const quitar = e.target.closest('[data-quitar]');
+  if (quitar) return quitarFaltante(quitar.dataset.quitar);
+  const b = e.target.closest('[data-menos],[data-mas]');
+  if (!b) return;
+  const code = b.dataset.menos || b.dataset.mas;
+  const x = pedido.items.find((i) => i.code === code && !i.falta);
+  if (!x) return;
+  x.cantidad += b.dataset.mas ? 1 : -1;
+  if (x.cantidad <= 0) pedido.items.splice(pedido.items.indexOf(x), 1);
+  x.cantidad = Math.min(9999, Math.max(0, x.cantidad));
+  vibrar(10);
+  guardarPedido();
+  pintarRellenar();
+});
+$('rellp-proveedor').addEventListener('input', (e) => {
+  pedido.proveedor = e.target.value.slice(0, 80);
+  guardarPedido();
+});
+$('rellp-atras').addEventListener('click', () => cerrar('rell-pedido'));
+$('rellp-vaciar').addEventListener('click', () => {
+  if (!pedido.items.length) return;
+  if (!confirm('¿Vaciar el pedido? Se borra lo que anotaste (no se manda nada a la caja).')) return;
+  pedido.items = [];
+  pedido.proveedor = '';
+  guardarPedido();
+  pintarRellenar();
+  cerrar('rell-pedido');
+});
+$('rellp-mandar').addEventListener('click', () => {
+  const b = buenos();
+  if (!b.length) return;
+  const faltan = pedido.items.length - b.length;
+  if (faltan && !confirm(`${faltan === 1 ? 'Un código no está' : `${faltan} códigos no están`} en la caja y no se ${faltan === 1 ? 'manda' : 'mandan'}. Puedes crearlos después. ¿Mandar el resto?`)) return;
+  const e = {
+    id: nuevoId(),
+    proveedor: pedido.proveedor.trim(),
+    items: b.map((x) => ({ code: x.code, nombre: x.nombre, cantidad: x.cantidad, ...(x.stock !== undefined ? { stock: x.stock } : {}), ...(x.costo ? { costo: x.costo } : {}) })),
+    ts: Date.now(),
+    estado: 'pendiente',
+    enviando: conectadoConCaja(),
+  };
+  entradas.items.unshift(e);
+  entradas.guardar();
+  pedido.items = pedido.items.filter((x) => x.falta); // los que faltan se quedan para crearlos
+  pedido.proveedor = '';
+  guardarPedido();
+  pintarRellenar();
+  listoEntrada = e;
+  pintarListoEntrada();
+  cerrar('rell-pedido');
+  setTimeout(() => abrir('rell-listo'), 80);
+  pasarEntradas();
+});
+
+// ---------- mandar a la caja ----------
+let listoEntrada = null;
+let entradaEnCamino = null;
+let relojEntradaVieja = null;
+
+function pasarEntradas() {
+  if (entradaEnCamino) return;
+  const lista = entradas.pendientes();
+  if (!lista.length) return;
+  const parar = (vieja) => {
+    if (listoEntrada && listoEntrada.estado === 'pendiente' && listoEntrada.enviando) {
+      listoEntrada.enviando = false;
+      listoEntrada.cajaVieja = !!vieja;
+      pintarListoEntrada();
+    }
+  };
+  if (!cajaRecibeEntradas) {
+    if (!conectadoConCaja()) return parar(false);
+    scannerEngine.send({ type: 'FORM_REQUEST' });
+    if (!relojEntradaVieja) {
+      relojEntradaVieja = setTimeout(() => {
+        relojEntradaVieja = null;
+        if (!cajaRecibeEntradas) parar(conectadoConCaja());
+      }, 4000);
+    }
+    return;
+  }
+  const x = lista[lista.length - 1]; // el más viejo primero
+  const ok = scannerEngine.send({
+    type: 'ENTRADA',
+    entrada: { id: x.id, proveedor: x.proveedor, ts: x.ts, items: x.items.map((i) => ({ code: i.code, cantidad: i.cantidad, ...(i.costo ? { costo: i.costo } : {}) })) },
+  });
+  if (!ok) return parar(false);
+  entradaEnCamino = setTimeout(() => {
+    entradaEnCamino = null;
+    parar(false);
+  }, 12000);
+}
+
+function recibirEntradaAck(data) {
+  const r = data && data.resultado;
+  if (!r || typeof r.id !== 'string') return;
+  clearTimeout(entradaEnCamino);
+  entradaEnCamino = null;
+  const x = entradas.items.find((i) => i.id === r.id);
+  if (!x || x.estado !== 'pendiente') return;
+  if (['sumada', 'repetida', 'error'].includes(r.estado)) {
+    x.estado = r.estado;
+    x.filas = Array.isArray(r.filas) ? r.filas.slice(0, 80) : [];
+    x.motivo = r.motivo || '';
+  } else {
+    x.motivo = r.motivo || '';
+  }
+  x.enviando = false;
+  entradas.guardar();
+  if (listoEntrada && listoEntrada.id === x.id) {
+    Object.assign(listoEntrada, x);
+    pintarListoEntrada();
+  }
+  if (x.estado === 'sumada' && !pila.includes('rell-listo')) {
+    const u = (x.filas || []).filter((f) => !f.error).reduce((a, f) => a + (Number(f.llegaron) || 0), 0);
+    mostrarToast(`Se sumaron ${unidades(u)} al inventario`, 3000);
+  }
+  if (x.estado !== 'pendiente' && entradas.pendientes().length) setTimeout(pasarEntradas, 500);
+}
+setInterval(pasarEntradas, 30 * 1000);
+
+// ---------- pantalla "Listo" ----------
+function pintarListoEntrada() {
+  const x = listoEntrada;
+  if (!x) return;
+  const estado = x.estado === 'pendiente' ? (x.enviando ? 'enviando' : x.cajaVieja ? 'vieja' : 'espera') : x.estado;
+  const filasCaja = Array.isArray(x.filas) && x.filas.length ? x.filas : null;
+  const sumadas = filasCaja ? filasCaja.filter((f) => !f.error).reduce((a, f) => a + (Number(f.llegaron) || 0), 0) : 0;
+  const total = x.items.reduce((a, i) => a + i.cantidad, 0);
+  const textos = {
+    enviando: ['Mandando a la caja…', 'Un momento: la caja está sumando las unidades.', 'reloj', 'espera'],
+    espera: ['Quedó guardado en el celular', 'No hay conexión con la caja. Se suma solo cuando el celular se vuelva a conectar.', 'reloj', 'espera'],
+    vieja: ['Quedó guardado en el celular', 'La caja está conectada pero tiene una versión vieja que no sabe sumar mercancía. Instala la versión nueva en el computador de la caja y entra solo.', 'reloj', 'espera'],
+    sumada: [`¡Se sumaron ${unidades(sumadas)}!`, `Ya están en el inventario de la caja${x.proveedor ? ` · ${x.proveedor}` : ''}.`, 'check', ''],
+    repetida: ['Este pedido ya estaba sumado', 'La caja ya lo tenía. No se sumó dos veces.', 'check', ''],
+    error: ['No se pudo sumar', x.motivo || 'La caja no lo aceptó.', 'cerrar', 'existe'],
+  }[estado];
+  $('rl-titulo').textContent = textos[0];
+  $('rl-sub').textContent = textos[1];
+  $('rl-icono').className = `l-ok ${textos[3]}`;
+  $('rl-icono').innerHTML = svgIcono(textos[2], 40, 2.6);
+  $('rl-filas').innerHTML = filasCaja
+    ? filasCaja.map((f) => {
+      const item = x.items.find((i) => i.code === f.code) || {};
+      const nombre = f.nombre || item.nombre || f.code;
+      if (f.error) return `<div class="rl-r no"><b>${escapar(nombre)}</b><span>${escapar(f.error)}</span></div>`;
+      const cambio = Number.isFinite(f.antes) && Number.isFinite(f.ahora) ? `${f.antes} → ${f.ahora} ` : '';
+      return `<div class="rl-r"><b>${escapar(nombre)}</b><span>${cambio}<em>+${f.llegaron}</em></span></div>`;
+    }).join('')
+    : x.items.map((i) => `<div class="rl-r"><b>${escapar(i.nombre || i.code)}</b><span><em>+${i.cantidad}</em></span></div>`).join('');
+  $('rl-total').textContent = unidades(filasCaja && estado === 'sumada' ? sumadas : total);
+  $('rl-sinred').hidden = !['enviando', 'espera', 'vieja'].includes(estado);
+}
+$('rl-seguir').addEventListener('click', () => {
+  listoEntrada = null;
+  cerrar('rell-listo');
+});
+
+ponerApartado(apartado, true);

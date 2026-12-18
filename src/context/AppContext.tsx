@@ -19,6 +19,8 @@ import {
   Datos,
   Devolucion,
   MovimientoInventario,
+  EntradaCelular,
+  FilaEntradaCelular,
   Operacion,
   TablaDB,
   Gasto,
@@ -56,7 +58,7 @@ import { perfilBanos } from '../services/banos';
 import { pinCorrecto, pinesFijados } from '../utils/pin';
 import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
 import { avisar } from '../utils/dialogos';
-import type { VentaDelCelular, ResultadoVentaCelular } from '../services/lector';
+import type { VentaDelCelular, ResultadoVentaCelular, EntradaDelCelular, ResultadoEntradaCelular } from '../services/lector';
 import { deudasSaldadasDelTurno } from '../utils/deudasSaldadas';
 import { listaTransferencias, resumenTransferencias } from '../utils/transferencias';
 import { avisosPrendidos, textoCierre, type DatosCierre } from '../utils/avisosTelegram';
@@ -117,6 +119,10 @@ interface AppContextType {
   revisarTransferencia: (t: { id: string; origen: 'venta' | 'abono' }, estado: 'confirmada' | 'no_llego' | null, nota?: string) => boolean;
   /** Ventas hechas en el celular con la caja apagada (sin luz). Se guardan al conectarse. */
   registrarVentasCelular: (lista: VentaDelCelular[]) => ResultadoVentaCelular[];
+  /** Mercancía que llegó (Rellenar inventario en el celular): suma unidades. No se suma dos veces. */
+  registrarEntradaCelular: (entrada: EntradaDelCelular) => ResultadoEntradaCelular;
+  /** Quita lo que sumó una entrada del celular (por si se escaneó algo mal). */
+  deshacerEntradaCelular: (id: string) => boolean;
   anularVenta: (ventaId: string, motivo: string) => { success: boolean; error?: string };
   registrarDevolucion: (
     ventaId: string,
@@ -1048,6 +1054,125 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return resultados;
   };
 
+  // Mercancía que llegó, escaneada en el celular ("Rellenar inventario").
+  // Suma unidades a productos que ya existen (y cambia el costo si lo pusieron).
+  // Cada entrada se guarda con su id: si el celular la vuelve a mandar no se suma dos veces.
+  const entradasVivas = useRef<EntradaCelular[]>(configuracion.lector_entradas ?? []);
+  entradasVivas.current = configuracion.lector_entradas ?? entradasVivas.current;
+  const filasPublicas = (filas: FilaEntradaCelular[]) =>
+    filas.map(({ code, nombre, antes, ahora: despues, llegaron, error }) => ({
+      code,
+      llegaron,
+      ...(nombre ? { nombre } : {}),
+      ...(antes !== undefined ? { antes } : {}),
+      ...(despues !== undefined ? { ahora: despues } : {}),
+      ...(error ? { error } : {}),
+    }));
+  const registrarEntradaCelular = (e: EntradaDelCelular): ResultadoEntradaCelular => {
+    const lista = entradasVivas.current;
+    const ya = lista.find((x) => x.id === e.id);
+    if (ya) return { estado: 'repetida', filas: filasPublicas(ya.filas) };
+    let prods = vivos.current.productos;
+    const cambiados = new Map<string, Producto>();
+    const filas: FilaEntradaCelular[] = [];
+    const ops: Operacion[] = [];
+    const proveedor = (e.proveedor || '').trim();
+    const motivo = `Entrada desde el celular${proveedor ? ` · ${proveedor}` : ''}`;
+    for (const it of e.items) {
+      const q = it.code.trim().toLowerCase();
+      const coincide = (x: Producto) =>
+        (x.codigo_barras || '').trim().toLowerCase() === q || (x.sku || '').trim().toLowerCase() === q || x.id.toLowerCase() === q;
+      const prod = prods.find((x) => x.activo && coincide(x)) || prods.find(coincide);
+      const cantidad = Math.max(1, Math.min(9999, Math.round(it.cantidad)));
+      if (!prod) {
+        filas.push({ code: it.code, llegaron: cantidad, error: 'No está en la caja' });
+        continue;
+      }
+      const costoAntes = prod.precio_compra ?? prod.costo;
+      const costo = it.costo && it.costo > 0 ? Math.round(it.costo) : undefined;
+      const nuevo: Producto = {
+        ...prod,
+        stock_actual: prod.stock_actual + cantidad,
+        ...(costo && costo !== costoAntes ? { precio_compra: costo, costo } : {}),
+      };
+      prods = prods.map((x) => (x.id === prod.id ? nuevo : x));
+      cambiados.set(nuevo.id, nuevo);
+      ops.push(up('movimientos_inventario', movInventario(prod.id, 'compra', cantidad, nuevo.stock_actual, motivo)));
+      filas.push({
+        code: it.code,
+        producto_id: prod.id,
+        nombre: prod.nombre,
+        antes: prod.stock_actual,
+        ahora: nuevo.stock_actual,
+        llegaron: cantidad,
+        ...(costo ? { costo } : {}),
+        ...(costoAntes !== undefined ? { costo_antes: costoAntes } : {}),
+      });
+    }
+    const sumadas = filas.filter((f) => !f.error);
+    if (!sumadas.length) return { estado: 'error', motivo: 'Ninguno de esos códigos está en la caja', filas: filasPublicas(filas) };
+    const unidades = sumadas.reduce((s, f) => s + f.llegaron, 0);
+    const audit = auditar(
+      {
+        accion: 'ajuste_stock',
+        entidad: 'productos',
+        entidad_id: e.id,
+        detalle: `Entrada desde el celular: +${unidades} unidades en ${sumadas.length} producto${sumadas.length === 1 ? '' : 's'}${proveedor ? ` (${proveedor})` : ''}`,
+      },
+      'Celular'
+    );
+    const entrada: EntradaCelular = { id: e.id, ts: ahora(), ...(proveedor ? { proveedor } : {}), filas };
+    const nuevasEntradas = [entrada, ...lista].slice(0, 40);
+    ops.push(...[...cambiados.values()].map((p) => up('productos', p)), up('auditoria', audit), { tipo: 'config', clave: 'lector_entradas', valor: nuevasEntradas });
+    if (!persistir(ops)) return { estado: 'espera', motivo: 'La caja no pudo guardar, se intenta otra vez', filas: [] };
+    vivos.current = { ...vivos.current, productos: prods };
+    entradasVivas.current = nuevasEntradas;
+    const cambiadosLista = [...cambiados.values()];
+    setProductos((prev) => reemplazar(prev, cambiadosLista));
+    setAuditoria((prev) => [audit, ...prev]);
+    setConfiguracion((prev) => ({ ...prev, lector_entradas: nuevasEntradas }));
+    return { estado: 'sumada', filas: filasPublicas(filas), nueva: true };
+  };
+
+  const deshacerEntradaCelular = (id: string): boolean => {
+    const lista = entradasVivas.current;
+    const e = lista.find((x) => x.id === id);
+    if (!e || e.deshecha) return false;
+    let prods = vivos.current.productos;
+    const cambiados = new Map<string, Producto>();
+    const ops: Operacion[] = [];
+    for (const f of e.filas) {
+      if (f.error || !f.producto_id) continue;
+      const prod = prods.find((x) => x.id === f.producto_id);
+      if (!prod) continue;
+      const costoActual = prod.precio_compra ?? prod.costo;
+      // El costo vuelve al de antes solo si nadie lo cambió después (si antes no tenía costo, vuelve a 0)
+      const volverCosto = f.costo !== undefined && costoActual === f.costo;
+      const nuevo: Producto = {
+        ...prod,
+        stock_actual: Math.max(0, prod.stock_actual - f.llegaron),
+        ...(volverCosto ? { precio_compra: f.costo_antes ?? 0, costo: f.costo_antes ?? 0 } : {}),
+      };
+      prods = prods.map((x) => (x.id === prod.id ? nuevo : x));
+      cambiados.set(nuevo.id, nuevo);
+      ops.push(up('movimientos_inventario', movInventario(prod.id, 'ajuste', -(prod.stock_actual - nuevo.stock_actual), nuevo.stock_actual, 'Se deshizo una entrada del celular')));
+    }
+    const audit = auditar({ accion: 'ajuste_stock', entidad: 'productos', entidad_id: id, detalle: 'Se deshizo una entrada de mercancía hecha desde el celular' });
+    const nuevasEntradas = lista.map((x) => (x.id === id ? { ...x, deshecha: true } : x));
+    ops.push(...[...cambiados.values()].map((p) => up('productos', p)), up('auditoria', audit), { tipo: 'config', clave: 'lector_entradas', valor: nuevasEntradas });
+    if (!persistir(ops)) {
+      avisarError();
+      return false;
+    }
+    vivos.current = { ...vivos.current, productos: prods };
+    entradasVivas.current = nuevasEntradas;
+    const cambiadosLista = [...cambiados.values()];
+    setProductos((prev) => reemplazar(prev, cambiadosLista));
+    setAuditoria((prev) => [audit, ...prev]);
+    setConfiguracion((prev) => ({ ...prev, lector_entradas: nuevasEntradas }));
+    return true;
+  };
+
   // Cancel sale (CAJ-09)
   const anularVenta = (ventaId: string, motivo: string) => {
     const venta = ventas.find((v) => v.id === ventaId);
@@ -1601,6 +1726,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ventas,
         registrarVenta,
         registrarVentasCelular,
+        registrarEntradaCelular,
+        deshacerEntradaCelular,
         revisionesTransferencia,
         revisarTransferencia,
         anularVenta,

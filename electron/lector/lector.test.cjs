@@ -293,7 +293,7 @@ test('productos nuevos desde el celular: se limpian, la caja contesta por cada u
 
   ws.send(JSON.stringify({ type: 'FORM_REQUEST' }));
   await esperar(() => r.some((x) => x.type === 'FORM_DATA'));
-  assert.deepStrictEqual(r.find((x) => x.type === 'FORM_DATA'), { type: 'FORM_DATA', categorias: ['Snacks', 'Accesorios'], unidades: ['unidad', 'bolsa'], trozos: true });
+  assert.deepStrictEqual(r.find((x) => x.type === 'FORM_DATA'), { type: 'FORM_DATA', categorias: ['Snacks', 'Accesorios'], unidades: ['unidad', 'bolsa'], trozos: true, entradas: true });
 
   // Una foto pequeña (JPEG) pasa; un "data:" raro no
   const foto = 'data:image/jpeg;base64,' + Buffer.alloc(30 * 1024, 7).toString('base64');
@@ -386,4 +386,55 @@ test('por Internet (relay que bota lo de más de 8 KB): el producto con foto lle
   await lector.apagar();
   wssRelay.close();
   relay.close();
+});
+
+test('rellenar inventario: la entrada se limpia (códigos repetidos se juntan) y la caja contesta', async () => {
+  const recibidas = [];
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18451,
+    relayUrl: '',
+    registrarEntrada: (e) => {
+      recibidas.push(e);
+      return { estado: 'sumada', filas: e.items.map((x) => ({ code: x.code, nombre: 'P ' + x.code, antes: 4, ahora: 4 + x.cantidad, llegaron: x.cantidad })) };
+    },
+  });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18451/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', juntador(r));
+  await new Promise((ok) => ws.on('open', ok));
+  ws.send(JSON.stringify({
+    type: 'ENTRADA',
+    entrada: {
+      id: 'e1',
+      proveedor: ' Distribuidora\nPet ',
+      ts: 1,
+      items: [
+        { code: '770111', cantidad: 12, costo: 24000 },
+        { code: '770111 ', cantidad: 3 },
+        { code: '770222', cantidad: 0 },
+        { code: '', cantidad: 5 },
+        { code: '770333', cantidad: 10, costo: -5 },
+      ],
+    },
+  }));
+  await esperar(() => r.some((x) => x.type === 'ENTRADA_ACK'));
+  assert.deepStrictEqual(recibidas[0], {
+    id: 'e1',
+    proveedor: 'Distribuidora Pet',
+    ts: 1,
+    items: [{ code: '770111', cantidad: 15, costo: 24000 }, { code: '770333', cantidad: 10 }],
+  });
+  const ack = r.find((x) => x.type === 'ENTRADA_ACK').resultado;
+  assert.strictEqual(ack.estado, 'sumada');
+  assert.deepStrictEqual(ack.filas[0], { code: '770111', nombre: 'P 770111', antes: 4, ahora: 19, llegaron: 15 });
+
+  // Vacía: error claro
+  ws.send(JSON.stringify({ type: 'ENTRADA', entrada: { id: 'e2', items: [{ code: 'x', cantidad: 0 }] } }));
+  await esperar(() => r.filter((x) => x.type === 'ENTRADA_ACK').length === 2);
+  assert.strictEqual(r.filter((x) => x.type === 'ENTRADA_ACK')[1].resultado.estado, 'error');
+  ws.close();
+  await lector.apagar();
 });
