@@ -79,7 +79,7 @@ export const ProductoComun: React.FC<{ onCerrar: () => void; onAgregar: (p: Prod
               {usados.map((u) => {
                 const elegido = nombre.trim().toLowerCase() === u.nombre.toLowerCase();
                 return (
-                  <span key={u.id} className={`group inline-flex items-center rounded-full text-xs font-semibold transition-colors ${elegido ? 'bg-[#0e1c2e] text-white' : 'bg-[#f5f7fb] text-[#0e1c2e] hover:bg-[#eef1f7]'}`}>
+                  <span key={u.id} className={`group inline-flex items-center rounded-full text-xs font-semibold transition-colors ${elegido ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] text-[#1c1c1e] hover:bg-[#e8e9ef]'}`}>
                     <button
                       type="button"
                       onClick={() => {
@@ -91,7 +91,7 @@ export const ProductoComun: React.FC<{ onCerrar: () => void; onAgregar: (p: Prod
                     >
                       {u.nombre} · <span className="font-mono">{formatCOP(u.precio)}</span>
                     </button>
-                    <button type="button" title="Quitar de la lista" onClick={() => setUsados(usados.filter((x) => x.id !== u.id))} className="w-6 h-6 mr-1 rounded-full opacity-50 hover:opacity-100 hover:bg-[#ffdad6] hover:text-[#ba1a1a] flex items-center justify-center cursor-pointer">
+                    <button type="button" title="Quitar de la lista" onClick={() => setUsados(usados.filter((x) => x.id !== u.id))} className="w-6 h-6 mr-1 rounded-full opacity-50 hover:opacity-100 hover:bg-[#ffdad6] hover:text-[#d9534f] flex items-center justify-center cursor-pointer">
                       <span className="material-symbols-outlined text-sm">close</span>
                     </button>
                   </span>
@@ -120,9 +120,9 @@ export const ProductoComun: React.FC<{ onCerrar: () => void; onAgregar: (p: Prod
             <input id="comun-cantidad" inputMode="numeric" value={cantidad} onChange={(e) => setCantidad(soloDigitos(e.target.value, 3))} className={`${campo} text-center font-mono`} data-scanner-ignore="true" />
           </div>
         </div>
-        <div className="rounded-2xl bg-[#f0f3ff] px-4 py-3 flex justify-between items-center">
+        <div className="rounded-2xl bg-[#f2f3f8] px-4 py-3 flex justify-between items-center">
           <span className="text-sm text-gray-600">Subtotal</span>
-          <span className="font-mono font-bold text-lg text-[#006a61]">{formatCOP(valor * cant)}</span>
+          <span className="font-mono font-bold text-lg text-[#2f7d7d]">{formatCOP(valor * cant)}</span>
         </div>
         <div className="flex gap-2">
           <button type="button" className={botonSuave} onClick={onCerrar}>

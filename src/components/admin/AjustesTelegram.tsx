@@ -16,36 +16,47 @@ import {
   type EstadoTelegram,
 } from '../../services/telegram';
 import type { AvisosTelegramConfig } from '../../types';
+import { revisarClientesInactivos } from '../common/RecordatorioClientesTelegram';
 
 const field =
-  'w-full h-11 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] px-4 text-sm text-[#0e1c2e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4] transition-colors';
+  'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
 const boton =
   'h-10 px-4 rounded-full text-sm font-semibold cursor-pointer transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5';
 
 const AVISOS: { k: keyof AvisosTelegramConfig; titulo: string; desc: string; icono: string; tint: string }[] = [
-  { k: 'agotado', titulo: 'Se agotó', desc: 'Cuando un producto llega a cero.', icono: 'error', tint: 'bg-[#ffdad6] text-[#ba1a1a]' },
+  { k: 'agotado', titulo: 'Se agotó', desc: 'Cuando un producto llega a cero.', icono: 'error', tint: 'bg-[#ffdad6] text-[#d9534f]' },
   { k: 'stock_bajo', titulo: 'Quedan pocos', desc: 'Cuando un producto baja de su mínimo.', icono: 'warning', tint: 'bg-[#fef9c3] text-[#854d0e]' },
-  { k: 'cierre', titulo: 'Cierre de caja', desc: 'Resumen de ventas y del cajón al cerrar.', icono: 'receipt_long', tint: 'bg-[#cddbf4]/70 text-[#0e1c2e]' },
+  { k: 'cierre', titulo: 'Cierre de caja', desc: 'Resumen de ventas y del cajón al cerrar.', icono: 'receipt_long', tint: 'bg-[#dcdaf2]/70 text-[#1c1c1e]' },
+  {
+    k: 'clientes_inactivos',
+    titulo: 'Clientes para recordar',
+    desc: 'Habituales con 40 días o más sin pedir domicilio ni baño. Trae botón de WhatsApp.',
+    icono: 'favorite',
+    tint: 'bg-[#fadadd] text-[#b4325a]',
+  },
 ];
 
 const Paso: React.FC<{ n: number; titulo: string; hecho?: boolean; children: React.ReactNode }> = ({ n, titulo, hecho, children }) => (
   <div className="flex gap-3">
     <span
       className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-sm font-bold ${
-        hecho ? 'bg-[#006a61] text-white' : 'bg-[#eef0f5] text-[#0e1c2e]'
+        hecho ? 'bg-[#1c1c1e] text-white' : 'bg-[#e8e9ef] text-[#1c1c1e]'
       }`}
     >
       {hecho ? <span className="material-symbols-outlined text-base">check</span> : n}
     </span>
     <div className="flex-1 min-w-0 flex flex-col gap-2 pb-1">
-      <p className="text-sm font-bold text-[#0e1c2e] mt-1.5">{titulo}</p>
+      <p className="text-sm font-bold text-[#1c1c1e] mt-1.5">{titulo}</p>
       {children}
     </div>
   </div>
 );
 
 export const AjustesTelegram: React.FC = () => {
-  const { currentUser, configuracion, updateConfiguracion, productos, categorias } = useApp();
+  const app = useApp();
+  const { currentUser, configuracion, updateConfiguracion, productos, categorias } = app;
+  const vivo = useRef(app);
+  vivo.current = app;
   const puedeEditar = esAdmin(currentUser);
   const [estado, setEstado] = useState<EstadoTelegram | null>(null);
   const [token, setToken] = useState('');
@@ -145,6 +156,18 @@ export const AjustesTelegram: React.FC = () => {
     recargar();
   };
 
+  // Mira ya mismo qué clientes habituales hace rato no vienen y los manda (sin esperar la revisión de cada hora)
+  const revisarClientes = async () => {
+    setOcupado('clientes');
+    setMensaje(null);
+    const r = await revisarClientesInactivos(() => vivo.current).catch((e) => ({ clientes: 0, error: e instanceof Error ? e.message : String(e) }));
+    setOcupado(null);
+    if (r.error) setMensaje({ ok: false, texto: r.error });
+    else if (!r.clientes) setMensaje({ ok: true, texto: 'No hay clientes nuevos para recordar. A los que ya se les avisó no se les repite.' });
+    else setMensaje({ ok: true, texto: `Se mandó el recordatorio de ${r.clientes} cliente${r.clientes === 1 ? '' : 's'}.` });
+    recargar();
+  };
+
   const cambiarAviso = (k: keyof AvisosTelegramConfig) =>
     updateConfiguracion({ telegram_avisos: { ...prendidos, [k]: !prendidos[k] } });
 
@@ -183,8 +206,8 @@ export const AjustesTelegram: React.FC = () => {
           <Paso n={1} titulo="Conectar el bot" hecho={estado.configurado}>
             {estado.configurado ? (
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-full bg-[#86f2e4]/40 text-[#00201d] px-3 py-1 font-semibold">@{estado.bot}</span>
-                <button type="button" onClick={desconectar} className={`${boton} bg-[#f5f7fb] hover:bg-[#ffdad6] text-[#0e1c2e]`}>
+                <span className="rounded-full bg-[#a6dcd4]/40 text-[#1c1c1e] px-3 py-1 font-semibold">@{estado.bot}</span>
+                <button type="button" onClick={desconectar} className={`${boton} bg-[#f5f6fa] hover:bg-[#ffdad6] text-[#1c1c1e]`}>
                   Desconectar
                 </button>
               </div>
@@ -205,7 +228,7 @@ export const AjustesTelegram: React.FC = () => {
                     required
                     className={field}
                   />
-                  <button type="submit" disabled={ocupado === 'token'} className={`${boton} h-11 bg-[#006a61] hover:bg-[#005049] text-white shrink-0`}>
+                  <button type="submit" disabled={ocupado === 'token'} className={`${boton} h-11 bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white shrink-0`}>
                     {ocupado === 'token' ? 'Probando…' : 'Conectar'}
                   </button>
                 </form>
@@ -218,16 +241,16 @@ export const AjustesTelegram: React.FC = () => {
               {personas.length > 0 && (
                 <ul className="flex flex-col gap-1.5">
                   {personas.map((p) => (
-                    <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-[#f5f7fb] px-3 py-2">
+                    <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-[#f5f6fa] px-3 py-2">
                       <span className="w-8 h-8 rounded-full bg-[#229ED9] text-white flex items-center justify-center text-sm font-bold">
                         {p.nombre.charAt(0).toUpperCase()}
                       </span>
-                      <span className="text-sm font-semibold text-[#0e1c2e] flex-1 truncate">{p.nombre}</span>
+                      <span className="text-sm font-semibold text-[#1c1c1e] flex-1 truncate">{p.nombre}</span>
                       <button
                         type="button"
                         onClick={() => quitar(p.id, p.nombre)}
                         title={`Quitar a ${p.nombre}`}
-                        className="w-8 h-8 rounded-full hover:bg-[#ffdad6] text-gray-500 hover:text-[#ba1a1a] flex items-center justify-center cursor-pointer"
+                        className="w-8 h-8 rounded-full hover:bg-[#ffdad6] text-gray-500 hover:text-[#d9534f] flex items-center justify-center cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-lg">close</span>
                       </button>
@@ -237,7 +260,7 @@ export const AjustesTelegram: React.FC = () => {
               )}
               {codigo ? (
                 <div className="rounded-2xl border-2 border-dashed border-[#229ED9]/50 bg-[#229ED9]/5 p-4 flex flex-col gap-2">
-                  <p className="text-sm text-[#0e1c2e]">
+                  <p className="text-sm text-[#1c1c1e]">
                     Desde el celular de la persona, abre el bot{' '}
                     {enlace ? (
                       <a href={enlace} target="_blank" rel="noreferrer" className="font-semibold text-[#1c7fb3] underline">
@@ -246,7 +269,7 @@ export const AjustesTelegram: React.FC = () => {
                     ) : null}
                     , toca <strong>Iniciar</strong> y mándale este número:
                   </p>
-                  <p className="font-display font-bold text-4xl tracking-[0.3em] text-[#0e1c2e] text-center py-1">{codigo}</p>
+                  <p className="font-display font-bold text-4xl tracking-[0.3em] text-[#1c1c1e] text-center py-1">{codigo}</p>
                   <p className="text-xs text-gray-500 flex items-center gap-1.5 justify-center">
                     <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
                     Esperando el mensaje… (el número sirve 15 minutos)
@@ -263,7 +286,7 @@ export const AjustesTelegram: React.FC = () => {
 
           {estado.configurado && personas.length > 0 && (
             <Paso n={3} titulo="Probar">
-              <button type="button" onClick={probar} disabled={ocupado === 'prueba'} className={`${boton} self-start bg-[#f5f7fb] hover:bg-[#86f2e4]/50 text-[#0e1c2e]`}>
+              <button type="button" onClick={probar} disabled={ocupado === 'prueba'} className={`${boton} self-start bg-[#f5f6fa] hover:bg-[#a6dcd4]/50 text-[#1c1c1e]`}>
                 <span className="material-symbols-outlined text-base">send</span>
                 {ocupado === 'prueba' ? 'Enviando…' : 'Mandar un aviso de prueba'}
               </button>
@@ -273,14 +296,14 @@ export const AjustesTelegram: React.FC = () => {
       )}
 
       {mensaje && (
-        <p role="status" className={`text-sm font-semibold ${mensaje.ok ? 'text-[#00513f]' : 'text-[#8a1010]'}`}>
+        <p role="status" className={`text-sm font-semibold ${mensaje.ok ? 'text-[#256565]' : 'text-[#8a1010]'}`}>
           {mensaje.texto}
         </p>
       )}
 
       <div className="flex flex-col gap-2">
-        <p className="text-sm font-bold text-[#0e1c2e]">Qué avisos llegan</p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <p className="text-sm font-bold text-[#1c1c1e]">Qué avisos llegan</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-3">
           {AVISOS.map((a) => {
             const on = prendidos[a.k];
             return (
@@ -292,23 +315,39 @@ export const AjustesTelegram: React.FC = () => {
                 disabled={!puedeEditar}
                 onClick={() => cambiarAviso(a.k)}
                 className={`rounded-2xl p-4 flex items-start gap-3 text-left border transition-colors cursor-pointer disabled:cursor-default ${
-                  on ? 'bg-white border-[#86f2e4] shadow-sm' : 'bg-[#f5f7fb] border-transparent opacity-70'
+                  on ? 'bg-white border-[#a6dcd4] shadow-sm' : 'bg-[#f5f6fa] border-transparent opacity-70'
                 }`}
               >
                 <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${a.tint}`}>
                   <span className="material-symbols-outlined">{a.icono}</span>
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block font-display font-bold text-[#0e1c2e]">{a.titulo}</span>
+                  <span className="block font-display font-bold text-[#1c1c1e]">{a.titulo}</span>
                   <span className="block text-xs text-gray-500 mt-0.5">{a.desc}</span>
                 </span>
-                <span className={`w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors ${on ? 'bg-[#006a61]' : 'bg-gray-300'}`}>
+                <span className={`w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors ${on ? 'bg-[#1c1c1e]' : 'bg-gray-300'}`}>
                   <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : ''}`} />
                 </span>
               </button>
             );
           })}
         </div>
+        {estado.configurado && personas.length > 0 && prendidos.clientes_inactivos && (
+          <div className="rounded-2xl bg-[#fadadd]/50 p-4 flex flex-wrap items-center gap-3" data-recordar-clientes>
+            <span className="flex-1 min-w-[220px] text-sm text-[#1c1c1e]">
+              Se revisa sola cada hora, de 9 a. m. a 6 p. m. A cada cliente se le recuerda <b>una sola vez</b> hasta que vuelva.
+            </span>
+            <button
+              type="button"
+              onClick={revisarClientes}
+              disabled={!!ocupado || !puedeEditar}
+              className={`${boton} bg-[#1c1c1e] text-white hover:bg-black`}
+            >
+              <span className="material-symbols-outlined text-lg">{ocupado === 'clientes' ? 'progress_activity' : 'person_search'}</span>
+              {ocupado === 'clientes' ? 'Revisando…' : 'Revisar ahora'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

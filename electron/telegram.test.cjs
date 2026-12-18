@@ -125,3 +125,32 @@ test('enviar llega a todas; sin internet se guarda y se reintenta', async () => 
   assert.strictEqual(t.estado().configurado, false);
 });
 
+
+test('enviar con botones de enlace (WhatsApp): solo https, también al reintentar', async () => {
+  const tg = falso();
+  const t = crearTelegram({ carpetaDatos: carpetaNueva(), fetchFn: tg.fetch });
+  await t.guardarToken(TOKEN);
+  const c1 = t.nuevoCodigo().codigo;
+  tg.updates.push(msg(1, 111, c1, 'Milena'));
+  await t.buscarPersonas();
+  tg.enviados.length = 0;
+
+  await t.enviar('Clientes para recordar', [
+    { texto: '💬 WhatsApp a José', url: 'https://wa.me/573001234567?text=Hola' },
+    { texto: 'Malo', url: 'javascript:alert(1)' },
+    { texto: '', url: 'https://wa.me/573000000000' },
+  ]);
+  assert.deepStrictEqual(tg.enviados[0].reply_markup, {
+    inline_keyboard: [[{ text: '💬 WhatsApp a José', url: 'https://wa.me/573001234567?text=Hola' }]],
+  });
+  // Sin botones no se manda teclado
+  await t.enviar('Sin botones');
+  assert.strictEqual(tg.enviados[1].reply_markup, undefined);
+  // Sin internet queda guardado con su botón
+  tg.sinRed = true;
+  await t.enviar('Guardado', [{ texto: 'WA', url: 'https://wa.me/573001112233' }]);
+  tg.sinRed = false;
+  await t.reintentar();
+  assert.strictEqual(tg.enviados.at(-1).text, 'Guardado');
+  assert.deepStrictEqual(tg.enviados.at(-1).reply_markup.inline_keyboard, [[{ text: 'WA', url: 'https://wa.me/573001112233' }]]);
+});

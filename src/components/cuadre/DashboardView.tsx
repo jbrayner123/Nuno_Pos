@@ -10,8 +10,7 @@ import { gananciaDe } from '../../utils/ganancia';
 import { exportarCuadreExcel } from './exportar';
 import { BarrasHorizontales, COLORES_SERIE, ColumnasPorDia, Leyenda } from './Graficas';
 
-const tarjeta =
-  'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
+import { Chip, Destacado, tarjeta } from './piezasVisuales';
 
 type Periodo = '7' | '30' | 'mes' | 'mesAnterior';
 const PERIODOS: { id: Periodo; texto: string }[] = [
@@ -31,16 +30,37 @@ const rangoDe = (p: Periodo): { desde: string; hasta: string } => {
   return { desde: `${finAnterior.slice(0, 8)}01`, hasta: finAnterior };
 };
 
-const Kpi: React.FC<{ titulo: string; valor: string; nota?: string; icono: string }> = ({ titulo, valor, nota, icono }) => (
-  <div className={`${tarjeta} p-4`}>
-    <p className="text-xs font-semibold text-gray-500 flex items-center gap-1.5">
-      <span className="material-symbols-outlined text-base text-[#006a61]">{icono}</span>
-      {titulo}
-    </p>
-    <p className="font-display font-black text-2xl text-[#0e1c2e] mt-1">{valor}</p>
-    {nota && <p className="text-[11px] text-gray-500 mt-0.5">{nota}</p>}
+/** Título de una tarjeta: icono en círculo de color, nombre y una nota. */
+const Encabezado: React.FC<{ icono: string; color: string; titulo: string; nota?: React.ReactNode; extra?: React.ReactNode }> = ({ icono, color, titulo, nota, extra }) => (
+  <div className="flex items-start justify-between gap-3 mb-4">
+    <div className="flex items-center gap-3 min-w-0">
+      <Chip icono={icono} color={color} tam="md" />
+      <div className="min-w-0">
+        <h3 className="font-display font-bold text-[17px] text-[#1c1c1e] leading-tight">{titulo}</h3>
+        {nota && <p className="text-xs text-gray-500 mt-0.5">{nota}</p>}
+      </div>
+    </div>
+    {extra}
   </div>
 );
+
+/** Diferencia de un día: pastilla con icono y texto (no solo color). */
+const PastillaDiferencia: React.FC<{ d: number | null }> = ({ d }) => {
+  const t =
+    d === null
+      ? { fondo: '#eef0f5', icono: 'schedule', texto: 'sin cerrar' }
+      : d === 0
+        ? { fondo: '#d8f5ef', icono: 'check_circle', texto: 'Cuadró' }
+        : d > 0
+          ? { fondo: '#fff1c2', icono: 'arrow_upward', texto: `Sobró ${formatCOP(d)}` }
+          : { fondo: '#fde1e3', icono: 'arrow_downward', texto: `Faltó ${formatCOP(-d)}` };
+  return (
+    <span className="inline-flex items-center gap-1 h-7 pl-1.5 pr-2.5 rounded-full text-xs font-semibold font-body text-[#1c1c1e] whitespace-nowrap" style={{ backgroundColor: t.fondo }}>
+      <span className="material-symbols-outlined leading-none text-[15px]">{t.icono}</span>
+      {t.texto}
+    </span>
+  );
+};
 
 export const DashboardView: React.FC = () => {
   const app = useApp();
@@ -118,9 +138,10 @@ export const DashboardView: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
-      <div className={`${tarjeta} p-3 flex flex-wrap items-center justify-between gap-2`}>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Periodo">
+    <div className="flex flex-col gap-6 pb-10">
+      <div className={`${tarjeta} p-2.5 pl-3 flex flex-wrap items-center justify-between gap-2`}>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Periodo">
+          <Chip icono="date_range" color="#b8b5e1" />
           {PERIODOS.map((p) => (
             <button
               key={p.id}
@@ -128,7 +149,7 @@ export const DashboardView: React.FC = () => {
               aria-pressed={periodo === p.id}
               onClick={() => setPeriodo(p.id)}
               className={`h-9 px-4 rounded-full text-sm font-headline font-bold cursor-pointer transition-colors ${
-                periodo === p.id ? 'bg-[#006a61] text-white' : 'bg-[#f0f3ff] text-[#0e1c2e] hover:bg-[#e2e8fb]'
+                periodo === p.id ? 'bg-[#1c1c1e] text-white shadow-[0_6px_14px_-6px_rgba(28,28,30,0.45)]' : 'bg-[#f2f3f8] text-[#1c1c1e] hover:bg-[#e2e8fb]'
               }`}
             >
               {p.texto}
@@ -146,7 +167,7 @@ export const DashboardView: React.FC = () => {
             type="button"
             onClick={descargar}
             disabled={exportando}
-            className="h-9 px-4 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-headline font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-9 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white text-sm font-headline font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-lg">download</span>
             {exportando ? 'Preparando…' : 'Descargar Excel'}
@@ -155,7 +176,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {aviso && (
-        <div role="status" className="rounded-2xl px-4 py-3 text-sm font-semibold bg-[#f0f3ff] text-[#0e1c2e] flex items-center gap-2">
+        <div role="status" className="rounded-2xl px-4 py-3 text-sm font-semibold bg-[#f2f3f8] text-[#1c1c1e] flex items-center gap-2">
           <span className="break-all">{aviso}</span>
           <button type="button" className="ml-auto cursor-pointer" aria-label="Cerrar aviso" onClick={() => setAviso(null)}>
             <span className="material-symbols-outlined text-lg">close</span>
@@ -164,8 +185,8 @@ export const DashboardView: React.FC = () => {
       )}
 
       {(pendRango.length > 0 || noLlegoRango.length > 0) && (
-        <div role="status" className="rounded-2xl px-4 py-3 text-sm bg-[#fff4cc] text-[#5c4300] flex flex-wrap items-center gap-2">
-          <span className="material-symbols-outlined text-lg">account_balance</span>
+        <div role="status" className="rounded-[26px] pl-1.5 pr-2 py-1.5 text-sm bg-[#fff4cc] text-[#5c4300] flex flex-wrap items-center gap-2.5">
+          <Chip icono="account_balance" color="#ffffff" />
           <span>
             {pendRango.length > 0 && (
               <>
@@ -193,8 +214,10 @@ export const DashboardView: React.FC = () => {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        <Kpi icono="storefront" titulo="Ventas de la tienda" valor={formatCOP(ventasTotal)} nota={plural(suma((r) => r.numeroVentas), 'venta')} />
-        <Kpi
+        <Destacado fondo="#1c1c1e" tinta="#ffffff" chip="#a6dcd4" icono="storefront" titulo="Ventas de la tienda" valor={formatCOP(ventasTotal)} nota={plural(suma((r) => r.numeroVentas), 'venta')} />
+        <Destacado
+          fondo="#f6d066"
+          chip="#ffffff"
           icono="savings"
           titulo="Ganancia de la tienda"
           valor={formatCOP(ganancia.ganancia)}
@@ -206,15 +229,19 @@ export const DashboardView: React.FC = () => {
                 : 'Lo cobrado menos lo que costó'
           }
         />
-        <Kpi icono="shower" titulo="Baños" valor={formatCOP(banosTotal)} />
-        <Kpi
+        <Destacado fondo="#a6dcd4" chip="#ffffff" icono="shower" titulo="Baños" valor={formatCOP(banosTotal)} nota="Solo el precio del baño, sin adicionales" />
+        <Destacado
+          fondo="#b8b5e1"
+          chip="#ffffff"
           icono="trending_up"
           titulo="Ingreso total"
           valor={formatCOP(ingreso)}
-          nota={dias.length ? `Promedio ${formatCOP(Math.round(ingreso / dias.length))} por día` : undefined}
+          nota={dias.length ? `Promedio ${formatCOP(Math.round(ingreso / dias.length))} por día` : 'Ventas + baños'}
         />
-        <Kpi
-          icono="rule"
+        <Destacado
+          fondo={descuadrados.length ? '#fadadd' : '#d8f5ef'}
+          chip="#ffffff"
+          icono={descuadrados.length ? 'rule' : 'verified'}
           titulo="Días que no cuadraron"
           valor={`${descuadrados.length} de ${conDiferencia.length}`}
           nota={descuadrados.length ? `Suma de diferencias: ${formatCOP(descuadrados.reduce((a, r) => a + (r.diferencia || 0), 0))}` : 'Todo cuadró'}
@@ -222,7 +249,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       <div className={`${tarjeta} p-5`}>
-        <h3 className="font-display font-bold text-base text-[#006a61] mb-1">Ingresos por día</h3>
+        <Encabezado icono="bar_chart" color="#a6dcd4" titulo="Ingresos por día" nota="Ventas de la tienda y baños, día por día" />
         <Leyenda
           series={[
             { nombre: 'Ventas de la tienda', color: COLORES_SERIE[0] },
@@ -241,19 +268,18 @@ export const DashboardView: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className={`${tarjeta} p-5`}>
-          <h3 className="font-display font-bold text-base text-[#006a61] mb-3">Cómo pagaron</h3>
+          <Encabezado icono="payments" color="#b8b5e1" titulo="Cómo pagaron" />
           <BarrasHorizontales datos={metodos.filter((m) => m.valor > 0).sort((a, b) => b.valor - a.valor)} />
         </div>
         <div className={`${tarjeta} p-5`}>
-          <h3 className="font-display font-bold text-base text-[#006a61] mb-3">Ventas por categoría</h3>
+          <Encabezado icono="category" color="#f6d066" titulo="Ventas por categoría" />
           <BarrasHorizontales datos={categoriasDelPeriodo(historial)} color={COLORES_SERIE[2]} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className={`${tarjeta} p-5`}>
-          <h3 className="font-display font-bold text-base text-[#006a61]">Gastos y proveedores por día</h3>
-          <p className="text-xs text-gray-500 mb-2">Total: {formatCOP(gastosTotal)} (lo que salió del cajón)</p>
+          <Encabezado icono="receipt_long" color="#fadadd" titulo="Gastos y proveedores por día" nota={<>Total: <b className="text-[#1c1c1e]">{formatCOP(gastosTotal)}</b> (lo que salió del cajón)</>} />
           <ColumnasPorDia
             titulo="Gastos por día"
             alto={200}
@@ -262,8 +288,7 @@ export const DashboardView: React.FC = () => {
           />
         </div>
         <div className={`${tarjeta} p-5`}>
-          <h3 className="font-display font-bold text-base text-[#006a61]">Diferencia del cuadre por día</h3>
-          <p className="text-xs text-gray-500 mb-2">Debe ser 0. Arriba: sobró plata · abajo: faltó.</p>
+          <Encabezado icono="balance" color="#d8f5ef" titulo="Diferencia del cuadre por día" nota="Debe ser 0. Arriba: sobró plata · abajo: faltó." />
           <ColumnasPorDia
             titulo="Diferencia por día"
             alto={200}
@@ -276,37 +301,33 @@ export const DashboardView: React.FC = () => {
 
       {/* Tabla: los mismos números de las gráficas */}
       <div className={`${tarjeta} p-5 overflow-x-auto`}>
-        <h3 className="font-display font-bold text-base text-[#006a61] mb-3">Día por día</h3>
+        <Encabezado icono="table_rows" color="#e8e9ef" titulo="Día por día" nota="Los mismos números de las gráficas" />
         {historial.length === 0 ? (
           <p className="text-sm text-gray-500">No hay movimiento en este periodo.</p>
         ) : (
           <table className="w-full text-sm min-w-[720px]">
             <thead>
-              <tr className="text-left text-xs text-gray-500 border-b border-[#eef1f6]">
-                <th className="py-2 pr-2">Fecha</th>
-                <th className="py-2 pr-2 text-right">Ventas</th>
-                <th className="py-2 pr-2 text-right">Baños</th>
-                <th className="py-2 pr-2 text-right">Gastos</th>
-                <th className="py-2 pr-2 text-right">Restante</th>
-                <th className="py-2 pr-2 text-right">Total</th>
-                <th className="py-2 text-right">Diferencia</th>
+              <tr className="text-left text-xs font-semibold text-[#1c1c1e]/70 [&>th]:bg-[#f3f4f8] [&>th:first-child]:rounded-l-full [&>th:last-child]:rounded-r-full">
+                <th className="py-2.5 pl-4 pr-2">Fecha</th>
+                <th className="py-2.5 pr-2 text-right">Ventas</th>
+                <th className="py-2.5 pr-2 text-right">Baños</th>
+                <th className="py-2.5 pr-2 text-right">Gastos</th>
+                <th className="py-2.5 pr-2 text-right">Restante</th>
+                <th className="py-2.5 pr-2 text-right">Total</th>
+                <th className="py-2.5 pr-4 text-right">Diferencia</th>
               </tr>
             </thead>
             <tbody className="font-mono">
               {[...historial].reverse().map((r) => (
-                <tr key={r.fecha} className="border-b border-[#eef1f6] last:border-0">
-                  <td className="py-2 pr-2 font-body">{r.fecha}</td>
+                <tr key={r.fecha} className="border-b border-[#f0f1f5] last:border-0 hover:bg-[#f8f9fc] transition-colors">
+                  <td className="py-2.5 pl-4 pr-2 font-body font-semibold">{r.fecha}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(ventasDe(r))}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(soloBano(r))}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.totalGastos)}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.restante)}</td>
                   <td className="py-2 pr-2 text-right">{formatCOP(r.total)}</td>
-                  <td
-                    className={`py-2 text-right font-bold ${
-                      r.diferencia === null ? 'text-gray-400' : r.diferencia === 0 ? 'text-[#00513f]' : r.diferencia > 0 ? 'text-[#6b4e00]' : 'text-[#8a1010]'
-                    }`}
-                  >
-                    {r.diferencia === null ? 'sin cerrar' : formatCOP(r.diferencia)}
+                  <td className="py-2 pr-2 text-right">
+                    <PastillaDiferencia d={r.diferencia} />
                   </td>
                 </tr>
               ))}

@@ -160,7 +160,7 @@ const crearTelegram = ({ carpetaDatos, safeStorage, fetchFn = (...a) => globalTh
         await llamar(d.token, 'sendMessage', {
           chat_id: c.id,
           text:
-            '🐾 <b>¡Listo, ya estás conectada!</b>\n\nDesde ahora te llegan aquí los avisos de <b>NUNO Pet Shop</b>:\n📦 productos que se agotan o quedan pocos\n🧾 el resumen cuando se cierra la caja',
+            '🐾 <b>¡Listo, ya estás conectada!</b>\n\nDesde ahora te llegan aquí los avisos de <b>NUNO Pet Shop</b>:\n📦 productos que se agotan o quedan pocos\n🧾 el resumen cuando se cierra la caja\n💌 clientes habituales que hace rato no vienen',
           parse_mode: 'HTML',
         });
       } catch {
@@ -178,7 +178,14 @@ const crearTelegram = ({ carpetaDatos, safeStorage, fetchFn = (...a) => globalTh
   };
 
   // Manda un texto (HTML de Telegram) a todas las personas conectadas.
-  const mandarAhora = async (d, texto) => {
+  // Botones con enlace debajo del mensaje (por ejemplo: abrir WhatsApp). Solo https.
+  const limpiarBotones = (botones) =>
+    (Array.isArray(botones) ? botones : [])
+      .map((b) => ({ text: String((b && b.texto) || '').trim().slice(0, 60), url: String((b && b.url) || '').trim() }))
+      .filter((b) => b.text && /^https:\/\/[^\s]{4,2000}$/.test(b.url))
+      .slice(0, 10);
+
+  const mandarAhora = async (d, texto, botones = []) => {
     let enviados = 0;
     let error = null;
     let sinRed = false;
@@ -190,6 +197,7 @@ const crearTelegram = ({ carpetaDatos, safeStorage, fetchFn = (...a) => globalTh
           text: texto,
           parse_mode: 'HTML',
           link_preview_options: { is_disabled: true },
+          ...(botones.length ? { reply_markup: { inline_keyboard: botones.map((b) => [b]) } } : {}),
         });
         enviados++;
       } catch (e) {
@@ -202,17 +210,18 @@ const crearTelegram = ({ carpetaDatos, safeStorage, fetchFn = (...a) => globalTh
   };
 
   // Si no hay internet queda guardado y se reintenta.
-  const enviar = async (textoCrudo) => {
+  const enviar = async (textoCrudo, botonesCrudos) => {
     const texto = String(textoCrudo || '').trim().slice(0, MAX_TEXTO);
+    const botones = limpiarBotones(botonesCrudos);
     if (!texto) return { ok: false, error: 'Mensaje vacío.' };
     const d = leer();
     if (!d.token) return { ok: false, error: 'Telegram no está configurado.' };
     if (!d.chats.length) return { ok: false, error: 'Nadie está conectado al bot todavía.' };
     // Primero lo que quedó atrás, en orden
     await reintentar();
-    const r = await mandarAhora(d, texto);
+    const r = await mandarAhora(d, texto, botones);
     if (r.sinRed) {
-      pendientes.push(texto);
+      pendientes.push({ texto, botones });
       if (pendientes.length > MAX_PENDIENTES) pendientes = pendientes.slice(-MAX_PENDIENTES);
       return { ok: false, guardado: true, error: r.error };
     }
@@ -232,7 +241,7 @@ const crearTelegram = ({ carpetaDatos, safeStorage, fetchFn = (...a) => globalTh
         return;
       }
       while (pendientes.length) {
-        const r = await mandarAhora(d, pendientes[0]);
+        const r = await mandarAhora(d, pendientes[0].texto, pendientes[0].botones);
         if (r.sinRed) break;
         pendientes.shift();
       }
@@ -251,7 +260,7 @@ const registrarIpcTelegram = ({ ipcMain, telegram }) => {
   ipcMain.handle('telegram:nuevoCodigo', () => telegram.nuevoCodigo());
   ipcMain.handle('telegram:buscarPersonas', () => telegram.buscarPersonas());
   ipcMain.handle('telegram:quitarPersona', (_e, id) => telegram.quitarPersona(String(id)));
-  ipcMain.handle('telegram:enviar', (_e, texto) => telegram.enviar(String(texto || '')));
+  ipcMain.handle('telegram:enviar', (_e, texto, botones) => telegram.enviar(String(texto || ''), botones));
   // Si se fue el internet, cada minuto se intenta mandar lo que quedó guardado
   const t = setInterval(() => telegram.reintentar().catch(() => {}), 60 * 1000);
   if (t.unref) t.unref();

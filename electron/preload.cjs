@@ -47,7 +47,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     nuevoCodigo: () => ipcRenderer.invoke('telegram:nuevoCodigo'),
     buscarPersonas: () => ipcRenderer.invoke('telegram:buscarPersonas'),
     quitarPersona: (id) => ipcRenderer.invoke('telegram:quitarPersona', id),
-    enviar: (texto) => ipcRenderer.invoke('telegram:enviar', texto),
+    enviar: (texto, botones) => ipcRenderer.invoke('telegram:enviar', texto, botones),
   },
   lector: {
     estado: () => ipcRenderer.invoke('lector:estado'),

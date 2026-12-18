@@ -111,7 +111,7 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
 
   const inicioDecada = anio - (anio % 12);
   const flecha =
-    'w-8 h-8 rounded-full flex items-center justify-center text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-default disabled:hover:bg-transparent';
+    'w-8 h-8 rounded-full flex items-center justify-center text-[#1c1c1e] hover:bg-[#f2f3f8] cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-default disabled:hover:bg-transparent';
 
   const titulo =
     vista === 'dias'
@@ -153,13 +153,13 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
         aria-haspopup="dialog"
         aria-expanded={abierto}
         onClick={() => setAbierto((a) => !a)}
-        className={`w-full h-11 px-3.5 rounded-xl bg-[#f5f7fb] border border-[#e6e9f0] text-sm font-medium flex items-center justify-between gap-2 cursor-pointer transition-all hover:bg-white ${
-          abierto ? 'bg-white ring-2 ring-[#86f2e4]' : ''
+        className={`w-full h-11 px-3.5 rounded-xl bg-[#f5f6fa] border border-[#ecedf2] text-sm font-medium flex items-center justify-between gap-2 cursor-pointer transition-all hover:bg-white ${
+          abierto ? 'bg-white ring-2 ring-[#a6dcd4]' : ''
         }`}
       >
         <span className="flex items-center gap-2 truncate">
-          <span className="material-symbols-outlined text-lg text-[#006a61] shrink-0">calendar_month</span>
-          <span className={`truncate ${value ? 'text-[#0e1c2e]' : 'text-gray-400'}`}>
+          <span className="material-symbols-outlined text-lg text-[#2f7d7d] shrink-0">calendar_month</span>
+          <span className={`truncate ${value ? 'text-[#1c1c1e]' : 'text-gray-400'}`}>
             {value ? textoFecha(value) : placeholder}
           </span>
         </span>
@@ -176,11 +176,11 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
           <button
             type="button"
             onClick={() => setVista(vista === 'dias' ? 'meses' : vista === 'meses' ? 'anios' : 'dias')}
-            className="flex items-center gap-0.5 px-3 h-8 rounded-full text-sm font-semibold text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer transition-colors"
+            className="flex items-center gap-0.5 px-3 h-8 rounded-full text-sm font-semibold text-[#1c1c1e] hover:bg-[#f2f3f8] cursor-pointer transition-colors"
             aria-label="Cambiar mes o año"
           >
             {titulo}
-            <span className="material-symbols-outlined text-base text-[#006a61]">
+            <span className="material-symbols-outlined text-base text-[#2f7d7d]">
               {vista === 'anios' ? 'expand_less' : 'expand_more'}
             </span>
           </button>
@@ -222,12 +222,12 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
                       aria-pressed={elegido}
                       className={`w-9 h-9 rounded-full text-[13px] flex items-center justify-center transition-colors ${
                         elegido
-                          ? 'bg-[#006a61] text-white font-semibold'
+                          ? 'bg-[#1c1c1e] text-white font-semibold'
                           : bloqueado
                             ? 'text-gray-300 cursor-default'
                             : esHoy
-                              ? 'text-[#006a61] font-semibold ring-1 ring-inset ring-[#86f2e4] bg-[#86f2e4]/25 hover:bg-[#86f2e4]/50 cursor-pointer'
-                              : 'text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer'
+                              ? 'text-[#2f7d7d] font-semibold ring-1 ring-inset ring-[#a6dcd4] bg-[#a6dcd4]/25 hover:bg-[#a6dcd4]/50 cursor-pointer'
+                              : 'text-[#1c1c1e] hover:bg-[#f2f3f8] cursor-pointer'
                       }`}
                     >
                       {c.dia}
@@ -256,10 +256,10 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
                   }}
                   className={`h-11 rounded-xl text-[13px] transition-colors ${
                     elegido
-                      ? 'bg-[#006a61] text-white font-semibold'
+                      ? 'bg-[#1c1c1e] text-white font-semibold'
                       : bloqueado
                         ? 'text-gray-300 cursor-default'
-                        : 'text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer'
+                        : 'text-[#1c1c1e] hover:bg-[#f2f3f8] cursor-pointer'
                   }`}
                 >
                   {nombre.slice(0, 3)}
@@ -285,10 +285,10 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
                   }}
                   className={`h-11 rounded-xl text-[13px] transition-colors ${
                     elegido
-                      ? 'bg-[#006a61] text-white font-semibold'
+                      ? 'bg-[#1c1c1e] text-white font-semibold'
                       : bloqueado
                         ? 'text-gray-300 cursor-default'
-                        : 'text-[#0e1c2e] hover:bg-[#f0f3ff] cursor-pointer'
+                        : 'text-[#1c1c1e] hover:bg-[#f2f3f8] cursor-pointer'
                   }`}
                 >
                   {y}
@@ -298,12 +298,12 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
           </div>
         )}
 
-        <div className="mt-2 pt-2 border-t border-[#eef0f5] flex items-center justify-between">
+        <div className="mt-2 pt-2 border-t border-[#e8e9ef] flex items-center justify-between">
           {permitirVacio ? (
             <button
               type="button"
               onClick={() => elegir('')}
-              className="px-3 h-8 rounded-full text-xs font-semibold text-gray-500 hover:bg-[#f5f7fb] hover:text-[#ba1a1a] cursor-pointer transition-colors"
+              className="px-3 h-8 rounded-full text-xs font-semibold text-gray-500 hover:bg-[#f5f6fa] hover:text-[#d9534f] cursor-pointer transition-colors"
             >
               Borrar
             </button>
@@ -314,7 +314,7 @@ export const NeoDatePicker: React.FC<NeoDatePickerProps> = ({
             type="button"
             disabled={fueraDeRango(hoy) || motivoBloqueo(hoy) !== null}
             onClick={() => elegir(hoy)}
-            className="px-3 h-8 rounded-full text-xs font-semibold text-[#006a61] hover:bg-[#86f2e4]/35 cursor-pointer transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-default"
+            className="px-3 h-8 rounded-full text-xs font-semibold text-[#2f7d7d] hover:bg-[#a6dcd4]/35 cursor-pointer transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-default"
           >
             <span className="material-symbols-outlined text-sm">today</span>
             Hoy

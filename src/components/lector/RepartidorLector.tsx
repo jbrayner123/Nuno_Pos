@@ -56,9 +56,9 @@ export const RepartidorLector: React.FC = () => {
           exit={{ opacity: 0, y: 16 }}
           transition={{ type: 'spring', stiffness: 360, damping: 28 }}
           role="status"
-          className="fixed bottom-24 md:bottom-6 right-4 md:right-8 z-[70] bg-[#0e1c2e] text-white rounded-3xl shadow-2xl pl-4 pr-2 py-2 flex items-center gap-3 max-w-[calc(100vw-2rem)] font-body"
+          className="fixed bottom-24 md:bottom-6 right-4 md:right-8 z-[70] bg-[#1c1c1e] text-white rounded-3xl shadow-2xl pl-4 pr-2 py-2 flex items-center gap-3 max-w-[calc(100vw-2rem)] font-body"
         >
-          <span className="material-symbols-outlined text-[#86f2e4]">barcode_reader</span>
+          <span className="material-symbols-outlined text-[#a6dcd4]">barcode_reader</span>
           <div className="min-w-0">
             <p className="text-xs text-white/70">Llegó un código del celular</p>
             <p className="font-mono text-sm font-semibold truncate">{suelto.codigo}</p>
@@ -66,7 +66,7 @@ export const RepartidorLector: React.FC = () => {
           <button
             type="button"
             onClick={venderEnCaja}
-            className="h-9 px-4 rounded-full bg-[#86f2e4] text-[#00201d] text-[13px] font-semibold hover:bg-[#a0f5ea] cursor-pointer whitespace-nowrap"
+            className="h-9 px-4 rounded-full bg-[#a6dcd4] text-[#1c1c1e] text-[13px] font-semibold hover:bg-[#bfe6e0] cursor-pointer whitespace-nowrap"
           >
             Venderlo en la Caja
           </button>

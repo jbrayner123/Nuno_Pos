@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { formatCOP } from '../../utils/formatters';
 
-export const COLORES_SERIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+export const COLORES_SERIE = ['#0c8f86', '#f47230', '#257de0', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 
 const corto = (n: number) => {
   const a = Math.abs(n);
@@ -29,7 +29,7 @@ const etiquetaDia = (fecha: string) => {
 export const Leyenda: React.FC<{ series: { nombre: string; color: string }[] }> = ({ series }) => (
   <div className="flex flex-wrap gap-x-4 gap-y-1 mb-2">
     {series.map((s) => (
-      <span key={s.nombre} className="flex items-center gap-1.5 text-xs text-[#0e1c2e]/75">
+      <span key={s.nombre} className="flex items-center gap-1.5 text-xs text-[#1c1c1e]/75">
         <span className="w-2.5 h-2.5 rounded-sm" style={{ background: s.color }} />
         {s.nombre}
       </span>
@@ -49,14 +49,14 @@ const Recuadro: React.FC<{ tip: Tip | null; ancho: number }> = ({ tip, ancho }) 
   const izquierda = tip.x > ancho * 0.6;
   return (
     <div
-      className="pointer-events-none absolute z-10 bg-white rounded-xl shadow-lg border border-[#e6e9f0] px-3 py-2 text-xs"
+      className="pointer-events-none absolute z-10 bg-white rounded-xl shadow-lg border border-[#ecedf2] px-3 py-2 text-xs"
       style={{ top: Math.max(0, tip.y - 10), left: izquierda ? undefined : tip.x + 12, right: izquierda ? ancho - tip.x + 12 : undefined }}
     >
-      <p className="font-bold text-[#0e1c2e] mb-1">{tip.titulo}</p>
+      <p className="font-bold text-[#1c1c1e] mb-1">{tip.titulo}</p>
       {tip.lineas.map((l) => (
-        <p key={l.nombre} className="flex items-center gap-1.5 text-[#0e1c2e]/80 whitespace-nowrap">
+        <p key={l.nombre} className="flex items-center gap-1.5 text-[#1c1c1e]/80 whitespace-nowrap">
           {l.color && <span className="w-2 h-2 rounded-sm" style={{ background: l.color }} />}
-          {l.nombre}: <strong className="text-[#0e1c2e]">{formatCOP(l.valor)}</strong>
+          {l.nombre}: <strong className="text-[#1c1c1e]">{formatCOP(l.valor)}</strong>
         </p>
       ))}
     </div>
@@ -94,7 +94,7 @@ export const ColumnasPorDia: React.FC<{
       <svg viewBox={`0 0 ${ancho} ${alto}`} className="w-full h-auto" role="img" aria-label={titulo}>
         {marcas.map((m) => (
           <g key={m}>
-            <line x1={margen.izq} x2={ancho - margen.der} y1={y(m)} y2={y(m)} stroke={m === 0 ? '#9aa5b4' : '#eef1f6'} strokeWidth={m === 0 ? 1 : 1} />
+            <line x1={margen.izq} x2={ancho - margen.der} y1={y(m)} y2={y(m)} stroke={m === 0 ? '#9aa5b4' : '#e8e9ef'} strokeWidth={m === 0 ? 1 : 1} />
             <text x={margen.izq - 6} y={y(m) + 3} textAnchor="end" fontSize="10" fill="#6b7686">
               {corto(m)}
             </text>
@@ -163,13 +163,13 @@ export const BarrasHorizontales: React.FC<{ datos: { nombre: string; valor: numb
       {datos.map((d) => (
         <div key={d.nombre} title={`${d.nombre}: ${formatCOP(d.valor)}`}>
           <div className="flex justify-between text-xs mb-1">
-            <span className="text-[#0e1c2e]/80 font-semibold">{d.nombre}</span>
-            <span className="font-mono text-[#0e1c2e]">
+            <span className="text-[#1c1c1e]/80 font-semibold">{d.nombre}</span>
+            <span className="font-mono text-[#1c1c1e]">
               {formatCOP(d.valor)}
               <span className="text-gray-500"> · {total ? Math.round((d.valor / total) * 100) : 0}%</span>
             </span>
           </div>
-          <div className="h-2.5 rounded-full bg-[#eef1f6] overflow-hidden">
+          <div className="h-2.5 rounded-full bg-[#e8e9ef] overflow-hidden">
             <div className="h-full rounded-full" style={{ width: `${(d.valor / max) * 100}%`, background: color }} />
           </div>
         </div>

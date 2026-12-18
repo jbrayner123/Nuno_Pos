@@ -14,7 +14,7 @@ interface AvatarModalProps {
 }
 
 const field =
-  'w-full h-11 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] px-4 text-sm text-[#0e1c2e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4] transition-colors';
+  'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
 const label = 'text-xs font-semibold text-gray-500 mb-1.5 block';
 
 export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, empleado }) => {
@@ -113,7 +113,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0e1c2e]/55 backdrop-blur-sm font-body cursor-pointer"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1c1c1e]/55 backdrop-blur-sm font-body cursor-pointer"
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.94, y: 16 }}
@@ -123,14 +123,14 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
           className="w-full max-w-md bg-white rounded-[28px] neo-shadow-xl flex flex-col overflow-hidden cursor-default"
         >
           {/* Header */}
-          <div className="px-6 pt-6 pb-4 bg-[#fbcfe8]/45 flex items-start justify-between gap-3">
+          <div className="px-6 pt-6 pb-4 bg-[#fadadd]/45 flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-12 h-12 rounded-2xl bg-[#fbcfe8] text-[#765469] flex items-center justify-center shrink-0">
+              <span className="w-12 h-12 rounded-2xl bg-[#fadadd] text-[#765469] flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-2xl">account_circle</span>
               </span>
               <div className="min-w-0">
-                <h3 className="font-display font-bold text-lg text-[#0e1c2e] truncate">{empleado.nombre_completo}</h3>
-                <p className="text-xs text-[#0e1c2e]/60">
+                <h3 className="font-display font-bold text-lg text-[#1c1c1e] truncate">{empleado.nombre_completo}</h3>
+                <p className="text-xs text-[#1c1c1e]/60">
                   {empleado.rol === 'administrador' ? 'Administrador' : 'Cajero'}
                   {empleado.username && ` · @${empleado.username}`}
                 </p>
@@ -144,7 +144,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
           {/* Tabs */}
           {canEdit && (
             <div className="px-6 pt-4">
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#f5f7fb]">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#f5f6fa]">
                 {([
                   { id: 'foto', label: 'Foto', icon: 'photo_camera' },
                   { id: 'datos', label: 'Mis datos', icon: 'badge' },
@@ -157,7 +157,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
                       setErrorMsg('');
                     }}
                     className={`rounded-full py-2 text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                      tab === t.id ? 'bg-white text-[#006a61] shadow-sm' : 'text-gray-500 hover:text-[#0e1c2e]'
+                      tab === t.id ? 'bg-white text-[#2f7d7d] shadow-sm' : 'text-gray-500 hover:text-[#1c1c1e]'
                     }`}
                   >
                     <span className="material-symbols-outlined text-base">{t.icon}</span>
@@ -171,7 +171,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
           {(successMsg || errorMsg) && (
             <div
               className={`mx-6 mt-4 rounded-2xl px-4 py-2.5 text-sm font-semibold flex items-center gap-2 ${
-                errorMsg ? 'bg-[#ffdad6] text-[#ba1a1a]' : 'bg-[#dcfce7] text-[#166534]'
+                errorMsg ? 'bg-[#ffdad6] text-[#d9534f]' : 'bg-[#dcfce7] text-[#166534]'
               }`}
             >
               <span className="material-symbols-outlined text-lg">{errorMsg ? 'error' : 'check_circle'}</span>
@@ -204,7 +204,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     title="Cambiar foto"
-                    className="absolute bottom-1 right-1 w-11 h-11 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] text-[#00201d] flex items-center justify-center shadow-md cursor-pointer transition-colors"
+                    className="absolute bottom-1 right-1 w-11 h-11 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] text-[#1c1c1e] flex items-center justify-center shadow-md cursor-pointer transition-colors"
                   >
                     <span className="material-symbols-outlined text-xl">edit</span>
                   </button>
@@ -215,7 +215,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
                 <button
                   type="button"
                   onClick={() => setCropSrc(currentAvatar)}
-                  className="-mt-1 rounded-full px-4 py-1.5 bg-[#f5f7fb] hover:bg-[#86f2e4]/40 text-sm font-semibold text-[#0e1c2e] flex items-center gap-1.5 cursor-pointer"
+                  className="-mt-1 rounded-full px-4 py-1.5 bg-[#f5f6fa] hover:bg-[#a6dcd4]/40 text-sm font-semibold text-[#1c1c1e] flex items-center gap-1.5 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-base">crop</span>
                   Acomodar foto
@@ -237,12 +237,12 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
                             flash('¡Listo! Foto cambiada.');
                           }}
                           className={`flex items-center gap-2.5 p-2 rounded-2xl border text-left cursor-pointer transition-colors ${
-                            isSelected ? 'bg-[#86f2e4]/40 border-[#86f2e4]' : 'bg-white border-[#e6e9f0] hover:bg-[#f5f7fb]'
+                            isSelected ? 'bg-[#a6dcd4]/40 border-[#a6dcd4]' : 'bg-white border-[#ecedf2] hover:bg-[#f5f6fa]'
                           }`}
                         >
                           <img src={preset.url} alt={preset.name} className="w-9 h-9 rounded-full object-cover shrink-0" />
                           <span className="min-w-0">
-                            <span className="block text-sm font-semibold text-[#0e1c2e]">{preset.name}</span>
+                            <span className="block text-sm font-semibold text-[#1c1c1e]">{preset.name}</span>
                             <span className="block text-[11px] text-gray-500">{preset.hint}</span>
                           </span>
                         </button>
@@ -252,7 +252,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full py-3 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] text-[#0e1c2e] font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] text-[#1c1c1e] font-semibold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-lg">upload_file</span>
                     Subir una foto
@@ -276,9 +276,9 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
                   <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
                 </div>
               </div>
-              <div className="rounded-2xl bg-[#f5f7fb] p-3 flex flex-col gap-2">
-                <span className="text-xs font-semibold text-[#0e1c2e] flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-base text-[#006a61]">lock</span>
+              <div className="rounded-2xl bg-[#f5f6fa] p-3 flex flex-col gap-2">
+                <span className="text-xs font-semibold text-[#1c1c1e] flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-base text-[#2f7d7d]">lock</span>
                   Cambiar PIN (opcional)
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -306,7 +306,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({ isOpen, onClose, emple
               </div>
               <button
                 type="submit"
-                className="mt-1 w-full py-3 rounded-full bg-[#006a61] hover:bg-[#005049] text-white font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                className="mt-1 w-full py-3 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white font-semibold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-lg">save</span>
                 Guardar cambios

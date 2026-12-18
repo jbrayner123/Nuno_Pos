@@ -60,7 +60,7 @@ export const WindowControls: React.FC<{ className?: string }> = ({ className = '
       <button
         type="button"
         onClick={handleMinimize}
-        className="w-7 h-7 rounded-full bg-white hover:bg-[#86f2e4] text-[#0e1c2e] border border-[#e6e9f0] flex items-center justify-center shadow-sm cursor-pointer transition-all"
+        className="w-7 h-7 rounded-full bg-white hover:bg-[#a6dcd4] text-[#1c1c1e] border border-[#ecedf2] flex items-center justify-center shadow-sm cursor-pointer transition-all"
         title="Minimizar ventana"
       >
         <span className="material-symbols-outlined text-[15px] font-bold">remove</span>
@@ -70,7 +70,7 @@ export const WindowControls: React.FC<{ className?: string }> = ({ className = '
       <button
         type="button"
         onClick={handleMaximize}
-        className="w-7 h-7 rounded-full bg-white hover:bg-[#f8db42] text-[#0e1c2e] border border-[#e6e9f0] flex items-center justify-center shadow-sm cursor-pointer transition-all"
+        className="w-7 h-7 rounded-full bg-white hover:bg-[#f6d066] text-[#1c1c1e] border border-[#ecedf2] flex items-center justify-center shadow-sm cursor-pointer transition-all"
         title={isMax ? 'Restaurar tamaño (encoger)' : 'Pantalla completa (maximizar)'}
       >
         <span className="material-symbols-outlined text-[15px] font-bold">
@@ -82,7 +82,7 @@ export const WindowControls: React.FC<{ className?: string }> = ({ className = '
       <button
         type="button"
         onClick={handleClose}
-        className="w-7 h-7 rounded-full bg-white hover:bg-[#ba1a1a] hover:text-white text-[#ba1a1a] border border-[#e6e9f0] flex items-center justify-center shadow-sm cursor-pointer transition-all"
+        className="w-7 h-7 rounded-full bg-white hover:bg-[#d9534f] hover:text-white text-[#d9534f] border border-[#ecedf2] flex items-center justify-center shadow-sm cursor-pointer transition-all"
         title="Cerrar aplicación"
       >
         <span className="material-symbols-outlined text-[15px] font-black">close</span>

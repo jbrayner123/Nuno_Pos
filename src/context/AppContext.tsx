@@ -127,8 +127,8 @@ interface AppContextType {
 
   turnoActual: TurnoCaja | null;
   turnos: TurnoCaja[];
-  abrirTurno: (montoInicial?: number, conteo?: Record<string, number>) => void;
-  cerrarTurno: (efectivoContado: number, notas?: string) => void;
+  abrirTurno: (montoInicial?: number, partes?: { billetes: number; monedas: number }) => void;
+  cerrarTurno: (efectivoContado: number, notas?: string, conteo?: Record<string, number>) => void;
 
   movimientosFiado: MovimientoFiado[];
   registrarAbonoFiado: (
@@ -1223,7 +1223,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Open & Close Cash Shift
-  const abrirTurno = (montoInicial?: number, conteo?: Record<string, number>) => {
+  const abrirTurno = (montoInicial?: number, partes?: { billetes: number; monedas: number }) => {
     // Sort closed shifts by closed date descending to guarantee the most recent closed shift
     const cerrados = turnos
       .filter((t) => t.estado === 'cerrado' && t.efectivo_contado !== undefined)
@@ -1250,7 +1250,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       abierto_en: ahora(),
       monto_inicial: monto,
       estado: 'abierto',
-      ...(conteo && Object.keys(conteo).length > 0 ? { conteo_apertura: conteo } : {}),
+      ...(partes ? { apertura_billetes: partes.billetes, apertura_monedas: partes.monedas } : {}),
     };
 
     // Cualquier turno que siguiera abierto queda cerrado
@@ -1264,7 +1264,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         entidad: 'cierres_caja',
         entidad_id: nuevoTurno.id,
         monto: monto,
-        detalle: `Apertura de turno ${idTurno} con base de $${monto.toLocaleString('es-CO')}${conteo && Object.keys(conteo).length > 0 ? ' (contada por billetes y monedas)' : ''}`,
+        detalle: `Apertura de turno ${idTurno} con base de $${monto.toLocaleString('es-CO')}${partes ? ` (billetes $${partes.billetes.toLocaleString('es-CO')}, monedas $${partes.monedas.toLocaleString('es-CO')})` : ''}`,
       }),
       empleado_id: currentUser?.id || 'emp-1',
     };
@@ -1277,7 +1277,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuditoria((prev) => [audit, ...prev]);
   };
 
-  const cerrarTurno = (efectivoContado: number, notas?: string) => {
+  const cerrarTurno = (efectivoContado: number, notas?: string, conteo?: Record<string, number>) => {
     if (!turnoActual) return;
 
     // Calculate expected cash: initial + cash sales - cash refunds
@@ -1292,7 +1292,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .reduce((acc, d) => acc + d.total, 0);
     // Deudas saldadas en efectivo: no son venta de hoy, pero esa plata está en el cajón
     const deudas = deudasSaldadasDelTurno(movimientosFiado, turnoActual);
-    const efectivoEsperado = turnoActual.monto_inicial + cobrosEfectivo + deudas.efectivo - devolucionesEfectivo;
+    // La caja siempre se cierra con la base fija (160 mil): el efectivo del día se saca aparte.
+    // Lo que se cuenta al cerrar es lo que se queda en el cajón, y se compara con la base.
+    const baseFija = configuracion.base_caja ?? BASE_CAJA_POR_DEFECTO;
+    const efectivoDelDia = cobrosEfectivo + deudas.efectivo - devolucionesEfectivo;
+    const efectivoEsperado = baseFija;
     const diferencia = efectivoContado - efectivoEsperado;
 
     const turnoCerrado: TurnoCaja = {
@@ -1302,6 +1306,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       efectivo_contado: efectivoContado,
       diferencia,
       notas_cierre: notas,
+      ...(conteo && Object.keys(conteo).length > 0 ? { conteo_cierre: conteo } : {}),
       estado: 'cerrado',
     };
 
@@ -1311,7 +1316,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         entidad: 'cierres_caja',
         entidad_id: turnoActual.id,
         monto: efectivoContado,
-        detalle: `Cierre de turno ${turnoActual.id}. Base: $${turnoActual.monto_inicial.toLocaleString('es-CO')}${deudas.efectivo ? ` | Deudas saldadas en efectivo: $${deudas.efectivo.toLocaleString('es-CO')}` : ''} | Esperado: $${efectivoEsperado.toLocaleString('es-CO')} | Contado: $${efectivoContado.toLocaleString('es-CO')} | Diferencia: $${diferencia.toLocaleString('es-CO')}`,
+        detalle: `Cierre de turno ${turnoActual.id}. Base fija: $${baseFija.toLocaleString('es-CO')} | Efectivo del día (se saca): $${efectivoDelDia.toLocaleString('es-CO')}${deudas.efectivo ? ` (incluye deudas saldadas $${deudas.efectivo.toLocaleString('es-CO')})` : ''} | Quedó en el cajón: $${efectivoContado.toLocaleString('es-CO')} | Diferencia: $${diferencia.toLocaleString('es-CO')}`,
       }),
       empleado_id: currentUser?.id || 'emp-1',
     };
@@ -1356,6 +1361,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             esperado: efectivoEsperado,
             contado: efectivoContado,
             diferencia,
+            efectivoDia: efectivoDelDia,
             transferenciasPorRevisar: pendientes,
             masVendidos,
             nota: notas,
@@ -1417,7 +1423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nueva: Categoria = {
       id: nuevoId('cat'),
       nombre,
-      color_etiqueta: color || '#86f2e4',
+      color_etiqueta: color || '#a6dcd4',
       activa: true,
     };
     if (!persistir([up('categorias', nueva)])) {

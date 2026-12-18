@@ -94,7 +94,7 @@ export const Flotante: React.FC<FlotanteProps> = ({
       ref={panel}
       role={rol}
       aria-label={etiqueta}
-      className={`nuno-flotante fixed z-[1000] bg-white rounded-2xl border border-[#eef0f5] ${relleno} select-none`}
+      className={`nuno-flotante fixed z-[1000] bg-white rounded-2xl border border-[#e8e9ef] ${relleno} select-none`}
       style={{
         boxShadow: '0 18px 40px -12px rgba(14, 28, 46, 0.28)',
         width: pos?.w ?? (ancho === 'ancla' ? undefined : ancho),

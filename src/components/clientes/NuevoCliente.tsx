@@ -47,6 +47,7 @@ export const NuevoCliente: React.FC<{
   const esNumero = /^\+?[\d\s]{5,}$/.test(inicial.trim());
   const [nombre, setNombre] = useState(esNumero ? '' : inicial.trim());
   const [telefono, setTelefono] = useState(esNumero ? inicial.replace(/\D/g, '').slice(-10) : '');
+  const [direccion, setDireccion] = useState('');
   const [mascotas, setMascotas] = useState<MascotaForm[]>([vacia()]);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -70,7 +71,7 @@ export const NuevoCliente: React.FC<{
     if (conNombre.length > 0 && (await estadoBanos()).configurado) {
       enBanos = await crearEnBanos(nombre.trim(), digitos, conNombre);
     }
-    const nuevo = addCliente({ nombre_completo: nombre.trim(), telefono: formatTelefono(digitos), ...(enBanos?.ok ? { banos_id: enBanos.clientId } : {}) });
+    const nuevo = addCliente({ nombre_completo: nombre.trim(), telefono: formatTelefono(digitos), ...(direccion.trim() ? { notas: direccion.trim() } : {}), ...(enBanos?.ok ? { banos_id: enBanos.clientId } : {}) });
     if (enBanos?.ok && nuevo.banos_id !== enBanos.clientId) updateCliente(nuevo.id, { banos_id: enBanos.clientId });
     conNombre.forEach((m, i) =>
       addMascota({
@@ -119,6 +120,15 @@ export const NuevoCliente: React.FC<{
             </div>
           </div>
         </div>
+        <div>
+          <label htmlFor="nc-direccion" className={etiqueta}>
+            Dirección <span className="font-normal text-gray-400">(opcional)</span>
+          </label>
+          <div className="relative">
+            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-gray-400">location_on</span>
+            <input id="nc-direccion" value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Ej: Carrera 112 #44-21, barrio…" className={`${campo} pl-11`} data-scanner-ignore="true" />
+          </div>
+        </div>
         {repetido && (
           <Aviso tipo="info" icono="person_search">
             Ese celular ya es de <strong>{repetido.nombre_completo}</strong>. Al guardar se elige ese cliente.
@@ -134,12 +144,12 @@ export const NuevoCliente: React.FC<{
           </Titulo>
           <div className="flex flex-col gap-2">
             {mascotas.map((m, i) => (
-              <div key={i} className="anim-subir rounded-2xl bg-[#f5f7fb] p-3 grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-2 relative">
+              <div key={i} className="anim-subir rounded-2xl bg-[#f5f6fa] p-3 grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-2 relative">
                 <input aria-label={`Nombre de la mascota ${i + 1}`} value={m.nombre} onChange={(e) => cambiar(i, { nombre: e.target.value })} placeholder="Nombre: Toby, Luna…" className={`${campo} bg-white`} data-scanner-ignore="true" />
                 <Segmentos etiquetaAria="Especie" opciones={['Perro', 'Gato']} elegida={m.especie === 'gato' ? 1 : 0} onCambiar={(k) => cambiar(i, { especie: k ? 'gato' : 'perro' })} />
                 <input aria-label={`Raza de la mascota ${i + 1}`} value={m.raza} onChange={(e) => cambiar(i, { raza: e.target.value })} placeholder="Raza (opcional)" className={`${campo} bg-white sm:col-span-2`} data-scanner-ignore="true" />
                 {mascotas.length > 1 && (
-                  <button type="button" title="Quitar esta mascota" onClick={() => setMascotas(mascotas.filter((_, k) => k !== i))} className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-white border border-[#e6e9f0] text-[#ba1a1a] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer">
+                  <button type="button" title="Quitar esta mascota" onClick={() => setMascotas(mascotas.filter((_, k) => k !== i))} className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-white border border-[#ecedf2] text-[#d9534f] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer">
                     <span className="material-symbols-outlined text-base">close</span>
                   </button>
                 )}

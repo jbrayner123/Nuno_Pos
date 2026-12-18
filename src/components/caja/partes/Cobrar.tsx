@@ -1,4 +1,5 @@
 // Ventana para cobrar el ticket: efectivo, transferencia, datáfono, mixto o fiado.
+import { Tecla } from './verAtajos';
 import React, { useEffect, useRef, useState } from 'react';
 import type { Cliente, Mascota, MetodoPago } from '../../../types';
 import { formatCOP } from '../../../utils/formatters';
@@ -114,12 +115,12 @@ export const Cobrar: React.FC<{
   return (
     <Ventana titulo="Cobrar" subtitulo={unidades} icono="payments" onCerrar={onCerrar} ancho="max-w-lg">
       <form ref={formulario} onSubmit={confirmar} className="flex flex-col gap-5">
-        <div className="rounded-3xl bg-[#0e1c2e] text-white px-5 py-4 flex items-center justify-between">
+        <div className="rounded-3xl bg-[#1c1c1e] text-white px-5 py-4 flex items-center justify-between">
           <span className="text-sm text-white/70">Total a cobrar</span>
           <span className="font-display font-bold text-3xl">{formatCOP(total)}</span>
         </div>
 
-        <Segmentos etiquetaAria="Forma de pago" opciones={METODOS.map((m) => m.nombre)} elegida={METODOS.findIndex((m) => m.id === metodo)} onCambiar={(i) => elegir(METODOS[i].id)} />
+        <Segmentos etiquetaAria="Forma de pago" opciones={METODOS.map((m) => m.nombre)} elegida={METODOS.findIndex((m) => m.id === metodo)} onCambiar={(i) => elegir(METODOS[i].id)} teclas={METODOS.map((m, i) => <Tecla key={m.id} k={`F${i + 1}`} clara={m.id === metodo} />)} />
 
         {error && <Aviso tipo="error">{error}</Aviso>}
 
@@ -155,7 +156,7 @@ export const Cobrar: React.FC<{
               </div>
               <div>
                 <span className={etiqueta}>Resto por {otro === 'datafono' ? 'datáfono' : 'transferencia'}</span>
-                <div className="h-11 px-3.5 rounded-xl bg-[#f0f3ff] flex items-center font-mono font-bold text-[#0e1c2e]">{formatCOP(restoMixto)}</div>
+                <div className="h-11 px-3.5 rounded-xl bg-[#f2f3f8] flex items-center font-mono font-bold text-[#1c1c1e]">{formatCOP(restoMixto)}</div>
               </div>
             </div>
             <Segmentos etiquetaAria="El resto se paga por" opciones={['Transferencia', 'Datáfono']} elegida={otro === 'datafono' ? 1 : 0} onCambiar={(i) => setOtro(i ? 'datafono' : 'transferencia')} />
@@ -198,7 +199,7 @@ export const Cobrar: React.FC<{
           <button type="submit" className={`${botonPrincipal} flex-1`}>
             <span className="material-symbols-outlined text-lg">check</span>
             {textoBoton}
-            <span className="text-[11px] font-mono opacity-70">F12</span>
+            <Tecla k="F12" clara />
           </button>
         </div>
       </form>
@@ -213,7 +214,7 @@ const Vuelto: React.FC<{ valor: number }> = ({ valor }) =>
       <span className="font-mono font-bold text-xl">{formatCOP(-valor)}</span>
     </div>
   ) : (
-    <div className="rounded-2xl bg-[#86f2e4]/35 px-4 py-3 flex justify-between items-center text-[#00433d]">
+    <div className="rounded-2xl bg-[#a6dcd4]/35 px-4 py-3 flex justify-between items-center text-[#00433d]">
       <span className="text-sm font-semibold">Vuelto para el cliente</span>
       <span className="font-mono font-bold text-xl">{formatCOP(valor)}</span>
     </div>

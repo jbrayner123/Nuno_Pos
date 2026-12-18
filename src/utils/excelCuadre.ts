@@ -41,14 +41,17 @@ export interface Libro {
 }
 
 // Paleta categórica (orden fijo) validada para daltonismo
-export const COLORES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+export const COLORES = ['#0c8f86', '#f47230', '#257de0', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 
 export interface DetalleDia {
   gastos: { detalle: string; valor: number }[];
   proveedores: { proveedor: string; caja: 'menor' | 'mayor'; metodo: string; valor: number }[];
   abonos: { cliente: string; metodo: string; valor: number }[];
   banos: { mascota: string; tipo: string; hora: string; total: number }[];
-  conteoApertura?: Record<string, number>;
+  conteoApertura?: Record<string, number>; // versiones viejas: se contaba al abrir
+  aperturaBilletes?: number;
+  aperturaMonedas?: number;
+  conteoCierre?: Record<string, number>;
   banosOrigen: 'nuno-banos' | 'manual';
 }
 
@@ -207,15 +210,26 @@ const hojaCuadre = (e: EntradaLibro): Hoja => {
 
   // 8. Apertura de caja
   titulo('Apertura de caja');
+  if (detalle.aperturaBilletes !== undefined || detalle.aperturaMonedas !== undefined) {
+    fila(t('En billetes'), p(detalle.aperturaBilletes || 0));
+    fila(t('En monedas'), p(detalle.aperturaMonedas || 0));
+  }
+  fila(t('Total', 'etiqueta'), { v: r.base, s: 'pesosNegrita' });
+  vacia();
+
+  // 8b. Cierre de caja: billetes y monedas contados (antes se contaban al abrir)
+  const conteo = detalle.conteoCierre || detalle.conteoApertura;
+  titulo(detalle.conteoCierre || !detalle.conteoApertura ? 'Cierre de caja: billetes y monedas' : 'Apertura de caja: billetes y monedas');
   fila(t('Billete / moneda', 'encabezado'), t('Cantidad', 'encabezado'), t('Total', 'encabezado'));
   const iniA = filas.length + 1;
   DENOMINACIONES.forEach((d) => {
     const n = filas.length + 1;
-    const cant = detalle.conteoApertura?.[String(d)] || 0;
+    const cant = conteo?.[String(d)] || 0;
     fila(p(d), { v: cant, s: 'numero' }, f(`A${n}*B${n}`, d * cant));
   });
   const finA = filas.length;
-  fila(t('Total', 'etiqueta'), t(''), f(`SUM(C${iniA}:C${finA})`, r.base, 'pesosNegrita'));
+  const totalConteo = DENOMINACIONES.reduce((a, d) => a + d * (conteo?.[String(d)] || 0), 0);
+  fila(t('Total', 'etiqueta'), t(''), f(`SUM(C${iniA}:C${finA})`, totalConteo, 'pesosNegrita'));
   vacia();
 
   // 9. Pagos anteriores (abonos de fiados)

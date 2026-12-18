@@ -9,6 +9,7 @@ import { Header } from './components/common/Header';
 import { TurnoModal } from './components/common/TurnoModal';
 import { usarClientesBanos } from './components/clientes/usarClientesBanos';
 import { AvisosStockTelegram } from './components/common/AvisosStockTelegram';
+import { RecordatorioClientesTelegram } from './components/common/RecordatorioClientesTelegram';
 import { InventarioView } from './components/inventario/InventarioView';
 import { NuevoProductoModal } from './components/inventario/NuevoProductoModal';
 import { CajaView } from './components/caja/CajaView';
@@ -82,23 +83,23 @@ const EstadoDatosView: React.FC = () => {
   const t = textos[estadoDatos as keyof typeof textos];
 
   return (
-    <div className="min-h-screen bg-[#fbcfe8] flex items-center justify-center p-4 font-body">
+    <div className="min-h-screen bg-[#fadadd] flex items-center justify-center p-4 font-body">
       <div className="fixed top-3 right-4 z-[60] pointer-events-auto">
         <WindowControls />
       </div>
       <div className="bg-white rounded-[28px] shadow-xl p-8 max-w-md w-full flex flex-col items-center text-center gap-4">
-        <div className="w-16 h-16 bg-[#fbcfe8] rounded-2xl flex items-center justify-center overflow-hidden">
+        <div className="w-16 h-16 bg-[#fadadd] rounded-2xl flex items-center justify-center overflow-hidden">
           <img src={nunoLogo} alt="NUNO Logo" className="w-full h-full object-cover [image-rendering:pixelated]" />
         </div>
-        <h1 className="font-display font-black text-xl text-[#006a61]">{t.titulo}</h1>
-        <p className="text-sm text-[#0e1c2e]/70">{t.detalle}</p>
+        <h1 className="font-display font-black text-xl text-[#1c1c1e]">{t.titulo}</h1>
+        <p className="text-sm text-[#1c1c1e]/70">{t.detalle}</p>
         {estadoDatos === 'cargando' && (
-          <span className="material-symbols-outlined text-[#006a61] text-3xl animate-spin">progress_activity</span>
+          <span className="material-symbols-outlined text-[#2f7d7d] text-3xl animate-spin">progress_activity</span>
         )}
         {estadoDatos === 'error' && (
           <button
             onClick={() => recargarDatos()}
-            className="bg-[#006a61] hover:bg-[#00504a] text-white rounded-full px-6 py-2.5 font-headline font-semibold text-sm cursor-pointer"
+            className="bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white rounded-full px-6 py-2.5 font-headline font-semibold text-sm cursor-pointer"
           >
             Reintentar
           </button>
@@ -126,7 +127,7 @@ const MainApp: React.FC = () => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (document.querySelector('[data-ventana-nuno], .nuno-dialogo, .nuno-flotante')) return;
-      const fondos = Array.from(document.querySelectorAll<HTMLElement>('div.fixed.inset-0')).filter((el) => /bg-\[#0e1c2e\]\//.test(el.className));
+      const fondos = Array.from(document.querySelectorAll<HTMLElement>('div.fixed.inset-0')).filter((el) => /bg-\[#1c1c1e\]\//.test(el.className));
       const arriba = fondos[fondos.length - 1];
       if (arriba) arriba.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     };
@@ -192,7 +193,7 @@ const MainApp: React.FC = () => {
   const isAdmin = currentUser.rol === 'administrador';
 
   return (
-    <div className="min-h-screen md:h-screen md:overflow-hidden bg-[#FBFBF9] md:bg-[#006a61] text-[#0e1c2e] font-body flex flex-col md:flex-row antialiased relative">
+    <div className="min-h-screen md:h-screen md:overflow-hidden bg-[#f5f6fa] md:bg-white text-[#1c1c1e] font-body flex flex-col md:flex-row antialiased relative">
       {/* Permanent Window Controls - Always firmly docked at the top-right corner */}
       <div className="fixed top-3 right-4 md:top-6 md:right-8 z-[60] pointer-events-auto">
         <WindowControls />
@@ -209,16 +210,16 @@ const MainApp: React.FC = () => {
       {/* Mobile Drawer Navigation */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#0e1c2e]/40 backdrop-blur-sm md:hidden flex"
+          className="fixed inset-0 z-50 bg-[#1c1c1e]/40 backdrop-blur-sm md:hidden flex"
           onClick={() => setIsMobileMenuOpen(false)}
         >
           <div
-            className="w-72 bg-[#006a61] text-white h-full rounded-r-[28px] shadow-2xl p-4 flex flex-col"
+            className="w-72 bg-[#1c1c1e] text-white h-full rounded-r-[28px] shadow-2xl p-4 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center pb-4 border-b border-white/15 mb-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 bg-[#fbcfe8] rounded-xl ring-2 ring-white/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                <div className="w-9 h-9 bg-[#fadadd] rounded-xl ring-2 ring-white/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
                   <img src={nunoLogo} alt="NUNO Logo" className="w-full h-full object-cover [image-rendering:pixelated]" />
                 </div>
                 <span className="font-display font-black text-lg">
@@ -268,7 +269,7 @@ const MainApp: React.FC = () => {
       )}
 
       {/* Main Content Area */}
-      <div ref={contentPanelRef} className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0 overflow-x-hidden md:bg-[#FBFBF9] md:overflow-y-auto">
+      <div ref={contentPanelRef} className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0 overflow-x-hidden md:bg-[#f5f6fa] md:overflow-y-auto">
         <Header
           onOpenShiftModal={() => setIsTurnoModalOpen(true)}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
@@ -326,8 +327,8 @@ const MainApp: React.FC = () => {
             onClick={() => setActiveTab(item.id as any)}
             className={`w-11 h-11 rounded-full flex flex-col items-center justify-center transition-all ${
               activeTab === item.id
-                ? 'bg-[#006a61] text-white shadow-md'
-                : 'text-gray-500 hover:text-[#006a61]'
+                ? 'bg-[#1c1c1e] text-white shadow-md'
+                : 'text-gray-500 hover:text-[#2f7d7d]'
             }`}
           >
             <span className="material-symbols-outlined text-xl">{item.icon}</span>
@@ -355,6 +356,7 @@ export default function App() {
     <AppProvider>
       <RespondedorLector />
       <AvisosStockTelegram />
+      <RecordatorioClientesTelegram />
       <MainApp />
     </AppProvider>
   );

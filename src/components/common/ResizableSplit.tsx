@@ -100,7 +100,7 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
       >
         <span
           className={`w-1.5 h-16 rounded-full transition-colors ${
-            isDragging ? 'bg-[#006a61]' : 'bg-[#d7dce6] group-hover:bg-[#86f2e4]'
+            isDragging ? 'bg-[#1c1c1e]' : 'bg-[#dfe0e8] group-hover:bg-[#a6dcd4]'
           }`}
         />
       </div>

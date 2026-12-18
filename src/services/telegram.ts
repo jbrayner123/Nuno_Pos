@@ -25,6 +25,12 @@ export interface RespuestaTelegram {
   bloqueados?: string[];
 }
 
+/** Botón con enlace debajo del mensaje (solo https). */
+export interface BotonTelegram {
+  texto: string;
+  url: string;
+}
+
 interface ApiTelegram {
   estado: () => Promise<EstadoTelegram>;
   guardarToken: (token: string) => Promise<RespuestaTelegram>;
@@ -32,7 +38,7 @@ interface ApiTelegram {
   nuevoCodigo: () => Promise<RespuestaTelegram>;
   buscarPersonas: () => Promise<RespuestaTelegram>;
   quitarPersona: (id: string) => Promise<RespuestaTelegram>;
-  enviar: (texto: string) => Promise<RespuestaTelegram>;
+  enviar: (texto: string, botones?: BotonTelegram[]) => Promise<RespuestaTelegram>;
 }
 
 const api = (): ApiTelegram | null => {
@@ -68,4 +74,4 @@ export const nuevoCodigoTelegram = () => seguro((a) => a.nuevoCodigo());
 export const buscarPersonasTelegram = () => seguro((a) => a.buscarPersonas());
 export const quitarPersonaTelegram = (id: string) => seguro((a) => a.quitarPersona(id));
 /** Manda el aviso a todas las personas conectadas. Nunca falla hacia afuera. */
-export const enviarTelegram = (texto: string) => seguro((a) => a.enviar(texto));
+export const enviarTelegram = (texto: string, botones?: BotonTelegram[]) => seguro((a) => a.enviar(texto, botones));

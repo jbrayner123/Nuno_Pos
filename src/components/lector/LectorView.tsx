@@ -29,12 +29,12 @@ const Punto: React.FC<{ color: 'verde' | 'amarillo' | 'rojo' | 'gris' }> = ({ co
 );
 
 const Fila: React.FC<{ color: 'verde' | 'amarillo' | 'rojo' | 'gris'; titulo: string; detalle: string }> = ({ color, titulo, detalle }) => (
-  <div className="flex items-start gap-3 rounded-2xl bg-[#f5f7fb] px-4 py-3">
+  <div className="flex items-start gap-3 rounded-2xl bg-[#f5f6fa] px-4 py-3">
     <span className="mt-1.5">
       <Punto color={color} />
     </span>
     <div className="min-w-0">
-      <p className="text-sm font-semibold text-[#0e1c2e]">{titulo}</p>
+      <p className="text-sm font-semibold text-[#1c1c1e]">{titulo}</p>
       <p className="text-xs text-gray-500 leading-relaxed">{detalle}</p>
     </div>
   </div>
@@ -168,7 +168,7 @@ export const LectorView: React.FC = () => {
           disabled={ocupado || !estado}
           onClick={() => void hacer(() => api.encendido(!encendido))}
           className={`h-11 pl-2 pr-5 rounded-full flex items-center gap-3 text-sm font-semibold cursor-pointer transition-colors disabled:opacity-60 ${
-            encendido ? 'bg-[#006a61] text-white hover:bg-[#00504a]' : 'bg-[#f5f7fb] border border-[#e6e9f0] text-[#0e1c2e] hover:bg-[#eef1f7]'
+            encendido ? 'bg-[#1c1c1e] text-white hover:bg-[#3a3a3e]' : 'bg-[#f5f6fa] border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
           }`}
         >
           <span className={`w-12 h-7 rounded-full relative transition-colors ${encendido ? 'bg-white/30' : 'bg-gray-300'}`}>
@@ -181,9 +181,9 @@ export const LectorView: React.FC = () => {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start">
         {/* QR para vincular */}
         <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
-          <TituloTarjeta icono="qr_code_2" texto="Vincular un celular" tinte="bg-[#86f2e4]/50 text-[#00433d]" />
+          <TituloTarjeta icono="qr_code_2" texto="Vincular un celular" tinte="bg-[#a6dcd4]/50 text-[#00433d]" />
 
-          <div className="grid grid-cols-3 gap-1 rounded-full bg-[#f5f7fb] border border-[#e6e9f0] p-1" role="tablist">
+          <div className="grid grid-cols-3 gap-1 rounded-full bg-[#f5f6fa] border border-[#ecedf2] p-1" role="tablist">
             {MODOS.map((m) => (
               <button
                 key={m.id}
@@ -193,7 +193,7 @@ export const LectorView: React.FC = () => {
                 onClick={() => setModo(m.id)}
                 title={m.texto}
                 className={`h-10 rounded-full flex items-center justify-center gap-1.5 text-[13px] font-semibold cursor-pointer transition-colors ${
-                  modo === m.id ? 'bg-[#006a61] text-white shadow' : 'text-gray-600 hover:bg-white'
+                  modo === m.id ? 'bg-[#1c1c1e] text-white shadow' : 'text-gray-600 hover:bg-white'
                 }`}
               >
                 <span className="material-symbols-outlined text-base">{m.icono}</span>
@@ -208,7 +208,7 @@ export const LectorView: React.FC = () => {
               <select
                 value={ipElegida}
                 onChange={(e) => setIp(e.target.value)}
-                className="h-9 rounded-full bg-[#f5f7fb] border border-[#e6e9f0] px-3 text-xs font-semibold cursor-pointer font-mono"
+                className="h-9 rounded-full bg-[#f5f6fa] border border-[#ecedf2] px-3 text-xs font-semibold cursor-pointer font-mono"
               >
                 {estado.ips.map((i) => (
                   <option key={i} value={i}>
@@ -220,17 +220,17 @@ export const LectorView: React.FC = () => {
           )}
 
           <div className="flex flex-col sm:flex-row gap-5 items-center">
-            <div className="w-56 h-56 shrink-0 rounded-3xl bg-white border border-[#e6e9f0] p-3 flex items-center justify-center">
+            <div className="w-56 h-56 shrink-0 rounded-3xl bg-white border border-[#ecedf2] p-3 flex items-center justify-center">
               {qr?.imagen ? (
                 <img src={qr.imagen} alt="Código QR para vincular el celular" className={`w-full h-full ${encendido ? '' : 'opacity-30'}`} />
               ) : (
                 <span className="material-symbols-outlined text-4xl text-gray-300 animate-spin">progress_activity</span>
               )}
             </div>
-            <ol className="flex flex-col gap-2.5 text-sm text-[#0e1c2e]">
+            <ol className="flex flex-col gap-2.5 text-sm text-[#1c1c1e]">
               {pasos[modo].map((p, i) => (
                 <li key={i} className="flex gap-2.5">
-                  <span className="w-6 h-6 rounded-full bg-[#fbcfe8] text-[#2c1325] text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                  <span className="w-6 h-6 rounded-full bg-[#fadadd] text-[#2c1325] text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
                   <span className="leading-snug">{p}</span>
                 </li>
               ))}
@@ -239,7 +239,7 @@ export const LectorView: React.FC = () => {
 
           {!encendido && <Aviso tipo="cruce">El lector está apagado: el celular no podrá conectarse hasta que lo enciendas.</Aviso>}
 
-          <div className="rounded-2xl bg-[#f5f7fb] px-4 py-2.5 flex items-center gap-2">
+          <div className="rounded-2xl bg-[#f5f6fa] px-4 py-2.5 flex items-center gap-2">
             <span className="font-mono text-xs text-[#00433d] break-all flex-1">{qr?.texto || '—'}</span>
             <button type="button" className={botonChico} onClick={() => void copiar()} disabled={!qr?.texto}>
               <span className="material-symbols-outlined text-base">{copiado ? 'check' : 'content_copy'}</span>
@@ -269,7 +269,7 @@ export const LectorView: React.FC = () => {
               <p className="text-xs text-gray-500 leading-relaxed">
                 Este QR es como una llave: quien lo tenga puede mandar códigos a esta caja. No lo compartas ni le tomes foto para mandarla por chat.
               </p>
-              <button type="button" className="self-start text-xs text-gray-500 hover:text-[#ba1a1a] underline cursor-pointer" onClick={() => void nuevoQr()}>
+              <button type="button" className="self-start text-xs text-gray-500 hover:text-[#d9534f] underline cursor-pointer" onClick={() => void nuevoQr()}>
                 Hacer un QR nuevo (desvincula los celulares)
               </button>
             </div>
@@ -282,9 +282,9 @@ export const LectorView: React.FC = () => {
             <TituloTarjeta
               icono="smartphone"
               texto="Cómo está"
-              tinte="bg-[#fbcfe8] text-[#2c1325]"
+              tinte="bg-[#fadadd] text-[#2c1325]"
               extra={
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${total ? 'bg-[#86f2e4]/50 text-[#00433d]' : 'bg-[#f5f7fb] text-gray-500'}`}>
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${total ? 'bg-[#a6dcd4]/50 text-[#00433d]' : 'bg-[#f5f6fa] text-gray-500'}`}>
                   {total === 1 ? '1 celular conectado' : `${total} celulares conectados`}
                 </span>
               }
@@ -319,17 +319,17 @@ export const LectorView: React.FC = () => {
 
           {/* Últimos códigos */}
           <section className={`${tarjeta} p-5 flex flex-col gap-3`}>
-            <TituloTarjeta icono="barcode_reader" texto="Últimos códigos que llegaron" tinte="bg-[#f0f3ff] text-[#2b3a55]" />
+            <TituloTarjeta icono="barcode_reader" texto="Últimos códigos que llegaron" tinte="bg-[#f2f3f8] text-[#2b3a55]" />
             {!estado?.ultimos.length ? (
               <p className="text-sm text-gray-500">Todavía no llega ninguno. Escanea un producto con el celular para probar.</p>
             ) : (
-              <ul className="flex flex-col divide-y divide-[#eef1f7]">
+              <ul className="flex flex-col divide-y divide-[#e8e9ef]">
                 {estado.ultimos.map((l, i) => (
                   <li key={`${l.hora}-${i}`} className="flex items-center gap-3 py-2">
-                    <span className="material-symbols-outlined text-lg text-[#006a61]" title={ORIGEN[l.origen].texto}>
+                    <span className="material-symbols-outlined text-lg text-[#2f7d7d]" title={ORIGEN[l.origen].texto}>
                       {ORIGEN[l.origen].icono}
                     </span>
-                    <span className="font-mono text-sm font-semibold text-[#0e1c2e] flex-1 break-all">{l.codigo}</span>
+                    <span className="font-mono text-sm font-semibold text-[#1c1c1e] flex-1 break-all">{l.codigo}</span>
                     <span className="text-xs text-gray-500 whitespace-nowrap">{hora(l.hora)}</span>
                   </li>
                 ))}

@@ -61,8 +61,8 @@ export const AudioCliente: React.FC<{ ruta: string; segundos?: number }> = ({ ru
   };
 
   return (
-    <div className="anim-subir rounded-3xl bg-[#f0f3ff] p-4 flex flex-col gap-2.5">
-      <p className="text-sm font-bold text-[#0e1c2e] flex items-center gap-2">
+    <div className="anim-subir rounded-3xl bg-[#f2f3f8] p-4 flex flex-col gap-2.5">
+      <p className="text-sm font-bold text-[#1c1c1e] flex items-center gap-2">
         <span className="material-symbols-outlined text-lg">graphic_eq</span>
         Audio del cliente{segundos ? ` · ${segundos} s` : ''}
       </p>
@@ -70,7 +70,7 @@ export const AudioCliente: React.FC<{ ruta: string; segundos?: number }> = ({ ru
       {texto ? (
         <div className="anim-subir rounded-2xl bg-white px-4 py-3">
           <p className="text-[11px] font-semibold text-gray-500 mb-0.5">Lo que dice el audio</p>
-          <p className="text-sm text-[#0e1c2e] leading-relaxed">“{texto}”</p>
+          <p className="text-sm text-[#1c1c1e] leading-relaxed">“{texto}”</p>
         </div>
       ) : (
         url && (
@@ -78,7 +78,7 @@ export const AudioCliente: React.FC<{ ruta: string; segundos?: number }> = ({ ru
             type="button"
             onClick={escribir}
             disabled={estado !== 'nada'}
-            className="h-10 self-start px-4 rounded-full bg-white border border-[#d8deec] text-[13px] font-semibold text-[#0e1c2e] hover:bg-[#f8f9fc] cursor-pointer disabled:cursor-default flex items-center gap-2"
+            className="h-10 self-start px-4 rounded-full bg-white border border-[#d8deec] text-[13px] font-semibold text-[#1c1c1e] hover:bg-[#f8f9fc] cursor-pointer disabled:cursor-default flex items-center gap-2"
           >
             <span className={`material-symbols-outlined text-lg ${estado !== 'nada' ? 'animate-spin' : ''}`}>{estado === 'nada' ? 'subtitles' : 'progress_activity'}</span>
             {estado === 'preparando' ? avance || 'Preparando…' : estado === 'escribiendo' ? 'Escribiendo lo que dice…' : 'Escribir lo que dice'}

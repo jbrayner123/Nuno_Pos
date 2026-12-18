@@ -10,20 +10,16 @@ interface NuevoProductoModalProps {
   productToEdit?: Producto | null;
 }
 
-// 12 Curated Pastel Swatches matching NUNO brand & Neobrutalism
+// Colores de etiqueta: los mismos tonos suaves del resto del programa
 const PASTEL_PALETTE = [
-  { name: 'Rosa Nuno', hex: '#fbcfe8' },
-  { name: 'Turquesa Menta', hex: '#86f2e4' },
-  { name: 'Amarillo Canario', hex: '#f8db42' },
-  { name: 'Lavanda Azul', hex: '#cddbf4' },
-  { name: 'Durazno Suave', hex: '#fed7aa' },
-  { name: 'Pistacho Menta', hex: '#d9f99d' },
-  { name: 'Matcha Verde', hex: '#bbf7d0' },
-  { name: 'Cielo Pastel', hex: '#bae6fd' },
-  { name: 'Lila Claro', hex: '#e9d5ff' },
-  { name: 'Frambuesa Pastel', hex: '#fecdd3' },
-  { name: 'Coral Claro', hex: '#fca5a5' },
-  { name: 'Crema Vainilla', hex: '#fef9c3' },
+  { name: 'Menta', hex: '#a6dcd4' },
+  { name: 'Lavanda', hex: '#b8b5e1' },
+  { name: 'Rosa', hex: '#fadadd' },
+  { name: 'Mantequilla', hex: '#f6d066' },
+  { name: 'Durazno', hex: '#fed7aa' },
+  { name: 'Cielo', hex: '#bae6fd' },
+  { name: 'Hoja', hex: '#bbf7d0' },
+  { name: 'Nube', hex: '#e8e9ef' },
 ];
 
 export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
@@ -262,7 +258,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
       setNewCatInput('');
       return;
     }
-    const nueva = addCategoria(clean, colorEtiqueta || '#fbcfe8');
+    const nueva = addCategoria(clean, colorEtiqueta || '#fadadd');
     setCategoriaId(nueva.id);
     setNewCatInput('');
     setIsAddingNewCat(false);
@@ -295,7 +291,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
       if (existing) {
         finalCatId = existing.id;
       } else {
-        const nueva = addCategoria(cleanCat, colorEtiqueta || '#fbcfe8');
+        const nueva = addCategoria(cleanCat, colorEtiqueta || '#fadadd');
         finalCatId = nueva.id;
       }
     }
@@ -349,80 +345,71 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
   };
 
   const selectedCategory = categorias.find((c) => c.id === categoriaId);
-  const currentTagColor = colorEtiqueta || selectedCategory?.color_etiqueta || '#fbcfe8';
+  const currentTagColor = colorEtiqueta || selectedCategory?.color_etiqueta || '#fadadd';
+
 
 
   const fieldClass =
-    'w-full h-11 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] px-4 text-sm font-semibold text-[#0e1c2e] placeholder:text-gray-400 placeholder:font-normal focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4] transition-colors';
-  const labelClass = 'text-xs font-semibold text-gray-500';
+    'w-full h-12 rounded-full bg-white border-[1.6px] border-transparent px-5 text-[15px] font-semibold text-[#1c1c1e] placeholder:text-[#a0a0a8] placeholder:font-normal focus:outline-none focus:border-[#489898] transition-colors';
+  const labelClass = 'text-[13px] font-semibold text-[#6e6e76]';
   const linkBtnClass =
-    'h-6 px-2 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors';
-  const sectionTitle = (icon: string, title: string, tint: string) => (
-    <div className="flex items-center gap-2.5">
-      <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${tint}`}>
-        <span className="material-symbols-outlined text-[18px]">{icon}</span>
+    'h-7 px-2.5 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors';
+  const seccion = 'rounded-[28px] bg-[#f5f6fa] p-5 flex flex-col gap-4';
+  const sectionTitle = (icon: string, title: string, detalle?: string) => (
+    <div className="flex items-center gap-3">
+      <span className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0">
+        <span className="material-symbols-outlined text-[20px] text-[#1c1c1e]">{icon}</span>
       </span>
-      <span className="font-display font-bold text-sm text-[#0e1c2e]">{title}</span>
+      <span className="min-w-0">
+        <span className="block font-display font-semibold text-[17px] text-[#1c1c1e] leading-tight">{title}</span>
+        {detalle && <span className="block text-xs text-[#6e6e76]">{detalle}</span>}
+      </span>
     </div>
   );
+  const listaClass = 'absolute z-30 top-full left-0 right-0 mt-2 bg-white rounded-[22px] shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)] p-1.5 max-h-56 overflow-y-auto text-sm';
   const hasPrices = pVentaNum > 0 && pCompraNum > 0;
 
   return (
     <div
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/55 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto font-body cursor-pointer"
+      className="anim-fondo fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto font-body"
     >
-      <div className="w-full max-w-4xl bg-white rounded-[28px] neo-shadow-xl overflow-hidden flex flex-col my-auto max-h-[94vh] cursor-default">
-        {/* Header */}
-        <div
-          className={`px-6 pt-6 pb-4 flex justify-between items-start gap-3 shrink-0 ${
-            isEditing ? 'bg-[#cddbf4]/45' : 'bg-[#86f2e4]/25'
-          }`}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                isEditing ? 'bg-[#cddbf4] text-[#0e1c2e]' : 'bg-[#86f2e4] text-[#00201d]'
-              }`}
-            >
-              <span className="material-symbols-outlined text-2xl">
-                {isEditing ? 'edit_square' : 'add_box'}
-              </span>
-            </div>
-            <div className="min-w-0">
-              <h3 className="font-display font-bold text-lg text-[#0e1c2e]">
-                {isEditing ? 'Editar producto' : 'Nuevo producto'}
-              </h3>
-              <p className="text-xs text-[#0e1c2e]/60 truncate">
-                {isEditing ? productToEdit?.nombre : 'Llena los datos y listo'}
-              </p>
-            </div>
+      <div data-ventana-nuno="" role="dialog" aria-modal="true" aria-label={isEditing ? 'Editar producto' : 'Nuevo producto'} className="anim-ventana w-full max-w-5xl bg-white rounded-[36px] overflow-hidden flex flex-col my-auto max-h-[94vh]">
+        {/* Cabecera */}
+        <div className="px-7 pt-6 pb-4 flex justify-between items-center gap-3 shrink-0">
+          <div className="min-w-0">
+            <h3 className="font-display font-semibold text-[28px] leading-tight text-[#1c1c1e]">
+              {isEditing ? 'Editar producto' : 'Nuevo producto'}
+            </h3>
+            <p className="text-sm text-[#6e6e76] truncate">
+              {isEditing ? productToEdit?.nombre : 'Llena los datos y mira cómo queda a la izquierda'}
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center shadow-sm cursor-pointer shrink-0 transition-colors"
+            className="w-11 h-11 rounded-full bg-[#f5f6fa] hover:bg-[#ecedf2] text-[#1c1c1e] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             title="Cerrar ventana (Esc)"
+            aria-label="Cerrar"
           >
-            <span className="material-symbols-outlined text-base">close</span>
+            <span className="material-symbols-outlined text-xl">close</span>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 text-sm">
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5 grid grid-cols-1 md:grid-cols-[250px_minmax(0,1fr)] gap-5">
-            {/* LEFT: photo, look & color */}
-            <div className="flex flex-col gap-4">
-              {/* Photo */}
-              <div className="flex flex-col gap-2">
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="image/png,image/jpeg,image/jpg,image/webp"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 pb-5 grid grid-cols-1 md:grid-cols-[300px_minmax(0,1fr)] gap-5">
+            {/* IZQUIERDA: la tarjeta del producto (foto + cómo se verá) y su color */}
+            <div className="flex flex-col gap-4 md:sticky md:top-0 self-start w-full">
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/png,image/jpeg,image/jpg,image/webp"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <div className="rounded-[32px] p-3 flex flex-col gap-3 transition-colors" style={{ backgroundColor: currentTagColor }}>
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -431,144 +418,115 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`relative aspect-square rounded-3xl overflow-hidden flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors border-2 border-dashed group ${
-                    isDragging
-                      ? 'border-[#006a61] bg-[#86f2e4]/30'
-                      : imagenUrl
-                        ? 'border-transparent bg-[#f5f7fb]'
-                        : 'border-[#cddbf4] bg-[#f5f7fb] hover:bg-[#f0f3ff]'
+                  className={`relative aspect-square rounded-[26px] overflow-hidden flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors group ${
+                    isDragging ? 'bg-white ring-4 ring-[#489898]/40' : 'bg-white hover:bg-[#fbfbfd]'
                   }`}
                   title={imagenUrl ? 'Clic para cambiar foto' : 'Subir foto'}
                 >
                   {imagenUrl ? (
                     <>
-                      <img src={imagenUrl} alt="Preview" className="w-full h-full object-cover" />
-                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#0e1c2e] shadow-sm opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+                      <img src={imagenUrl} alt="Foto del producto" className="w-full h-full object-contain p-3" />
+                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 h-8 rounded-full bg-[#1c1c1e] px-3.5 text-xs font-semibold text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5">
                         <span className="material-symbols-outlined text-sm">photo_camera</span>
                         Cambiar foto
                       </span>
                     </>
                   ) : (
                     <>
-                      <span className="w-14 h-14 rounded-full bg-white text-[#006a61] flex items-center justify-center shadow-sm">
-                        <span className="material-symbols-outlined text-3xl">add_photo_alternate</span>
+                      <span className="w-16 h-16 rounded-full bg-[#f5f6fa] flex items-center justify-center">
+                        <span className="material-symbols-outlined text-[30px] text-[#1c1c1e]">photo_camera</span>
                       </span>
-                      <span className="text-sm font-semibold text-[#0e1c2e]">Subir foto</span>
-                      <span className="text-[11px] text-gray-500 text-center px-6">
-                        Arrástrala aquí o haz clic
-                      </span>
+                      <span className="text-[15px] font-semibold text-[#1c1c1e]">Subir foto</span>
+                      <span className="text-xs text-[#6e6e76] text-center px-6">Arrástrala aquí o haz clic</span>
                     </>
                   )}
                 </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setInputMode(inputMode === 'upload' ? 'url' : 'upload')}
-                    className={`${linkBtnClass} text-[#006a61] hover:bg-[#86f2e4]/30`}
-                  >
-                    <span className="material-symbols-outlined text-sm">
-                      {inputMode === 'upload' ? 'link' : 'upload_file'}
+                <div className="px-2 pb-1 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="h-6 rounded-full px-2.5 text-[11px] font-semibold bg-white/80 text-[#1c1c1e] flex items-center">
+                      {isAddingNewCat && newCatInput.trim() ? newCatInput.trim() : selectedCategory?.nombre || 'Tipo'}
                     </span>
-                    <span>{inputMode === 'upload' ? 'Usar un enlace' : 'Subir foto'}</span>
-                  </button>
-                  {imagenUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setImagenUrl('')}
-                      className={`${linkBtnClass} text-[#ba1a1a] hover:bg-[#ffdad6]`}
-                    >
-                      <span className="material-symbols-outlined text-sm">delete</span>
-                      <span>Quitar</span>
-                    </button>
-                  )}
+                    <span className="h-6 rounded-full px-2.5 text-[11px] font-semibold bg-white/80 text-[#1c1c1e] capitalize flex items-center">
+                      {unidadMedida}
+                    </span>
+                  </div>
+                  <span className="font-semibold text-[15px] text-[#1c1c1e] leading-snug break-words">
+                    {nombre.trim() || 'Nombre del producto'}
+                  </span>
+                  <span className="font-display font-bold text-2xl text-[#1c1c1e]">{formatCOP(pVentaNum)}</span>
                 </div>
-                {inputMode === 'url' && (
-                  <input
-                    type="url"
-                    value={imagenUrl}
-                    onChange={(e) => setImagenUrl(e.target.value)}
-                    placeholder="https://ejemplo.com/foto.jpg"
-                    className={fieldClass}
-                  />
-                )}
-                {uploadError && (
-                  <p className="rounded-2xl bg-[#ffdad6] text-[#ba1a1a] text-xs font-semibold px-3 py-2">
-                    {uploadError}
-                  </p>
-                )}
               </div>
 
-              {/* Tag color */}
-              <div className="rounded-3xl bg-[#f5f7fb] p-4 flex flex-col gap-3">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setInputMode(inputMode === 'upload' ? 'url' : 'upload')}
+                  className={`${linkBtnClass} bg-[#f5f6fa] hover:bg-[#ecedf2] text-[#1c1c1e]`}
+                >
+                  <span className="material-symbols-outlined text-sm">{inputMode === 'upload' ? 'link' : 'upload'}</span>
+                  <span>{inputMode === 'upload' ? 'Usar un enlace' : 'Subir foto'}</span>
+                </button>
+                {imagenUrl && (
+                  <button type="button" onClick={() => setImagenUrl('')} className={`${linkBtnClass} bg-[#f5f6fa] hover:bg-[#fadadd] text-[#1c1c1e]`}>
+                    <span className="material-symbols-outlined text-sm">delete</span>
+                    <span>Quitar foto</span>
+                  </button>
+                )}
+              </div>
+              {inputMode === 'url' && (
+                <input
+                  type="url"
+                  value={imagenUrl}
+                  onChange={(e) => setImagenUrl(e.target.value)}
+                  placeholder="https://ejemplo.com/foto.jpg"
+                  className={`${fieldClass} bg-[#f5f6fa]`}
+                />
+              )}
+              {uploadError && <p className="rounded-2xl bg-[#fadadd] text-[#7a3b46] text-xs font-semibold px-3 py-2">{uploadError}</p>}
+
+              <div className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className={labelClass}>Color de la etiqueta</span>
+                  <span className={labelClass}>Color de la tarjeta</span>
                   {colorEtiqueta && (
-                    <button
-                      type="button"
-                      onClick={() => setColorEtiqueta('')}
-                      className={`${linkBtnClass} text-[#ba1a1a] hover:bg-[#ffdad6]`}
-                      title="Volver al color del tipo"
-                    >
-                      Restablecer
+                    <button type="button" onClick={() => setColorEtiqueta('')} className={`${linkBtnClass} text-[#6e6e76] hover:bg-[#f5f6fa]`} title="Volver al color del tipo">
+                      Usar el del tipo
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-6 gap-2">
+                <div className="grid grid-cols-8 gap-1.5">
                   {PASTEL_PALETTE.map((swatch) => {
-                    const isSelected = (colorEtiqueta || currentTagColor).toLowerCase() === swatch.hex.toLowerCase();
+                    const isSelected = currentTagColor.toLowerCase() === swatch.hex.toLowerCase();
                     return (
                       <button
                         key={swatch.hex}
                         type="button"
                         onClick={() => setColorEtiqueta(swatch.hex)}
                         style={{ backgroundColor: swatch.hex }}
-                        className={`aspect-square rounded-full flex items-center justify-center text-[#0e1c2e] cursor-pointer transition-all ${
-                          isSelected
-                            ? 'ring-2 ring-offset-2 ring-offset-[#f5f7fb] ring-[#006a61] scale-105'
-                            : 'hover:scale-110'
+                        className={`aspect-square w-full rounded-full flex items-center justify-center text-[#1c1c1e] cursor-pointer transition-transform ${
+                          isSelected ? 'ring-2 ring-offset-2 ring-[#1c1c1e]' : 'hover:scale-110'
                         }`}
                         title={swatch.name}
+                        aria-label={`Color ${swatch.name}`}
+                        aria-pressed={isSelected}
                       >
-                        {isSelected && <span className="material-symbols-outlined text-sm">check</span>}
+                        {isSelected && <span className="material-symbols-outlined text-base">check</span>}
                       </button>
                     );
                   })}
                 </div>
               </div>
-
-              {/* Live preview */}
-              <div className="rounded-3xl border border-[#e6e9f0] p-4 flex flex-col gap-2">
-                <span className={labelClass}>Así se verá</span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span
-                    style={{ backgroundColor: currentTagColor }}
-                    className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#0e1c2e] transition-colors"
-                  >
-                    {selectedCategory?.nombre || 'Alimento'}
-                  </span>
-                  <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#f0f3ff] text-[#0e1c2e] capitalize">
-                    {unidadMedida}
-                  </span>
-                </div>
-                <span className="font-semibold text-[#0e1c2e] leading-snug break-words">
-                  {nombre.trim() || 'Nombre del producto'}
-                </span>
-                <span className="font-display font-bold text-lg text-[#006a61]">
-                  {formatCOP(pVentaNum)}
-                </span>
-              </div>
             </div>
 
-            {/* RIGHT: data */}
+            {/* DERECHA: los datos */}
             <div className="flex flex-col gap-4 min-w-0">
-              {/* 1. Basic info */}
-              <section className="rounded-3xl border border-[#e6e9f0] p-5 flex flex-col gap-4">
-                {sectionTitle('info', '¿Qué producto es?', 'bg-[#86f2e4]/40 text-[#006a61]')}
+              {/* 1. Qué producto es */}
+              <section className={seccion}>
+                {sectionTitle('sell', '¿Qué producto es?')}
 
                 <div className="flex flex-col gap-1.5">
-                  <label className={labelClass}>Nombre *</label>
+                  <label className={labelClass} htmlFor="producto-nombre">Nombre *</label>
                   <input
+                    id="producto-nombre"
                     type="text"
                     required
                     value={nombre}
@@ -581,7 +539,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Tipo */}
                   <div ref={catDropdownRef} className="flex flex-col gap-1.5 relative">
-                    <div className="flex items-center justify-between h-6">
+                    <div className="flex items-center justify-between h-7">
                       <label className={labelClass}>Tipo *</label>
                       {!isAddingNewCat ? (
                         <button
@@ -590,17 +548,13 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                             setIsAddingNewCat(true);
                             setIsCatDropdownOpen(false);
                           }}
-                          className={`${linkBtnClass} text-[#006a61] hover:bg-[#86f2e4]/30`}
+                          className={`${linkBtnClass} text-[#1c1c1e] hover:bg-white`}
                         >
                           <span className="material-symbols-outlined text-sm leading-none">add</span>
                           <span>Nuevo tipo</span>
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => setIsAddingNewCat(false)}
-                          className={`${linkBtnClass} text-gray-500 hover:bg-[#f5f7fb]`}
-                        >
+                        <button type="button" onClick={() => setIsAddingNewCat(false)} className={`${linkBtnClass} text-[#6e6e76] hover:bg-white`}>
                           <span className="material-symbols-outlined text-sm leading-none">arrow_back</span>
                           <span>Volver</span>
                         </button>
@@ -615,32 +569,21 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                             setIsCatDropdownOpen(!isCatDropdownOpen);
                             setIsUnitDropdownOpen(false);
                           }}
-                          className={`${fieldClass} flex items-center justify-between gap-2 cursor-pointer ${
-                            isCatDropdownOpen ? 'bg-white ring-2 ring-[#86f2e4]' : 'hover:bg-white'
-                          }`}
+                          className={`${fieldClass} flex items-center justify-between gap-2 cursor-pointer ${isCatDropdownOpen ? 'border-[#489898]' : ''}`}
                         >
                           {categoriaId ? (
                             <span className="flex items-center gap-2 truncate">
-                              <span
-                                className="w-3.5 h-3.5 rounded-full flex-shrink-0"
-                                style={{ backgroundColor: selectedCategory?.color_etiqueta || '#fbcfe8' }}
-                              />
+                              <span className="w-3.5 h-3.5 rounded-full flex-shrink-0" style={{ backgroundColor: selectedCategory?.color_etiqueta || '#fadadd' }} />
                               <span className="truncate">{selectedCategory?.nombre || 'Seleccionado'}</span>
                             </span>
                           ) : (
-                            <span className="text-gray-400 font-normal">Elige un tipo...</span>
+                            <span className="text-[#a0a0a8] font-normal">Elige un tipo…</span>
                           )}
-                          <span
-                            className={`material-symbols-outlined text-base text-gray-500 transition-transform ${
-                              isCatDropdownOpen ? 'rotate-180' : ''
-                            }`}
-                          >
-                            expand_more
-                          </span>
+                          <span className={`material-symbols-outlined text-lg text-[#1c1c1e] transition-transform ${isCatDropdownOpen ? 'rotate-180' : ''}`}>expand_more</span>
                         </button>
 
                         {isCatDropdownOpen && (
-                          <div className="absolute z-30 top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-[#e6e9f0] neo-shadow-md p-1.5 max-h-56 overflow-y-auto text-sm">
+                          <div className={listaClass}>
                             {categorias.map((c) => (
                               <div
                                 key={c.id}
@@ -648,18 +591,13 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                   setCategoriaId(c.id);
                                   setIsCatDropdownOpen(false);
                                 }}
-                                className={`px-3 py-2 rounded-xl flex items-center gap-2 cursor-pointer transition-colors ${
-                                  categoriaId === c.id ? 'bg-[#86f2e4]/30 font-semibold' : 'hover:bg-[#f5f7fb]'
+                                className={`px-3.5 py-2.5 rounded-2xl flex items-center gap-2 cursor-pointer transition-colors ${
+                                  categoriaId === c.id ? 'bg-[#a6dcd4]/40 font-semibold' : 'hover:bg-[#f5f6fa]'
                                 }`}
                               >
-                                <span
-                                  className="w-3.5 h-3.5 rounded-full flex-shrink-0"
-                                  style={{ backgroundColor: c.color_etiqueta }}
-                                />
+                                <span className="w-3.5 h-3.5 rounded-full flex-shrink-0" style={{ backgroundColor: c.color_etiqueta }} />
                                 <span className="truncate">{c.nombre}</span>
-                                {categoriaId === c.id && (
-                                  <span className="material-symbols-outlined text-sm text-[#006a61] ml-auto">check</span>
-                                )}
+                                {categoriaId === c.id && <span className="material-symbols-outlined text-base ml-auto">check</span>}
                               </div>
                             ))}
                             <div
@@ -667,10 +605,10 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                 setIsAddingNewCat(true);
                                 setIsCatDropdownOpen(false);
                               }}
-                              className="mt-1 px-3 py-2 rounded-xl flex items-center gap-2 cursor-pointer hover:bg-[#86f2e4]/30 font-semibold text-[#006a61]"
+                              className="mt-1 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 cursor-pointer hover:bg-[#f5f6fa] font-semibold text-[#1c1c1e]"
                             >
-                              <span className="material-symbols-outlined text-sm">add</span>
-                              <span>Crear otro tipo...</span>
+                              <span className="material-symbols-outlined text-base">add</span>
+                              <span>Crear otro tipo…</span>
                             </div>
                           </div>
                         )}
@@ -681,7 +619,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                           type="text"
                           value={newCatInput}
                           onChange={(e) => setNewCatInput(e.target.value)}
-                          placeholder="Ej: Snacks, Dieta Barf..."
+                          placeholder="Ej: Snacks, Dieta Barf…"
                           autoFocus
                           className={`${fieldClass} flex-1`}
                           onKeyDown={(e) => {
@@ -695,7 +633,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                           type="button"
                           onClick={handleSaveCustomCat}
                           disabled={!newCatInput.trim()}
-                          className="h-11 px-4 rounded-full bg-[#fbcfe8] hover:bg-[#f9a8d4] font-semibold text-xs text-[#2c1325] disabled:opacity-40 cursor-pointer transition-colors shrink-0"
+                          className="h-12 px-5 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] font-semibold text-[13px] text-white disabled:opacity-40 cursor-pointer transition-colors shrink-0"
                         >
                           Guardar
                         </button>
@@ -705,7 +643,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
 
                   {/* Unidad */}
                   <div ref={unitDropdownRef} className="flex flex-col gap-1.5 relative">
-                    <div className="flex items-center justify-between h-6">
+                    <div className="flex items-center justify-between h-7">
                       <label className={labelClass}>¿Cómo se vende? *</label>
                       {!isAddingNewUnit ? (
                         <button
@@ -714,17 +652,13 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                             setIsAddingNewUnit(true);
                             setIsUnitDropdownOpen(false);
                           }}
-                          className={`${linkBtnClass} text-[#006a61] hover:bg-[#86f2e4]/30`}
+                          className={`${linkBtnClass} text-[#1c1c1e] hover:bg-white`}
                         >
                           <span className="material-symbols-outlined text-sm leading-none">add</span>
                           <span>Nueva unidad</span>
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => setIsAddingNewUnit(false)}
-                          className={`${linkBtnClass} text-gray-500 hover:bg-[#f5f7fb]`}
-                        >
+                        <button type="button" onClick={() => setIsAddingNewUnit(false)} className={`${linkBtnClass} text-[#6e6e76] hover:bg-white`}>
                           <span className="material-symbols-outlined text-sm leading-none">arrow_back</span>
                           <span>Volver</span>
                         </button>
@@ -739,22 +673,14 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                             setIsUnitDropdownOpen(!isUnitDropdownOpen);
                             setIsCatDropdownOpen(false);
                           }}
-                          className={`${fieldClass} flex items-center justify-between gap-2 cursor-pointer ${
-                            isUnitDropdownOpen ? 'bg-white ring-2 ring-[#86f2e4]' : 'hover:bg-white'
-                          }`}
+                          className={`${fieldClass} flex items-center justify-between gap-2 cursor-pointer ${isUnitDropdownOpen ? 'border-[#489898]' : ''}`}
                         >
                           <span className="capitalize">{unidadMedida}</span>
-                          <span
-                            className={`material-symbols-outlined text-base text-gray-500 transition-transform ${
-                              isUnitDropdownOpen ? 'rotate-180' : ''
-                            }`}
-                          >
-                            expand_more
-                          </span>
+                          <span className={`material-symbols-outlined text-lg text-[#1c1c1e] transition-transform ${isUnitDropdownOpen ? 'rotate-180' : ''}`}>expand_more</span>
                         </button>
 
                         {isUnitDropdownOpen && (
-                          <div className="absolute z-30 top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-[#e6e9f0] neo-shadow-md p-1.5 max-h-56 overflow-y-auto text-sm">
+                          <div className={listaClass}>
                             {unidadesMedida.map((u) => (
                               <div
                                 key={u}
@@ -762,14 +688,12 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                   setUnidadMedida(u as UnidadMedida);
                                   setIsUnitDropdownOpen(false);
                                 }}
-                                className={`px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer capitalize transition-colors ${
-                                  unidadMedida === u ? 'bg-[#86f2e4]/30 font-semibold' : 'hover:bg-[#f5f7fb]'
+                                className={`px-3.5 py-2.5 rounded-2xl flex items-center justify-between cursor-pointer capitalize transition-colors ${
+                                  unidadMedida === u ? 'bg-[#a6dcd4]/40 font-semibold' : 'hover:bg-[#f5f6fa]'
                                 }`}
                               >
                                 <span>{u}</span>
-                                {unidadMedida === u && (
-                                  <span className="material-symbols-outlined text-sm text-[#006a61]">check</span>
-                                )}
+                                {unidadMedida === u && <span className="material-symbols-outlined text-base">check</span>}
                               </div>
                             ))}
                             <div
@@ -777,10 +701,10 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                 setIsAddingNewUnit(true);
                                 setIsUnitDropdownOpen(false);
                               }}
-                              className="mt-1 px-3 py-2 rounded-xl flex items-center gap-2 cursor-pointer hover:bg-[#86f2e4]/30 font-semibold text-[#006a61]"
+                              className="mt-1 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 cursor-pointer hover:bg-[#f5f6fa] font-semibold text-[#1c1c1e]"
                             >
-                              <span className="material-symbols-outlined text-sm">add</span>
-                              <span>Crear otra unidad...</span>
+                              <span className="material-symbols-outlined text-base">add</span>
+                              <span>Crear otra unidad…</span>
                             </div>
                           </div>
                         )}
@@ -791,7 +715,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                           type="text"
                           value={newUnitInput}
                           onChange={(e) => setNewUnitInput(e.target.value)}
-                          placeholder="Ej: blíster, frasco, kg..."
+                          placeholder="Ej: blíster, frasco, kg…"
                           autoFocus
                           className={`${fieldClass} flex-1`}
                           onKeyDown={(e) => {
@@ -805,7 +729,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                           type="button"
                           onClick={handleSaveCustomUnit}
                           disabled={!newUnitInput.trim()}
-                          className="h-11 px-4 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] font-semibold text-xs text-[#00201d] disabled:opacity-40 cursor-pointer transition-colors shrink-0"
+                          className="h-12 px-5 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] font-semibold text-[13px] text-white disabled:opacity-40 cursor-pointer transition-colors shrink-0"
                         >
                           Guardar
                         </button>
@@ -815,158 +739,137 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                 </div>
               </section>
 
-              {/* 2. Prices */}
-              <section className="rounded-3xl bg-[#f0f3ff]/70 p-5 flex flex-col gap-4">
-                {sectionTitle('payments', 'Precios', 'bg-white text-[#006a61]')}
+              {/* 2. Precios */}
+              <section className={seccion}>
+                {sectionTitle('payments', 'Precios', 'Lo que te costó y a cuánto lo vendes')}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
-                    <label className={`${labelClass} flex items-center gap-1.5`}>
-                      <span className="material-symbols-outlined text-sm text-[#765469]">shopping_cart</span>
-                      Te costó *
-                    </label>
+                    <label className={labelClass} htmlFor="producto-costo">Te costó {isAdmin ? '*' : ''}</label>
                     <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 font-semibold text-gray-400">$</span>
+                      <span className="absolute left-5 top-1/2 -translate-y-1/2 font-semibold text-[#a0a0a8]">$</span>
                       <input
+                        id="producto-costo"
                         type="text"
                         inputMode="numeric"
                         required={isAdmin}
                         value={conPuntos(soloDigitos(precioCompra))}
                         onChange={(e) => setPrecioCompra(soloDigitos(e.target.value))}
                         placeholder="0"
-                        className={`${fieldClass} bg-white pl-8 text-right text-base font-bold`}
+                        className={`${fieldClass} pl-9 text-right text-lg font-bold font-mono`}
                       />
                     </div>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label className={`${labelClass} flex items-center gap-1.5`}>
-                      <span className="material-symbols-outlined text-sm text-[#006a61]">point_of_sale</span>
-                      Lo vendes a *
-                    </label>
+                    <label className={labelClass} htmlFor="producto-precio">Lo vendes a *</label>
                     <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 font-semibold text-gray-400">$</span>
+                      <span className="absolute left-5 top-1/2 -translate-y-1/2 font-semibold text-[#a0a0a8]">$</span>
                       <input
+                        id="producto-precio"
                         type="text"
                         inputMode="numeric"
                         required
                         value={conPuntos(soloDigitos(precioVenta))}
                         onChange={(e) => setPrecioVenta(soloDigitos(e.target.value))}
                         placeholder="0"
-                        className={`${fieldClass} bg-white pl-8 text-right text-base font-bold`}
+                        className={`${fieldClass} pl-9 text-right text-lg font-bold font-mono`}
                       />
                     </div>
                   </div>
                 </div>
 
                 {hasPrices && (
-                  <div
-                    className={`rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap ${
-                      gananciaUnitaria >= 0 ? 'bg-[#dcfce7] text-[#166534]' : 'bg-[#ffdad6] text-[#ba1a1a]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 text-xs font-semibold">
-                      <span className="material-symbols-outlined text-base">
-                        {gananciaUnitaria >= 0 ? 'trending_up' : 'trending_down'}
-                      </span>
+                  <div className={`rounded-full h-12 pl-5 pr-2 flex items-center justify-between gap-3 ${gananciaUnitaria >= 0 ? 'bg-[#a6dcd4]' : 'bg-[#fadadd]'}`}>
+                    <span className="flex items-center gap-2 text-[13px] font-semibold text-[#1c1c1e]">
+                      <span className="material-symbols-outlined text-lg">{gananciaUnitaria >= 0 ? 'trending_up' : 'trending_down'}</span>
                       {gananciaUnitaria >= 0 ? 'Ganas por cada una' : 'Pierdes por cada una'}
                     </span>
-                    <span className="font-display font-bold">
-                      {formatCOP(Math.abs(gananciaUnitaria))}{' '}
-                      <span className="text-xs font-semibold opacity-75">({margenPorcentaje}%)</span>
+                    <span className="h-9 px-4 rounded-full bg-white flex items-center gap-1.5 font-mono font-bold text-[#1c1c1e]">
+                      {formatCOP(Math.abs(gananciaUnitaria))}
+                      <span className="text-xs font-semibold text-[#6e6e76]">{margenPorcentaje}%</span>
                     </span>
                   </div>
                 )}
               </section>
 
-              {/* 3. Units */}
-              <section className="rounded-3xl border border-[#e6e9f0] p-5 flex flex-col gap-4">
-                {sectionTitle('inventory_2', 'Unidades', 'bg-[#f8db42]/40 text-[#6b5a00]')}
+              {/* 3. Unidades y código */}
+              <section className={seccion}>
+                {sectionTitle('inventory_2', 'Unidades y código')}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
-                    <label className={labelClass}>¿Cuántas tienes? *</label>
+                    <label className={labelClass} htmlFor="producto-stock">¿Cuántas tienes? *</label>
                     <div className="relative">
                       <input
+                        id="producto-stock"
                         type="number"
                         min="0"
                         required
                         value={stockActual}
                         onChange={(e) => setStockActual(e.target.value)}
-                        className={`${fieldClass} text-right`}
+                        className={`${fieldClass} text-right font-mono`}
                       />
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs text-gray-400 capitalize pointer-events-none">
-                        {unidadMedida}s
-                      </span>
+                      <span className="absolute left-5 top-1/2 -translate-y-1/2 text-xs text-[#a0a0a8] capitalize pointer-events-none">{unidadMedida}s</span>
                     </div>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label className={labelClass}>Avisarme cuando queden</label>
+                    <label className={labelClass} htmlFor="producto-minimo">Avisarme cuando queden</label>
                     <div className="relative">
                       <input
+                        id="producto-minimo"
                         type="number"
                         min="1"
                         value={stockMinimo}
                         onChange={(e) => setStockMinimo(e.target.value)}
-                        className={`${fieldClass} text-right`}
+                        className={`${fieldClass} text-right font-mono`}
                       />
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs text-gray-400 capitalize pointer-events-none">
-                        {unidadMedida}s
-                      </span>
+                      <span className="absolute left-5 top-1/2 -translate-y-1/2 text-xs text-[#a0a0a8] capitalize pointer-events-none">{unidadMedida}s</span>
                     </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className={labelClass} htmlFor="barcode-scanner-input">Código de barras · escanéalo o escríbelo</label>
+                  <div className="relative">
+                    <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#1c1c1e] text-xl pointer-events-none">barcode_scanner</span>
+                    <input
+                      id="barcode-scanner-input"
+                      type="text"
+                      value={codigoBarras}
+                      onChange={(e) => setCodigoBarras(e.target.value)}
+                      placeholder="Pasa el lector por el código…"
+                      className={`${fieldClass} pl-12 pr-12 tracking-wide font-mono`}
+                    />
+                    {codigoBarras && (
+                      <button
+                        type="button"
+                        onClick={() => setCodigoBarras('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full text-[#6e6e76] hover:bg-[#f5f6fa] flex items-center justify-center cursor-pointer"
+                        title="Borrar código"
+                      >
+                        <span className="material-symbols-outlined text-base">close</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </section>
 
-              {/* 4. Barcode */}
-              <section className="rounded-3xl border border-[#e6e9f0] p-5 flex flex-col gap-4">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  {sectionTitle('barcode_scanner', 'Código de barras', 'bg-[#fbcfe8]/60 text-[#765469]')}
-                  <span className="text-[11px] text-gray-400">Escáner o a mano</span>
-                </div>
-                <div className="relative">
-                  <input
-                    id="barcode-scanner-input"
-                    type="text"
-                    value={codigoBarras}
-                    onChange={(e) => setCodigoBarras(e.target.value)}
-                    placeholder="Escanéalo o escríbelo..."
-                    className={`${fieldClass} pr-11 tracking-wide`}
-                  />
-                  {codigoBarras ? (
-                    <button
-                      type="button"
-                      onClick={() => setCodigoBarras('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-gray-400 hover:text-[#ba1a1a] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer"
-                      title="Borrar código"
-                    >
-                      <span className="material-symbols-outlined text-base">close</span>
-                    </button>
-                  ) : (
-                    <span className="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-lg pointer-events-none">
-                      barcode_scanner
-                    </span>
-                  )}
-                </div>
-              </section>
-
-              {/* 5. Optional details */}
-              <details className="rounded-3xl border border-[#e6e9f0] px-5 py-4 group">
+              {/* 4. Más detalles (opcional) */}
+              <details className="rounded-[28px] bg-[#f5f6fa] px-5 py-4 group">
                 <summary className="cursor-pointer list-none flex items-center justify-between gap-2 select-none">
-                  {sectionTitle('tune', 'Más detalles', 'bg-[#f5f7fb] text-gray-500')}
-                  <span className="flex items-center gap-1 text-[11px] text-gray-400">
-                    Proveedor y notas · opcional
-                    <span className="material-symbols-outlined text-base transition-transform group-open:rotate-180">
-                      expand_more
-                    </span>
+                  {sectionTitle('notes', 'Más detalles', 'Proveedor y notas · opcional')}
+                  <span className="w-9 h-9 rounded-full bg-white flex items-center justify-center">
+                    <span className="material-symbols-outlined text-lg transition-transform group-open:rotate-180">expand_more</span>
                   </span>
                 </summary>
 
                 <div className="flex flex-col gap-4 pt-4">
                   <div className="flex flex-col gap-1.5">
-                    <label className={labelClass}>Proveedor</label>
+                    <label className={labelClass} htmlFor="producto-proveedor">Proveedor</label>
                     <input
+                      id="producto-proveedor"
                       type="text"
                       value={proveedor}
                       onChange={(e) => setProveedor(e.target.value)}
@@ -975,13 +878,14 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className={labelClass}>Notas</label>
+                    <label className={labelClass} htmlFor="producto-notas">Notas</label>
                     <textarea
+                      id="producto-notas"
                       rows={2}
                       value={descripcion}
                       onChange={(e) => setDescripcion(e.target.value)}
-                      placeholder="Ingredientes, receta o instrucciones..."
-                      className="w-full rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] p-3 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4]"
+                      placeholder="Ingredientes, receta o instrucciones…"
+                      className="w-full rounded-[22px] bg-white border-[1.6px] border-transparent px-5 py-3 text-sm focus:outline-none focus:border-[#489898]"
                     />
                   </div>
                 </div>
@@ -989,20 +893,20 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="shrink-0 flex justify-end gap-2 px-5 sm:px-6 py-4 border-t border-[#e6e9f0] bg-white">
+          {/* Pie */}
+          <div className="shrink-0 flex justify-end gap-2 px-5 sm:px-7 py-4 border-t border-[#ecedf2] bg-white">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-3 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] font-semibold cursor-pointer transition-colors"
+              className="h-14 px-7 rounded-full bg-[#f5f6fa] hover:bg-[#ecedf2] text-[15px] font-semibold text-[#1c1c1e] cursor-pointer transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-6 py-3 rounded-full bg-[#006a61] hover:bg-[#005049] text-white font-semibold shadow-md flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-14 px-8 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white text-[15px] font-bold flex items-center gap-2 cursor-pointer transition-colors"
             >
-              <span className="material-symbols-outlined text-base">{isEditing ? 'save' : 'add_circle'}</span>
+              <span className="material-symbols-outlined text-xl">check</span>
               <span>{isEditing ? 'Guardar cambios' : 'Guardar producto'}</span>
             </button>
           </div>
