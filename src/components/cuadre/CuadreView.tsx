@@ -12,10 +12,8 @@ import { NeoSelect } from '../common/NeoSelect';
 import type { CajaProveedor, MetodoProveedor } from '../../types';
 import { confirmar } from '../../utils/dialogos';
 import { conPuntos, soloDigitos } from '../common/formulario';
+import { Chip, Destacado, tarjeta } from './piezasVisuales';
 
-// Capas: fondo gris → tarjeta blanca con sombra → panel hundido → filas como fichas
-const sombra = 'shadow-[0_1px_2px_rgba(28,28,30,0.04),0_14px_34px_-18px_rgba(28,28,30,0.22)]';
-const tarjeta = `bg-white rounded-[32px] border border-[#ecedf2] ${sombra}`;
 const campo =
   'w-full h-10 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-3 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
 const etiqueta = 'text-xs font-semibold text-gray-500 mb-1 block';
@@ -30,13 +28,6 @@ const aNumero = (t: string) => Math.max(0, parseInt(t.replace(/\D/g, '') || '0',
 /** Panel hundido donde van las filas. */
 const Lista: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="rounded-[24px] bg-[#f3f4f8] p-1.5 flex flex-col gap-1.5 shadow-[inset_0_1px_3px_rgba(28,28,30,0.06)]">{children}</div>
-);
-
-/** Icono en un círculo de color. */
-const Chip: React.FC<{ icono: string; color: string; tam?: 'sm' | 'md' }> = ({ icono, color, tam = 'sm' }) => (
-  <span className={`shrink-0 rounded-full flex items-center justify-center text-[#1c1c1e] ${tam === 'md' ? 'w-10 h-10' : 'w-8 h-8'}`} style={{ backgroundColor: color }}>
-    <span className={`material-symbols-outlined leading-none ${tam === 'md' ? 'text-[21px]' : 'text-[17px]'}`}>{icono}</span>
-  </span>
 );
 
 /** Una fila: ficha blanca, o franja de color si es un total. */
@@ -80,32 +71,6 @@ const Titulo: React.FC<{ icono: string; texto: string; color?: string; extra?: R
       {texto}
     </h3>
     {extra}
-  </div>
-);
-
-/** Cuadro grande de arriba. */
-const Destacado: React.FC<{ titulo: string; valor: string; nota: string; icono: string; fondo: string; tinta?: string; chip: string }> = ({
-  titulo,
-  valor,
-  nota,
-  icono,
-  fondo,
-  tinta = '#1c1c1e',
-  chip,
-}) => (
-  <div
-    className="relative overflow-hidden rounded-[30px] px-5 py-5 shadow-[0_18px_36px_-20px_rgba(28,28,30,0.45)]"
-    style={{ backgroundColor: fondo, color: tinta }}
-  >
-    <span aria-hidden className="absolute -right-10 -bottom-16 w-44 h-44 rounded-full opacity-[0.07]" style={{ backgroundColor: tinta }} />
-    <div className="relative flex items-start justify-between gap-3">
-      <p className="text-[13px] font-semibold opacity-80">{titulo}</p>
-      <span className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[#1c1c1e]" style={{ backgroundColor: chip }}>
-        <span className="material-symbols-outlined leading-none text-[20px]">{icono}</span>
-      </span>
-    </div>
-    <p className="relative font-display font-bold text-[32px] leading-none mt-1">{valor}</p>
-    <p className="relative text-[11.5px] opacity-75 mt-2">{nota}</p>
   </div>
 );
 
