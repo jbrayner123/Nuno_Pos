@@ -9,7 +9,8 @@ export interface EstadoBanos {
   configurado: boolean;
   error: string | null;
   banos: BanoDelDia[]; // terminados en el rango
-  porDia: Record<string, number> | null; // null = sin datos en vivo
+  /** Lo que entra a la cuenta por día: solo el precio del baño (los adicionales no entran). null = sin datos en vivo */
+  porDia: Record<string, number> | null;
   /** Lo mismo, pero solo el precio del baño, sin adicionales (para el Dashboard). */
   porDiaSoloBano: Record<string, number> | null;
   recargar: () => void;
@@ -51,7 +52,8 @@ export const usarBanos = (desde: string, hasta: string): EstadoBanos => {
         }
         const lista = banosTerminados(res.citas || []);
         setBanos(lista);
-        setPorDia(totalesBanosPorDia(lista.map((b) => ({ fechaHora: b.fechaHora || '', total: b.total }))));
+        // Los adicionales no entran a la cuenta de la tienda: se cuenta solo el precio del baño
+        setPorDia(totalesBanosPorDia(lista.map((b) => ({ fechaHora: b.fechaHora || '', total: b.base ?? b.total }))));
         setPorDiaSoloBano(totalesBanosPorDia(lista.map((b) => ({ fechaHora: b.fechaHora || '', total: b.base ?? b.total }))));
       } finally {
         if (vivo) setCargando(false);

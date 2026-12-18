@@ -47,7 +47,7 @@ export const exportarCuadreExcel = async (p: {
       banos:
         p.guardado?.banos_origen === 'manual'
           ? []
-          : p.banosDelDia.map((b) => ({ mascota: b.mascota, tipo: b.tipo, hora: b.hora, total: b.total })),
+          : p.banosDelDia.map((b) => ({ mascota: b.mascota, tipo: b.tipo, hora: b.hora, total: b.base ?? b.total })),
       conteoApertura: turnoDelDia?.conteo_apertura,
       aperturaBilletes: primerTurno?.apertura_billetes,
       aperturaMonedas: primerTurno?.apertura_monedas,

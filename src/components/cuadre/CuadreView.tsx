@@ -384,7 +384,7 @@ export const CuadreView: React.FC = () => {
           <Titulo icono="calculate" texto="Cuadre" color="#b8b5e1" />
           <Lista>
           <Fila icono="point_of_sale" color="#e9e8f7" texto="Total del corte de caja" valor={formatCOP(r.corte)} nota={`${r.numeroVentas} ${r.numeroVentas === 1 ? 'venta' : 'ventas'}, menos devoluciones`} />
-          <Fila icono="shower" color="#dff3f0" texto="Total baños" valor={formatCOP(r.totalBanos)} nota={usarManual ? 'Escrito a mano' : 'Desde Nuno-Baños (terminados)'} />
+          <Fila icono="shower" color="#dff3f0" texto="Total baños" valor={formatCOP(r.totalBanos)} nota={usarManual ? 'Escrito a mano' : 'Desde Nuno-Baños (terminados), sin adicionales'} />
           <Fila icono="receipt_long" color="#fde8ea" texto="Total de gastos" valor={`− ${formatCOP(r.totalGastos)}`} nota="Gastos + proveedores de caja menor en efectivo" />
           <Fila texto="Restante o entrada" valor={formatCOP(r.restante)} total="oscuro" />
           </Lista>
@@ -486,7 +486,14 @@ export const CuadreView: React.FC = () => {
               <Lista>
                 {banosDelDia.length === 0 && !banos.cargando && <p className="text-sm text-gray-500 px-3 py-2">No hay baños terminados este día.</p>}
                 {banosDelDia.map((b) => (
-                  <Fila key={b.id} icono="pets" color="#dff3f0" texto={`${b.hora} · ${b.mascota}`} nota={b.tipo} valor={formatCOP(b.total)} />
+                  <Fila
+                    key={b.id}
+                    icono="pets"
+                    color="#dff3f0"
+                    texto={`${b.hora} · ${b.mascota}`}
+                    nota={b.base !== undefined && b.total > b.base ? `${b.tipo} · adicionales ${formatCOP(b.total - b.base)} (no entran a la cuenta)` : b.tipo}
+                    valor={formatCOP(b.base ?? b.total)}
+                  />
                 ))}
                 <Fila texto="Total baños" valor={formatCOP(totalBanosVivo)} total="color" fondo="#dff3f0" />
               </Lista>
