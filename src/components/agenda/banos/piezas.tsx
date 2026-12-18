@@ -295,7 +295,7 @@ export const TiraDias: React.FC<{
               onClick={() => onElegir(f)}
               title={cerro ?? `${n} baño${n === 1 ? '' : 's'}`}
               aria-pressed={si}
-              className={`shrink-0 w-[54px] h-[78px] rounded-full flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-300 active:scale-90 ${
+              className={`shrink-0 w-[50px] h-[68px] rounded-full flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-300 active:scale-90 ${
                 si ? 'bg-[#1c1c1e] text-white shadow-lg' : pasado ? 'bg-[#e8e9ef] text-[#5b6577]' : 'bg-white border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#f5f6fa]'
               } ${cerro && !si ? 'opacity-50' : ''}`}
             >

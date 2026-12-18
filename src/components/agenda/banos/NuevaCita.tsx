@@ -30,7 +30,7 @@ import {
   CampoPrecio,
   CampoRaza,
   ChipDuracion,
-  EditorAdicionales,
+  CATEGORIAS_ADICIONAL,
   ElegirRaza,
   GrillaHoras,
   Segmentos,
@@ -43,7 +43,9 @@ import {
   botonPrincipal,
   botonSuave,
   campo,
+  conPuntos,
   etiqueta,
+  soloDigitos,
   servicioTexto,
   sumarDias,
   totalAdicionales,
@@ -169,9 +171,11 @@ export const NuevaCitaBanos: React.FC<{
   hora: string;
   servicios: string[];
   esAdmin?: boolean;
+  /** Abrir con un cliente ya elegido (desde su ficha): su mascota de Nuno-Baños o lo que se busca */
+  para?: { petId: string | null; texto: string } | null;
   onCerrar: () => void;
   onGuardada: (fecha: string) => void;
-}> = ({ fecha: fechaInicial, hora: horaInicial, servicios: opcionesServicio, esAdmin = false, onCerrar, onGuardada }) => {
+}> = ({ fecha: fechaInicial, hora: horaInicial, servicios: opcionesServicio, esAdmin = false, para = null, onCerrar, onGuardada }) => {
   const hoy = hoyLocal();
 
   // ----- Datos de Nuno-Baños -----
@@ -257,6 +261,24 @@ export const NuevaCitaBanos: React.FC<{
       vivo = false;
     };
   }, [dia, diasCargados]);
+
+  // ----- Desde la ficha del cliente: queda elegido solo -----
+  const paraUsado = useRef(false);
+  useEffect(() => {
+    if (!para || paraUsado.current) return;
+    if (para.petId) {
+      if (equipo.length === 0) return; // se espera la lista de mascotas
+      const p = equipo.find((m) => m.pet_id === para.petId);
+      paraUsado.current = true;
+      if (p) {
+        usarGuardado(p);
+        return;
+      }
+    }
+    paraUsado.current = true;
+    if (para.texto) setTexto(para.texto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [para, equipo]);
 
   // ----- Búsqueda de clientes guardados -----
   useEffect(() => {
@@ -408,7 +430,15 @@ export const NuevaCitaBanos: React.FC<{
   // ----- Precio y total -----
   const cuantas = nuevo ? mascotas.length : Math.max(1, elegidasLista.length);
   const base = Number(precio) || 0;
-  const extrasTotal = nombres.reduce((t, n) => t + totalAdicionales(adicionales[n.toLowerCase()] ?? []), 0);
+  const extrasTotal = (nombres.length ? nombres : ['_']).reduce((t, n) => t + totalAdicionales(adicionales[n.toLowerCase()] ?? []), 0);
+  const total = base * cuantas + extrasTotal;
+
+  // Adicionales puestos antes de elegir la mascota: pasan a la primera que se elija
+  useEffect(() => {
+    if (nombres.length === 0 || !(adicionales['_'] ?? []).length) return;
+    const k = nombres[0].toLowerCase();
+    setAdicionales(({ _: sueltos, ...resto }) => ({ ...resto, [k]: [...(resto[k] ?? []), ...(sueltos ?? [])] }));
+  }, [nombres, adicionales]);
 
   // ----- Cancelaciones anteriores -----
   const cancelaciones = useMemo(() => {
@@ -709,7 +739,7 @@ export const NuevaCitaBanos: React.FC<{
   };
 
   return (
-    <Ventana titulo="Agendar baño" subtitulo="Se guarda en Nuno-Baños y se ve también en el celular" icono="shower" onCerrar={cerrar} ancho="max-w-2xl">
+    <Ventana titulo="Agendar baño" subtitulo="Se guarda en Nuno-Baños y se ve también en el celular" icono="shower" onCerrar={cerrar} ancho="max-w-5xl">
       {borrador && !sucio && (
         <div className="anim-subir rounded-2xl bg-[#fff4cc] px-4 py-3 flex flex-wrap items-center gap-3">
           <span className="material-symbols-outlined text-[#5c4300]">edit_note</span>
@@ -733,9 +763,10 @@ export const NuevaCitaBanos: React.FC<{
         </div>
       )}
 
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
+      <div className="flex flex-col gap-4 min-w-0">
       {/* ---------- Mascota y cliente ---------- */}
-      <section className="flex flex-col gap-3">
-        <Titulo texto="Mascota y cliente" />
+      <Bloque icono="pets" titulo="Mascota y cliente">
         <Segmentos
           etiquetaAria="Tipo de cliente"
           opciones={['Cliente guardado', 'Cliente nuevo']}
@@ -750,11 +781,11 @@ export const NuevaCitaBanos: React.FC<{
         {!nuevo ? (
           cliente ? (
             <div key="elegido" className="anim-subir flex flex-col gap-3">
-              <div className="flex items-center gap-3 rounded-[28px] bg-[#d9f99d] p-3">
+              <div className="flex items-center gap-3 rounded-[24px] bg-[#a6dcd4] p-3">
                 <button type="button" onClick={() => setFotoDe({ tipo: 'guardada', m: cliente })} title="Ponerle o cambiarle la foto" className="relative cursor-pointer levantar rounded-full">
                   <AvatarMascota nombre={cliente.pet_name} foto={cliente.pet_photo_url} color="#ffffff" tam={52} />
-                  <span className="absolute -right-1 -bottom-1 w-[22px] h-[22px] rounded-full bg-[#1c1c1e] border-2 border-[#d9f99d] flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[12px] text-[#d9f99d]">photo_camera</span>
+                  <span className="absolute -right-1 -bottom-1 w-[22px] h-[22px] rounded-full bg-[#1c1c1e] border-2 border-[#a6dcd4] flex items-center justify-center">
+                    <span className="material-symbols-outlined text-[12px] text-[#a6dcd4]">photo_camera</span>
                   </span>
                 </button>
                 <div className="flex-1 min-w-0">
@@ -790,7 +821,7 @@ export const NuevaCitaBanos: React.FC<{
                             setElegidas((l) => (si ? (l.length > 1 ? l.filter((x) => x !== m.pet_id) : l) : [...l, m.pet_id]))
                           }
                           className={`h-11 pl-1 pr-3.5 rounded-full flex items-center gap-2 text-sm font-semibold cursor-pointer transition-all active:scale-95 ${
-                            si ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
+                            si ? 'bg-[#1c1c1e] text-white' : 'bg-white border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
                           }`}
                         >
                           <AvatarMascota nombre={m.pet_name} foto={m.pet_photo_url} color={colorDeMascota(m.pet_id)} tam={36} />
@@ -803,7 +834,7 @@ export const NuevaCitaBanos: React.FC<{
                 </div>
               )}
               {faltanRaza.length > 0 && (
-                <div className="anim-subir rounded-3xl bg-[#f2f3f8] p-4 flex flex-col gap-2">
+                <div className="anim-subir rounded-3xl bg-white p-4 flex flex-col gap-2">
                   <p className="text-sm font-bold text-[#1c1c1e] flex items-center gap-2">
                     <span className="material-symbols-outlined text-lg">category</span>
                     Falta la raza
@@ -831,14 +862,14 @@ export const NuevaCitaBanos: React.FC<{
                   onChange={(e) => setTexto(e.target.value)}
                   placeholder="Buscar mascota o cliente (o teléfono)"
                   aria-label="Buscar mascota o cliente"
-                  className={`${campo} pl-10`}
+                  className={`${campo} bg-white pl-10`}
                 />
                 {buscando && (
                   <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-[#2f7d7d] text-lg animate-spin">progress_activity</span>
                 )}
               </div>
               {resultados.length > 0 ? (
-                <ul className="rounded-2xl border border-[#e8e9ef] p-1.5 max-h-64 overflow-y-auto">
+                <ul className="rounded-2xl bg-white p-1.5 max-h-56 overflow-y-auto">
                   {resultados.map((m, i) => (
                     <li key={m.pet_id} className="anim-subir" style={{ ['--i' as string]: Math.min(i, 10) }}>
                       <button type="button" onClick={() => elegirCliente(m)} className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#f2f3f8] flex items-center gap-3 cursor-pointer">
@@ -870,11 +901,11 @@ export const NuevaCitaBanos: React.FC<{
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xl">person</span>
-                <input value={dueno} onChange={(e) => setDueno(e.target.value)} placeholder="Nombre del cliente" aria-label="Nombre del cliente" className={`${campo} pl-10`} />
+                <input value={dueno} onChange={(e) => setDueno(e.target.value)} placeholder="Nombre del cliente" aria-label="Nombre del cliente" className={`${campo} bg-white pl-10`} />
               </div>
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xl">call</span>
-                <input value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" placeholder="Teléfono del cliente" aria-label="Teléfono del cliente" className={`${campo} pl-10`} />
+                <input value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" placeholder="Teléfono del cliente" aria-label="Teléfono del cliente" className={`${campo} bg-white pl-10`} />
               </div>
             </div>
 
@@ -887,7 +918,7 @@ export const NuevaCitaBanos: React.FC<{
                   onClick={() => setActual(i)}
                   aria-pressed={i === actual}
                   className={`h-10 pl-1 pr-3.5 rounded-full flex items-center gap-2 text-sm font-semibold cursor-pointer transition-all active:scale-95 ${
-                    i === actual ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
+                    i === actual ? 'bg-[#1c1c1e] text-white' : 'bg-white border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
                   }`}
                 >
                   <AvatarMascota nombre={m.nombre || '?'} foto={m.foto} color={colorDeMascota(m.clave)} tam={32} />
@@ -956,47 +987,40 @@ export const NuevaCitaBanos: React.FC<{
             </span>
           </Aviso>
         )}
-      </section>
+      </Bloque>
 
       {/* ---------- Servicio, precio y adicionales ---------- */}
-      <section className="flex flex-col gap-3">
-        <Titulo texto="¿Qué se le va a hacer?" />
+      <Bloque icono="content_cut" titulo="¿Qué se le va a hacer?">
         <Servicios opciones={opcionesServicio} elegidos={servicios} onCambiar={setServicios} />
-        <div>
+        <div className="[&_input]:bg-white">
           <label className={etiqueta} htmlFor="cita-precio">
             {cuantas > 1 ? 'Precio base por mascota' : 'Precio base'}
           </label>
-          <CampoPrecio id="cita-precio" valor={precio} onCambiar={setPrecio} placeholder="ej: 45.000" grande />
+          <CampoPrecio id="cita-precio" valor={precio} onCambiar={setPrecio} placeholder="ej: 45.000" />
         </div>
-        {nombres.length === 0 ? (
-          <p className="text-xs text-gray-500">Elige la mascota para agregarle adicionales.</p>
-        ) : (
-          nombres.map((n) => (
-            <EditorAdicionales
-              key={n.toLowerCase()}
-              titulo={nombres.length > 1 ? `Adicionales de ${n}` : 'Adicionales'}
-              lista={adicionales[n.toLowerCase()] ?? []}
-              onCambiar={(l) => setAdicionales((a) => ({ ...a, [n.toLowerCase()]: l }))}
-            />
-          ))
-        )}
-        {(base > 0 || extrasTotal > 0) && (
-          <p className="anim-subir text-sm font-bold text-[#1c1c1e] ml-1">
-            {[cuantas > 1 ? `${cuantas} mascotas × ${formatCOP(base)}` : `Base ${formatCOP(base)}`, extrasTotal > 0 ? `adicionales ${formatCOP(extrasTotal)}` : '']
-              .filter(Boolean)
-              .join(' + ')}{' '}
-            = <span className="text-[#2f7d7d]">{formatCOP(base * cuantas + extrasTotal)}</span>
-          </p>
-        )}
-      </section>
+        {(nombres.length ? nombres : ['_']).map((n) => (
+          <AdicionalesRapidos
+            key={n.toLowerCase()}
+            titulo={nombres.length > 1 ? `Adicionales de ${n}` : 'Adicionales'}
+            lista={adicionales[n.toLowerCase()] ?? []}
+            onCambiar={(l) => setAdicionales((a) => ({ ...a, [n.toLowerCase()]: l }))}
+          />
+        ))}
+      </Bloque>
+      </div>
 
-      {/* ---------- Día ---------- */}
-      <section className="flex flex-col gap-2">
-        <Titulo texto="Día" detalle={textoFecha(dia)}>
-          <div className="w-44">
+      <div className="flex flex-col gap-4 min-w-0">
+      {/* ---------- Día y hora ---------- */}
+      <Bloque
+        icono="calendar_month"
+        titulo="Día y hora"
+        detalle={textoFecha(dia)}
+        accion={
+          <div className="w-40">
             <NeoDatePicker value={dia} onChange={(d) => d && cambiarDia(d)} ariaLabel="Elegir otra fecha" diaBloqueado={motivoCerrado} />
           </div>
-        </Titulo>
+        }
+      >
         <TiraDias hoy={hoy} elegido={dia} carga={carga} cerrado={motivoCerrado} onElegir={cambiarDia} />
         {motivoCerrado(dia) && <Aviso tipo="error">{motivoCerrado(dia)}. Elige otro día.</Aviso>}
         {dia < hoy && (
@@ -1004,13 +1028,9 @@ export const NuevaCitaBanos: React.FC<{
             Es un día que ya pasó: el baño se guardará como <b>Listo</b>.
           </Aviso>
         )}
-      </section>
-
-      {/* ---------- Hora ---------- */}
-      <section className="flex flex-col gap-2.5">
-        <Titulo texto="Hora" detalle={`Atendemos de ${HORARIO_TEXTO}`} />
-        {nombres.length <= 1 && (
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <p className="text-xs text-gray-500">Atendemos de {HORARIO_TEXTO}</p>
+          {nombres.length <= 1 && (
             <ChipDuracion
               minutos={minutosMascotas[0]}
               onCambiar={(m) => {
@@ -1018,8 +1038,8 @@ export const NuevaCitaBanos: React.FC<{
                 setForzar(false);
               }}
             />
-          </div>
-        )}
+          )}
+        </div>
         <GrillaHoras
           elegida={hora}
           minutos={tramo}
@@ -1050,7 +1070,7 @@ export const NuevaCitaBanos: React.FC<{
                 setForzar(false);
               }}
             />
-            <div className="rounded-3xl border border-[#e8e9ef] px-4 py-1.5">
+            <div className="rounded-3xl bg-white px-4 py-1.5">
               {nombres.map((n, i) => (
                 <div key={n} className="flex items-center gap-3 py-1.5 border-b last:border-b-0 border-[#f0f2f7]">
                   <span className="flex-1 text-sm font-semibold truncate">{n}</span>
@@ -1071,30 +1091,49 @@ export const NuevaCitaBanos: React.FC<{
             <p className="text-xs text-gray-500">Toca una hora para cambiarla.</p>
           </div>
         )}
-      </section>
+      </Bloque>
 
       {/* ---------- Observaciones ---------- */}
-      <div>
-        <label className={etiqueta} htmlFor="cita-notas">
-          Observaciones (opcional)
-        </label>
+      <Bloque icono="sticky_note_2" titulo="Observaciones" detalle="Opcional">
         <textarea
           id="cita-notas"
+          aria-label="Observaciones"
           rows={2}
           value={notas}
           onChange={(e) => setNotas(e.target.value)}
           placeholder="Alergias, comportamiento, cómo la quieren…"
-          className={`${campo} h-auto py-2.5 resize-none`}
+          className={`${campo} bg-white h-auto py-2.5 resize-none`}
         />
+      </Bloque>
+      </div>
       </div>
 
       {error && <Aviso tipo="error">{error}</Aviso>}
 
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={botonSuave} onClick={cerrar}>
+      {/* ---------- Total y agendar ---------- */}
+      <div className="sticky bottom-0 z-10 -mb-2 rounded-[28px] bg-[#1c1c1e] text-white p-2 pl-5 flex flex-wrap items-center gap-3 shadow-[0_-8px_24px_rgba(28,28,30,0.18)]">
+        <div className="flex-1 min-w-[180px]">
+          <p className="text-[11px] font-semibold text-white/60 uppercase tracking-wide">Total del baño</p>
+          <p className="flex items-baseline gap-2 flex-wrap">
+            <span className="font-display font-bold text-2xl" data-total-cita>{formatCOP(total)}</span>
+            {(base > 0 || extrasTotal > 0) && (
+              <span className="text-xs text-white/60">
+                {[cuantas > 1 ? `${cuantas} × ${formatCOP(base)}` : `base ${formatCOP(base)}`, extrasTotal > 0 ? `adicionales ${formatCOP(extrasTotal)}` : '']
+                  .filter(Boolean)
+                  .join(' + ')}
+              </span>
+            )}
+          </p>
+        </div>
+        <button type="button" className="h-12 px-5 rounded-full text-sm font-semibold text-white/80 hover:bg-white/10 cursor-pointer" onClick={cerrar}>
           Cerrar
         </button>
-        <button type="button" className={`${botonPrincipal} min-w-[180px]`} disabled={guardando} onClick={guardar}>
+        <button
+          type="button"
+          className="h-12 px-6 min-w-[180px] rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] text-[#1c1c1e] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 active:scale-95 transition-all"
+          disabled={guardando}
+          onClick={guardar}
+        >
           <span className={`material-symbols-outlined text-lg ${guardando ? 'animate-spin' : ''}`}>{guardando ? 'progress_activity' : 'event_available'}</span>
           {guardando ? 'Agendando…' : nombres.length > 1 ? `Agendar ${nombres.length} baños` : 'Agendar baño'}
         </button>
@@ -1139,6 +1178,125 @@ export const NuevaCitaBanos: React.FC<{
   );
 };
 
+/** Una parte del formulario: tarjeta suave con su icono y título. */
+const Bloque: React.FC<{ icono: string; titulo: string; detalle?: React.ReactNode; accion?: React.ReactNode; children: React.ReactNode }> = ({
+  icono,
+  titulo,
+  detalle,
+  accion,
+  children,
+}) => (
+  <section className="rounded-[28px] bg-[#f5f6fa] p-4 flex flex-col gap-3 min-w-0">
+    <div className="flex items-center gap-2.5">
+      <span className="material-symbols-outlined w-9 h-9 shrink-0 rounded-full bg-white text-[#1c1c1e] flex items-center justify-center text-[20px]">{icono}</span>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-[#1c1c1e] leading-tight">{titulo}</p>
+        {detalle && <p className="text-xs text-gray-500 truncate">{detalle}</p>}
+      </div>
+      {accion}
+    </div>
+    {children}
+  </section>
+);
+
+/** Adicionales con un toque: se prende la categoría y se escribe el valor. */
+const AdicionalesRapidos: React.FC<{ titulo: string; lista: Adicional[]; onCambiar: (l: Adicional[]) => void }> = ({ titulo, lista, onCambiar }) => {
+  const [otro, setOtro] = useState<string | null>(null);
+  const total = totalAdicionales(lista);
+  const tiene = (c: string) => lista.some((x) => x.nombre.trim().toLowerCase() === c.toLowerCase());
+  const alternar = (c: string) => onCambiar(tiene(c) ? lista.filter((x) => x.nombre.trim().toLowerCase() !== c.toLowerCase()) : [...lista, { nombre: c, valor: 0 }]);
+  const cambiar = (i: number, valor: number) => onCambiar(lista.map((x, k) => (k === i ? { ...x, valor } : x)));
+  const ponerOtro = () => {
+    const n = (otro ?? '').trim();
+    if (n && !tiene(n)) onCambiar([...lista, { nombre: n, valor: 0 }]);
+    setOtro(null);
+  };
+  return (
+    <div className="rounded-2xl bg-white p-3 flex flex-col gap-2.5" data-adicionales>
+      <div className="flex items-center justify-between">
+        <span className="text-[13px] font-bold text-[#1c1c1e]">{titulo}</span>
+        {total > 0 && <span className="text-[13px] font-bold font-mono text-[#2f7d7d] anim-pop">+ {formatCOP(total)}</span>}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {[...CATEGORIAS_ADICIONAL, ...lista.map((x) => x.nombre).filter((n) => n.trim() && !CATEGORIAS_ADICIONAL.some((c) => c.toLowerCase() === n.trim().toLowerCase()))].map((c) => {
+          const si = tiene(c);
+          return (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={si}
+              onClick={() => alternar(c)}
+              className={`h-8 px-3 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95 ${
+                si ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] text-[#1c1c1e] hover:bg-[#e8e9ef]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[15px]">{si ? 'check' : 'add'}</span>
+              {c}
+            </button>
+          );
+        })}
+        {otro === null ? (
+          <button
+            type="button"
+            onClick={() => setOtro('')}
+            className="h-8 px-3 rounded-full border border-dashed border-[#9aa3b5] text-xs font-semibold text-[#5b6577] hover:bg-[#f5f6fa] cursor-pointer"
+          >
+            Otro…
+          </button>
+        ) : (
+          <input
+            autoFocus
+            value={otro}
+            onChange={(e) => setOtro(e.target.value)}
+            onBlur={ponerOtro}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                ponerOtro();
+              }
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                setOtro(null);
+              }
+            }}
+            placeholder="¿Cuál?"
+            aria-label="Otro adicional"
+            className="h-8 w-32 px-3 rounded-full bg-white border border-[#1c1c1e] text-xs focus:outline-none"
+          />
+        )}
+      </div>
+      {lista.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          {lista.map((x, i) => (
+            <div key={`${x.nombre}-${i}`} className="anim-subir flex items-center gap-2">
+              <span className="flex-1 text-[13px] font-semibold text-[#1c1c1e] truncate">{x.nombre || 'Adicional'}</span>
+              <div className="relative w-32">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">$</span>
+                <input
+                  inputMode="numeric"
+                  value={x.valor ? conPuntos(String(x.valor)) : ''}
+                  onChange={(e) => cambiar(i, Number(soloDigitos(e.target.value, 8)) || 0)}
+                  placeholder="Valor"
+                  aria-label={`Valor de ${x.nombre || 'adicional'}`}
+                  className="w-full h-9 pl-6 pr-3 rounded-full bg-[#f5f6fa] border-[1.6px] border-transparent focus:border-[#489898] focus:outline-none text-[13px] font-mono"
+                />
+              </div>
+              <button
+                type="button"
+                title="Quitar"
+                onClick={() => onCambiar(lista.filter((_, k) => k !== i))}
+                className="w-8 h-8 shrink-0 rounded-full hover:bg-[#f5f6fa] text-gray-400 hover:text-[#d9534f] flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">close</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 /** Tarjeta de una mascota de un cliente nuevo. */
 const TarjetaMascotaNueva: React.FC<{
   m: MascotaNueva;
@@ -1148,7 +1306,7 @@ const TarjetaMascotaNueva: React.FC<{
   onFoto: () => void;
   onQuitar: () => void;
 }> = ({ m, razas, puedeQuitar, onCambiar, onFoto, onQuitar }) => (
-  <div className="anim-subir rounded-3xl bg-[#f5f6fa] p-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
+  <div className="anim-subir rounded-3xl bg-white p-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
     <button type="button" onClick={onFoto} title="Ponerle foto" className="row-span-2 self-start relative cursor-pointer levantar rounded-full">
       {m.foto ? (
         <AvatarMascota nombre={m.nombre || '?'} foto={m.foto} tam={76} />
@@ -1165,7 +1323,7 @@ const TarjetaMascotaNueva: React.FC<{
       )}
     </button>
     <div className="flex items-center gap-2">
-      <input value={m.nombre} onChange={(e) => onCambiar({ nombre: e.target.value })} placeholder="Nombre de la mascota" aria-label="Nombre de la mascota" className={`${campo} bg-white`} />
+      <input value={m.nombre} onChange={(e) => onCambiar({ nombre: e.target.value })} placeholder="Nombre de la mascota" aria-label="Nombre de la mascota" className={`${campo} bg-[#f5f6fa]`} />
       {puedeQuitar && (
         <button type="button" title="Quitar esta mascota" onClick={onQuitar} className="w-10 h-10 shrink-0 rounded-full hover:bg-white text-gray-500 hover:text-[#d9534f] flex items-center justify-center cursor-pointer">
           <span className="material-symbols-outlined">delete</span>
@@ -1179,7 +1337,7 @@ const TarjetaMascotaNueva: React.FC<{
         onChange={(e) => onCambiar({ edad: e.target.value.replace(/[^\d.,]/g, '').slice(0, 4) })}
         placeholder={m.unidad === 'años' ? 'Edad en años' : 'Edad en meses'}
         aria-label="Edad"
-        className={`${campo} bg-white`}
+        className={`${campo} bg-[#f5f6fa]`}
       />
       <Segmentos opciones={['años', 'meses']} elegida={m.unidad === 'años' ? 0 : 1} onCambiar={(i) => onCambiar({ unidad: i === 0 ? 'años' : 'meses' })} etiquetaAria="Edad en" />
     </div>
@@ -1187,7 +1345,7 @@ const TarjetaMascotaNueva: React.FC<{
       <CampoRaza razas={razas} valor={m.raza} onCambiar={(r) => onCambiar({ raza: r })} />
     </div>
     <div className="col-span-2">
-      <input value={m.notas} onChange={(e) => onCambiar({ notas: e.target.value })} placeholder="Notas de la mascota (opcional)" aria-label="Notas de la mascota" className={`${campo} bg-white`} />
+      <input value={m.notas} onChange={(e) => onCambiar({ notas: e.target.value })} placeholder="Notas de la mascota (opcional)" aria-label="Notas de la mascota" className={`${campo} bg-[#f5f6fa]`} />
     </div>
   </div>
 );

@@ -76,11 +76,11 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
   const devolucionesEfectivo = isShiftOpen
     ? devoluciones.filter((d) => d.turno_id === turnoActual.id && d.metodo_reembolso === 'efectivo').reduce((a, d) => a + d.total, 0)
     : 0;
-  const efectivoEsperado = isShiftOpen ? turnoActual.monto_inicial + cobrosEfectivo + (deudas?.efectivo || 0) - devolucionesEfectivo : 0;
   const nombreCliente = (id: string) => clientes.find((c) => c.id === id)?.nombre_completo || 'Cliente';
 
   const totalContado = escribirTotal ? n(efectivoContadoInput) : totalConteo(conteo);
-  const diferencia = totalContado - efectivoEsperado;
+  // La caja siempre se cierra con la base fija: lo que se cuenta es lo que se queda
+  const diferencia = totalContado - baseCaja;
   const cambiar = (d: number, v: number) => setConteo((prev) => ({ ...prev, [String(d)]: Math.max(0, Math.min(9999, Math.floor(v) || 0)) }));
 
   const handleAbrir = (e: React.FormEvent) => {
@@ -252,15 +252,11 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
           )}
 
           <div className="rounded-[26px] bg-[#1c1c1e] text-white px-5 py-4 flex items-center justify-between gap-3">
-            <div className="text-xs text-white/70 leading-relaxed">
-              <p>Base {formatCOP(turnoActual.monto_inicial)} + efectivo {formatCOP(cobrosEfectivo)}</p>
-              {deudas && deudas.efectivo > 0 && <p>+ deudas en efectivo {formatCOP(deudas.efectivo)}</p>}
-              {devolucionesEfectivo > 0 && <p>− devoluciones {formatCOP(devolucionesEfectivo)}</p>}
+            <div>
+              <p className="text-xs text-white/70">Al cerrar, en el cajón queda</p>
+              <p className="font-display font-bold text-2xl">{formatCOP(baseCaja)}</p>
             </div>
-            <div className="text-right shrink-0">
-              <p className="text-xs text-white/70">Debe haber en el cajón</p>
-              <p className="font-display font-bold text-2xl">{formatCOP(efectivoEsperado)}</p>
-            </div>
+            <span className="text-[11px] font-semibold rounded-full bg-[#a6dcd4] text-[#1c1c1e] px-3 py-1">Base fija, siempre</span>
           </div>
 
           <p className="text-xs text-[#6e6e76] px-1">Al cerrar se abre el Cuadre del día: ahí se suman baños, gastos y proveedores.</p>
@@ -275,7 +271,9 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
       ) : (
         <form onSubmit={handleCerrar} className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <p className="text-sm text-[#6e6e76]">{escribirTotal ? 'Escribe cuánto efectivo hay en el cajón (con la base).' : 'Cuenta cuántos hay de cada billete y moneda en el cajón.'}</p>
+            <p className="text-sm text-[#6e6e76]">
+              {escribirTotal ? 'Escribe' : 'Cuenta'} lo que queda en el cajón: siempre debe ser <strong className="text-[#1c1c1e]">{formatCOP(baseCaja)}</strong>.
+            </p>
             <button
               type="button"
               onClick={() => setEscribirTotal(!escribirTotal)}
@@ -288,7 +286,7 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
 
           {escribirTotal ? (
             <div>
-              <label htmlFor="cierre-total" className={etiqueta}>Efectivo en el cajón</label>
+              <label htmlFor="cierre-total" className={etiqueta}>Lo que se queda en el cajón</label>
               <CampoPrecio id="cierre-total" valor={efectivoContadoInput} onCambiar={setEfectivoContadoInput} placeholder="Lo que contaste" grande />
             </div>
           ) : (
@@ -306,11 +304,11 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
 
           <div className="rounded-[26px] bg-[#1c1c1e] text-white px-5 py-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs text-white/70">Contaste</p>
+              <p className="text-xs text-white/70">Se queda en el cajón</p>
               <p className="font-display font-bold text-3xl">{formatCOP(totalContado)}</p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-white/70">Debe haber {formatCOP(efectivoEsperado)}</p>
+              <p className="text-xs text-white/70">Debe quedar {formatCOP(baseCaja)}</p>
               {totalContado > 0 && (
                 <span
                   className={`inline-flex mt-1 h-8 px-3.5 rounded-full items-center text-sm font-bold ${

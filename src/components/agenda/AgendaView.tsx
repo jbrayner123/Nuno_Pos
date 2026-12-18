@@ -153,6 +153,7 @@ export const AgendaView: React.FC = () => {
   })();
   const banos = usarAgendaBanos(rangoDesde, rangoHasta);
   const [nuevaBanos, setNuevaBanos] = useState<{ fecha: string; hora: string } | null>(null);
+  const [paraBanos, setParaBanos] = useState<{ petId: string | null; texto: string } | null>(null);
   const [gestionBanos, setGestionBanos] = useState<CitaVista | null>(null);
   // Panel de la derecha (mini calendario y lista del día): se puede esconder para ver la semana más grande
   const [panelVisible, setPanelVisible] = useState(() => {
@@ -381,6 +382,32 @@ export const AgendaView: React.FC = () => {
     }
     setIsModalOpen(true);
   };
+
+  // "Agendar cita" desde la ficha del cliente: se abre el formulario con él ya elegido
+  useEffect(() => {
+    const crudo = sessionStorage.getItem('nuno_agendar_para');
+    if (!crudo) return;
+    if (banos.conectada === null) return; // se espera a saber si hay Nuno-Baños
+    sessionStorage.removeItem('nuno_agendar_para');
+    let para: { clienteId?: string; petBanosId?: string | null; telefono?: string; nombre?: string } = {};
+    try {
+      para = JSON.parse(crudo);
+    } catch {
+      return;
+    }
+    if (banos.conectada) {
+      setParaBanos({ petId: para.petBanosId ?? null, texto: (para.telefono || '').replace(/^\+?57/, '') || para.nombre || '' });
+      handleOpenAdd(selectedDate);
+      return;
+    }
+    handleOpenAdd(selectedDate);
+    if (para.clienteId) {
+      setSelectedClienteId(para.clienteId);
+      const suyas = mascotas.filter((m) => m.cliente_id === para.clienteId);
+      setSelectedPetIds(suyas.length ? [suyas[0].id] : []);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [banos.conectada]);
 
   // Sidebar "Agendar cita" button
   useEffect(() => {
@@ -1795,10 +1822,15 @@ export const AgendaView: React.FC = () => {
           hora={nuevaBanos.hora}
           servicios={banos.servicios}
           esAdmin={isAdmin}
-          onCerrar={() => setNuevaBanos(null)}
+          para={paraBanos}
+          onCerrar={() => {
+            setNuevaBanos(null);
+            setParaBanos(null);
+          }}
           onGuardada={(dia) => {
             setSelectedDate(dia);
             setNuevaBanos(null);
+            setParaBanos(null);
             banos.recargar();
           }}
         />

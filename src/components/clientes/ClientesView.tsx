@@ -13,6 +13,22 @@ import { avisar, confirmar } from '../../utils/dialogos';
 import { NuevoCliente } from './NuevoCliente';
 import { Aviso, Segmentos, Titulo, Ventana, botonChico, botonPrincipal, botonSuave, campo, etiqueta } from '../common/formulario';
 import { actualizarClientesBanos } from './usarClientesBanos';
+import { usarAgendaBanos } from '../agenda/usarAgendaBanos';
+import type { CitaVista } from '../../utils/agendaBanos';
+
+/** "Hoy", "Mañana" o "Sáb 26 dic", más la hora: para las citas de la ficha. */
+const cuandoCita = (fecha: string, hora: string) => {
+  const [y, m, d] = fecha.split('-').map(Number);
+  const dia = new Date(y, m - 1, d);
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const dif = Math.round((dia.getTime() - hoy.getTime()) / 86400000);
+  const texto =
+    dif === 0 ? 'Hoy' : dif === 1 ? 'Mañana' : dif === -1 ? 'Ayer' : dia.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', ...(y !== hoy.getFullYear() ? { year: 'numeric' } : {}) }).replace(/\./g, '');
+  const [hh, mm] = hora.split(':').map(Number);
+  const h = new Date(2000, 0, 1, hh || 0, mm || 0).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+  return `${texto.charAt(0).toUpperCase()}${texto.slice(1)} · ${h}`;
+};
 
 export const ClientesView: React.FC = () => {
   const {
@@ -45,6 +61,16 @@ export const ClientesView: React.FC = () => {
   // Detail Drawer / Panel
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
   const listaRef = useRef<HTMLElement>(null);
+  // Citas de Nuno-Baños (la agenda de verdad): 3 meses atrás y 4 adelante
+  const rangoCitas = (() => {
+    const d = (dias: number) => {
+      const f = new Date();
+      f.setDate(f.getDate() + dias);
+      return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+    };
+    return { desde: d(-90), hasta: d(120) };
+  })();
+  const agendaBanos = usarAgendaBanos(rangoCitas.desde, rangoCitas.hasta);
   const [activeDossierTab, setActiveDossierTab] = useState<
     'resumen' | 'mascotas' | 'citas' | 'compras' | 'fiados'
   >('resumen');
@@ -533,11 +559,21 @@ export const ClientesView: React.FC = () => {
           <JuntoALaFila lista={listaRef} fila={selectedCliente.id}>
           {(() => {
             const cliMascotas = mascotas.filter((m) => m.cliente_id === selectedCliente.id);
-            const cliCitas = citas.filter((c) => c.cliente_id === selectedCliente.id);
+            // Sus citas: las de la caja y las de Nuno-Baños (por el cliente o por sus mascotas de allá)
+            const idsMascotasBanos = new Set(mascotas.filter((m) => m.cliente_id === selectedCliente.id && m.banos_id).map((m) => m.banos_id));
+            const deBanos: CitaVista[] = agendaBanos.citas.filter(
+              (c) => (selectedCliente.banos_id && c.cliente_id === selectedCliente.banos_id) || idsMascotasBanos.has(c.mascota_id)
+            );
+            const hoyCita = hoyTexto();
+            const cliCitas: (CitaVista | (typeof citas)[number])[] = [...citas.filter((c) => c.cliente_id === selectedCliente.id), ...deBanos].sort((a, b) =>
+              `${b.fecha} ${b.hora}`.localeCompare(`${a.fecha} ${a.hora}`)
+            );
+            const nombreMascotaCita = (c: (typeof cliCitas)[number]) =>
+              ('remoto' in c && c.remoto?.mascota) || mascotas.find((m) => m.id === c.mascota_id)?.nombre || '';
             const cliVentasAll = ventas.filter((v) => v.cliente_id === selectedCliente.id);
             const cliVentas = cliVentasAll.filter((v) => v.estado === 'completada');
             const totalComprado = cliVentas.reduce((acc, v) => acc + v.total, 0);
-            const proxCita = cliCitas.find((c) => c.estado === 'programada');
+            const proxCita = [...cliCitas].reverse().find((c) => (c.estado === 'programada' || c.estado === 'en_curso') && c.fecha >= hoyCita);
             const deuda = getClienteSaldoFiado(selectedCliente.id);
             const clientMovs = (movimientosFiado || [])
               .filter((m) => m.cliente_id === selectedCliente.id)
@@ -698,7 +734,7 @@ export const ClientesView: React.FC = () => {
                   <div className="rounded-2xl px-3 py-2.5 bg-[#dcdaf2]/40">
                     <span className="block text-[11px] text-gray-500">Próxima cita</span>
                     <strong className="block text-sm text-[#1c1c1e] truncate">
-                      {proxCita ? `${proxCita.fecha} · ${proxCita.hora}` : 'Ninguna'}
+                      {proxCita ? cuandoCita(proxCita.fecha, proxCita.hora) : 'Ninguna'}
                     </strong>
                   </div>
                 </div>
@@ -734,7 +770,20 @@ export const ClientesView: React.FC = () => {
                           Nueva venta
                         </button>
                         <button
-                          onClick={() => setActiveTab('agenda')}
+                          onClick={() => {
+                            // La agenda abre el formulario con este cliente ya elegido
+                            const conBanos = cliMascotas.find((m) => m.banos_id);
+                            sessionStorage.setItem(
+                              'nuno_agendar_para',
+                              JSON.stringify({
+                                clienteId: selectedCliente.id,
+                                petBanosId: conBanos?.banos_id ?? null,
+                                telefono: selectedCliente.telefono,
+                                nombre: selectedCliente.nombre_completo,
+                              })
+                            );
+                            setActiveTab('agenda');
+                          }}
                           className="py-2.5 rounded-full bg-[#f6d066] hover:bg-[#e9cd37] text-[#1c1c1e] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-lg">event</span>
@@ -761,9 +810,12 @@ export const ClientesView: React.FC = () => {
                               <span className="material-symbols-outlined text-xl">event</span>
                             </span>
                             <div className="min-w-0">
-                              <strong className="block text-sm text-[#1c1c1e] truncate">{proxCita.servicio}</strong>
+                              <strong className="block text-sm text-[#1c1c1e] truncate">
+                                {proxCita.servicio}
+                                {nombreMascotaCita(proxCita) ? ` · ${nombreMascotaCita(proxCita)}` : ''}
+                              </strong>
                               <span className="block text-xs text-gray-500">
-                                {proxCita.fecha} a las {proxCita.hora}
+                                {cuandoCita(proxCita.fecha, proxCita.hora)}
                               </span>
                             </div>
                           </div>
@@ -846,9 +898,12 @@ export const ClientesView: React.FC = () => {
                         : cliCitas.map((c) => (
                             <div key={c.id} className="rounded-2xl bg-white border border-[#ecedf2] px-3 py-2.5 flex items-center justify-between gap-3">
                               <div className="min-w-0">
-                                <strong className="block text-sm text-[#1c1c1e] truncate">{c.servicio}</strong>
+                                <strong className="block text-sm text-[#1c1c1e] truncate">
+                                  {c.servicio}
+                                  {nombreMascotaCita(c) ? ` · ${nombreMascotaCita(c)}` : ''}
+                                </strong>
                                 <span className="block text-xs text-gray-500">
-                                  {c.fecha} · {c.hora}
+                                  {cuandoCita(c.fecha, c.hora)}
                                 </span>
                               </div>
                               {citaBadge(c.estado)}
