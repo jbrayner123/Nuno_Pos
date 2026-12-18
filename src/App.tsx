@@ -9,6 +9,7 @@ import { Header } from './components/common/Header';
 import { TurnoModal } from './components/common/TurnoModal';
 import { usarClientesBanos } from './components/clientes/usarClientesBanos';
 import { AvisosStockTelegram } from './components/common/AvisosStockTelegram';
+import { RecordatorioClientesTelegram } from './components/common/RecordatorioClientesTelegram';
 import { InventarioView } from './components/inventario/InventarioView';
 import { NuevoProductoModal } from './components/inventario/NuevoProductoModal';
 import { CajaView } from './components/caja/CajaView';
@@ -355,6 +356,7 @@ export default function App() {
     <AppProvider>
       <RespondedorLector />
       <AvisosStockTelegram />
+      <RecordatorioClientesTelegram />
       <MainApp />
     </AppProvider>
   );

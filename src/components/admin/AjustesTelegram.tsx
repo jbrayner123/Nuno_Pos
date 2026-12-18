@@ -16,6 +16,7 @@ import {
   type EstadoTelegram,
 } from '../../services/telegram';
 import type { AvisosTelegramConfig } from '../../types';
+import { revisarClientesInactivos } from '../common/RecordatorioClientesTelegram';
 
 const field =
   'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
@@ -26,6 +27,13 @@ const AVISOS: { k: keyof AvisosTelegramConfig; titulo: string; desc: string; ico
   { k: 'agotado', titulo: 'Se agotó', desc: 'Cuando un producto llega a cero.', icono: 'error', tint: 'bg-[#ffdad6] text-[#d9534f]' },
   { k: 'stock_bajo', titulo: 'Quedan pocos', desc: 'Cuando un producto baja de su mínimo.', icono: 'warning', tint: 'bg-[#fef9c3] text-[#854d0e]' },
   { k: 'cierre', titulo: 'Cierre de caja', desc: 'Resumen de ventas y del cajón al cerrar.', icono: 'receipt_long', tint: 'bg-[#dcdaf2]/70 text-[#1c1c1e]' },
+  {
+    k: 'clientes_inactivos',
+    titulo: 'Clientes para recordar',
+    desc: 'Habituales con 40 días o más sin pedir domicilio ni baño. Trae botón de WhatsApp.',
+    icono: 'favorite',
+    tint: 'bg-[#fadadd] text-[#b4325a]',
+  },
 ];
 
 const Paso: React.FC<{ n: number; titulo: string; hecho?: boolean; children: React.ReactNode }> = ({ n, titulo, hecho, children }) => (
@@ -45,7 +53,10 @@ const Paso: React.FC<{ n: number; titulo: string; hecho?: boolean; children: Rea
 );
 
 export const AjustesTelegram: React.FC = () => {
-  const { currentUser, configuracion, updateConfiguracion, productos, categorias } = useApp();
+  const app = useApp();
+  const { currentUser, configuracion, updateConfiguracion, productos, categorias } = app;
+  const vivo = useRef(app);
+  vivo.current = app;
   const puedeEditar = esAdmin(currentUser);
   const [estado, setEstado] = useState<EstadoTelegram | null>(null);
   const [token, setToken] = useState('');
@@ -142,6 +153,18 @@ export const AjustesTelegram: React.FC = () => {
     if (r.ok) setMensaje({ ok: true, texto: `Prueba enviada a ${r.enviados} persona${r.enviados === 1 ? '' : 's'}.` });
     else if (r.guardado) setMensaje({ ok: false, texto: 'No hay internet: la prueba se manda sola cuando vuelva.' });
     else setMensaje({ ok: false, texto: r.error || 'No se pudo enviar.' });
+    recargar();
+  };
+
+  // Mira ya mismo qué clientes habituales hace rato no vienen y los manda (sin esperar la revisión de cada hora)
+  const revisarClientes = async () => {
+    setOcupado('clientes');
+    setMensaje(null);
+    const r = await revisarClientesInactivos(() => vivo.current).catch((e) => ({ clientes: 0, error: e instanceof Error ? e.message : String(e) }));
+    setOcupado(null);
+    if (r.error) setMensaje({ ok: false, texto: r.error });
+    else if (!r.clientes) setMensaje({ ok: true, texto: 'No hay clientes nuevos para recordar. A los que ya se les avisó no se les repite.' });
+    else setMensaje({ ok: true, texto: `Se mandó el recordatorio de ${r.clientes} cliente${r.clientes === 1 ? '' : 's'}.` });
     recargar();
   };
 
@@ -280,7 +303,7 @@ export const AjustesTelegram: React.FC = () => {
 
       <div className="flex flex-col gap-2">
         <p className="text-sm font-bold text-[#1c1c1e]">Qué avisos llegan</p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-3">
           {AVISOS.map((a) => {
             const on = prendidos[a.k];
             return (
@@ -309,6 +332,22 @@ export const AjustesTelegram: React.FC = () => {
             );
           })}
         </div>
+        {estado.configurado && personas.length > 0 && prendidos.clientes_inactivos && (
+          <div className="rounded-2xl bg-[#fadadd]/50 p-4 flex flex-wrap items-center gap-3" data-recordar-clientes>
+            <span className="flex-1 min-w-[220px] text-sm text-[#1c1c1e]">
+              Se revisa sola cada hora, de 9 a. m. a 6 p. m. A cada cliente se le recuerda <b>una sola vez</b> hasta que vuelva.
+            </span>
+            <button
+              type="button"
+              onClick={revisarClientes}
+              disabled={!!ocupado || !puedeEditar}
+              className={`${boton} bg-[#1c1c1e] text-white hover:bg-black`}
+            >
+              <span className="material-symbols-outlined text-lg">{ocupado === 'clientes' ? 'progress_activity' : 'person_search'}</span>
+              {ocupado === 'clientes' ? 'Revisando…' : 'Revisar ahora'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

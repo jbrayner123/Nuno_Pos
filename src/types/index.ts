@@ -282,6 +282,7 @@ export interface AvisosTelegramConfig {
   stock_bajo: boolean; // un producto bajó de su mínimo
   agotado: boolean; // un producto llegó a cero
   cierre: boolean; // resumen al cerrar la caja
+  clientes_inactivos: boolean; // clientes habituales que llevan 40 días o más sin venir
 }
 
 export interface Configuracion {
@@ -290,6 +291,7 @@ export interface Configuracion {
   plazo_devolucion_dias: number;
   /** Avisos por Telegram que están prendidos (si falta, todos prendidos) */
   telegram_avisos?: AvisosTelegramConfig;
+  telegram_recordados?: Record<string, string>; // cliente → último día que vino cuando se le recordó por Telegram
   telefono_contacto: string;
   pin_fiados?: string; // PIN cashiers must type to open Fiados (set by an admin)
   base_caja?: number; // Base con la que se abre la caja cada día (160.000 si no se cambia)
