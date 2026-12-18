@@ -61,6 +61,7 @@ import { deudasSaldadasDelTurno } from '../utils/deudasSaldadas';
 import { listaTransferencias, resumenTransferencias } from '../utils/transferencias';
 import { avisosPrendidos, textoCierre, type DatosCierre } from '../utils/avisosTelegram';
 import { enviarTelegram } from '../services/telegram';
+import { abrirCajonCon, cajonDe } from '../services/cajon';
 
 interface AppContextType {
   currentUser: Empleado | null;
@@ -172,6 +173,7 @@ interface AppContextType {
   setSelectedAlertProduct: (prod: Producto | null) => void;
 
   exportarCopiaSeguridad: () => Promise<{ success: boolean; error?: string; cancelado?: boolean }>;
+  abrirCajon: (motivo: 'boton' | 'efectivo', referencia?: string) => Promise<{ success: boolean; error?: string }>;
   importarCopiaSeguridad: () => Promise<{ success: boolean; error?: string; cancelado?: boolean }>;
 
   // Base de datos local
@@ -1509,6 +1511,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setConfiguracion((prev) => ({ ...prev, ...data }));
   };
 
+  // Cajón monedero (programa nuno-hw). Nunca frena una venta: si falla, solo se avisa.
+  const abrirCajon = async (motivo: 'boton' | 'efectivo', referencia?: string): Promise<{ success: boolean; error?: string }> => {
+    if (!cajonDe(configuracion).activo) return { success: false, error: 'El cajón está apagado en Administración.' };
+    const res = await abrirCajonCon(configuracion);
+    if (!res.ok) return { success: false, error: res.error || 'No se pudo abrir el cajón.' };
+    // Al cobrar en efectivo la venta ya queda registrada; solo se anota la apertura a mano
+    if (motivo === 'boton') {
+      const audit = auditar({
+        accion: 'abrir_cajon',
+        entidad: 'sistema',
+        entidad_id: 'cajon',
+        detalle: referencia ? `Cajón abierto a mano: ${referencia}` : 'Cajón abierto a mano (sin venta)',
+      });
+      if (persistir([up('auditoria', audit)])) setAuditoria((prev) => [audit, ...prev]);
+    }
+    return { success: true };
+  };
+
   // Copia de seguridad (.zip con la base de datos y las imágenes)
   const exportarCopiaSeguridad = async (): Promise<{ success: boolean; error?: string; cancelado?: boolean }> => {
     const res = await exportarRespaldo();
@@ -1607,6 +1627,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         selectedAlertProduct,
         setSelectedAlertProduct,
         exportarCopiaSeguridad,
+        abrirCajon,
         importarCopiaSeguridad,
         estadoDatos,
         recargarDatos,

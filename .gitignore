@@ -21,3 +21,6 @@ mobile/
 *.db-shm
 nuno-backup-*.json
 *.zip
+
+# Rust (nuno-hw)
+native/*/target/

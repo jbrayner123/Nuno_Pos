@@ -5,6 +5,7 @@ const { crearServicioDatos, registrarIpc } = require('./db/ipc.cjs');
 const { rutaDesdeUrl } = require('./db/imagenes.cjs');
 const { crearClienteBanos, registrarIpcBanos } = require('./banos.cjs');
 const { crearTelegram, registrarIpcTelegram } = require('./telegram.cjs');
+const { crearHardware, registrarHardware, buscarPrograma } = require('./hardware.cjs');
 const { registrarIpcExcel } = require('./excel/ipc.cjs');
 const { registrarVoz } = require('./voz.cjs');
 const { registrarImpresora } = require('./impresora.cjs');
@@ -132,6 +133,12 @@ app.whenReady().then(() => {
     telegram: crearTelegram({ carpetaDatos, safeStorage, api: process.env.NUNO_TELEGRAM_API || undefined }),
   });
   registrarIpcExcel({ ipcMain, dialog, getVentana: () => mainWindow });
+  // Impresora directa y cajón monedero (programa nuno-hw, en Rust)
+  registrarHardware({
+    ipcMain,
+    app,
+    hardware: crearHardware({ programa: buscarPrograma({ resourcesPath: app.isPackaged ? process.resourcesPath : null, raiz: path.join(__dirname, '..') }) }),
+  });
   registrarImpresora({ ipcMain, BrowserWindow, getVentana: () => mainWindow });
   // Lector de códigos con el celular (lo que antes hacía el NUNO Lector .exe)
   try {
