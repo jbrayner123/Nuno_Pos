@@ -105,8 +105,9 @@ export const Titulo: React.FC<{ texto: string; detalle?: React.ReactNode; childr
 );
 
 /** Botones juntos para elegir una opción ("Cliente guardado" / "Cliente nuevo"). */
-export const Segmentos: React.FC<{ opciones: string[]; elegida: number; onCambiar: (i: number) => void; etiquetaAria?: string }> = ({
+export const Segmentos: React.FC<{ opciones: string[]; elegida: number; onCambiar: (i: number) => void; etiquetaAria?: string; teclas?: React.ReactNode[] }> = ({
   opciones,
+  teclas,
   elegida,
   onCambiar,
   etiquetaAria,
@@ -124,11 +125,12 @@ export const Segmentos: React.FC<{ opciones: string[]; elegida: number; onCambia
         role="radio"
         aria-checked={i === elegida}
         onClick={() => onCambiar(i)}
-        className={`relative h-9 rounded-full text-[13px] font-semibold cursor-pointer transition-colors ${
+        className={`relative h-9 rounded-full text-[13px] font-semibold cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
           i === elegida ? 'text-white' : 'text-[#5b6577] hover:text-[#1c1c1e]'
         }`}
       >
         {o}
+        {teclas?.[i]}
       </button>
     ))}
   </div>

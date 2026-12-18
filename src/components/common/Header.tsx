@@ -1,4 +1,5 @@
 import React from 'react';
+import { InterruptorAtajos } from '../caja/partes/verAtajos';
 import { motion } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { formatCOP } from '../../utils/formatters';
@@ -101,6 +102,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
 
       {/* Right Area: Turno Info, Alerts & Metrics */}
       <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+        {activeTab === 'caja' && (
+          <div className="hidden xl:block">
+            <InterruptorAtajos compacto />
+          </div>
+        )}
         {/* Turno Action button */}
         {isShiftOpen ? (
           <button

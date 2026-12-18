@@ -1,4 +1,5 @@
 // Elegir el cliente del ticket (o a quién se le fía). Busca por nombre, teléfono o mascota.
+import { Tecla } from './verAtajos';
 import React, { useEffect, useRef, useState } from 'react';
 import { EVENTO_ELEGIR_CLIENTE } from './atajos';
 import type { Cliente, Mascota } from '../../../types';
@@ -98,6 +99,7 @@ export const ElegirCliente: React.FC<{
               close
             </span>
           )}
+          {conAtajo && <Tecla k="F2" />}
           <span className={`material-symbols-outlined text-lg text-gray-500 transition-transform ${abierto ? 'rotate-180' : ''}`}>expand_more</span>
         </span>
       </button>

@@ -1,4 +1,5 @@
 // Ventana para cobrar el ticket: efectivo, transferencia, datáfono, mixto o fiado.
+import { Tecla } from './verAtajos';
 import React, { useEffect, useRef, useState } from 'react';
 import type { Cliente, Mascota, MetodoPago } from '../../../types';
 import { formatCOP } from '../../../utils/formatters';
@@ -119,7 +120,7 @@ export const Cobrar: React.FC<{
           <span className="font-display font-bold text-3xl">{formatCOP(total)}</span>
         </div>
 
-        <Segmentos etiquetaAria="Forma de pago" opciones={METODOS.map((m) => m.nombre)} elegida={METODOS.findIndex((m) => m.id === metodo)} onCambiar={(i) => elegir(METODOS[i].id)} />
+        <Segmentos etiquetaAria="Forma de pago" opciones={METODOS.map((m) => m.nombre)} elegida={METODOS.findIndex((m) => m.id === metodo)} onCambiar={(i) => elegir(METODOS[i].id)} teclas={METODOS.map((m, i) => <Tecla key={m.id} k={`F${i + 1}`} clara={m.id === metodo} />)} />
 
         {error && <Aviso tipo="error">{error}</Aviso>}
 
@@ -198,7 +199,7 @@ export const Cobrar: React.FC<{
           <button type="submit" className={`${botonPrincipal} flex-1`}>
             <span className="material-symbols-outlined text-lg">check</span>
             {textoBoton}
-            <span className="text-[11px] font-mono opacity-70">F12</span>
+            <Tecla k="F12" clara />
           </button>
         </div>
       </form>

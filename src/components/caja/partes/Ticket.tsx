@@ -5,6 +5,7 @@ import { formatCOP } from '../../../utils/formatters';
 import { confirmar } from '../../../utils/dialogos';
 import { conPuntos, soloDigitos } from '../../common/formulario';
 import { ElegirCliente } from './ElegirCliente';
+import { Tecla } from './verAtajos';
 import { articulos, brutoLinea, descuentoLinea, esComun, totalesDe, type LineaTicket } from './tipos';
 import type { Cuentas } from './usarCuentas';
 
@@ -74,7 +75,7 @@ const Chip: React.FC<{ activo: boolean; onClick: () => void; children: React.Rea
   </button>
 );
 
-const Linea: React.FC<{ l: LineaTicket; c: Cuentas; editando: boolean; onEditar: () => void }> = ({ l, c, editando, onEditar }) => {
+const Linea: React.FC<{ l: LineaTicket; c: Cuentas; editando: boolean; onEditar: () => void; ultima?: boolean }> = ({ l, c, editando, onEditar, ultima = false }) => {
   const comun = esComun(l.producto);
   const desc = descuentoLinea(l);
   return (
@@ -121,7 +122,8 @@ const Linea: React.FC<{ l: LineaTicket; c: Cuentas; editando: boolean; onEditar:
           <p className="text-base font-bold font-mono text-[#1c1c1e] leading-tight">{formatCOP(brutoLinea(l) - desc)}</p>
           <p className="text-[11px] font-mono text-[#6e6e76]">{formatCOP(l.producto.precio_venta)} c/u</p>
         </div>
-        <button type="button" onClick={() => c.quitar(l.producto.id)} title="Quitar del ticket" className="w-8 h-8 rounded-full text-[#a0a0a8] hover:text-[#d9534f] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer shrink-0">
+        {ultima && <Tecla k="Supr" className="shrink-0 -mr-1" />}
+        <button type="button" onClick={() => c.quitar(l.producto.id)} title={ultima ? 'Quitar del ticket (Supr)' : 'Quitar del ticket'} className="w-8 h-8 rounded-full text-[#a0a0a8] hover:text-[#d9534f] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer shrink-0">
           <span className="material-symbols-outlined text-lg">delete</span>
         </button>
       </div>
@@ -203,7 +205,7 @@ export const Ticket: React.FC<{
           <span className="material-symbols-outlined text-lg">chevron_left</span>
         </button>
         <div ref={pestanas} className="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {cuentas.map((k) => {
+          {cuentas.map((k, i) => {
             const activa = k.id === cuenta.id;
             const n = k.cart.reduce((a, l) => a + l.cantidad, 0);
             const cli = clientes.find((x) => x.id === k.selectedClienteId);
@@ -223,6 +225,7 @@ export const Ticket: React.FC<{
                   Caja {k.numero}
                   {cli ? ` · ${cli.nombre_completo.split(' ')[0]}` : ''}
                 </span>
+                {i === c.indice + 1 && <Tecla k="F5" />}
                 <span className={`min-w-8 h-8 px-2 rounded-full flex items-center justify-center font-mono text-sm font-bold ${activa ? 'bg-white text-[#1c1c1e]' : 'bg-white/80'}`}>{n}</span>
                 {cuentas.length > 1 && (
                   <span
@@ -281,8 +284,9 @@ export const Ticket: React.FC<{
             <span className="material-symbols-outlined text-lg">inbox</span>
           </button>
         )}
-        <button type="button" onClick={c.nueva} title="Abrir otro ticket (F6)" aria-label="Abrir otro ticket" className="w-11 h-11 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] flex items-center justify-center cursor-pointer shrink-0">
+        <button type="button" onClick={c.nueva} title="Abrir otro ticket (F6)" aria-label="Abrir otro ticket" className="relative w-11 h-11 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] flex items-center justify-center cursor-pointer shrink-0">
           <span className="material-symbols-outlined text-lg">add</span>
+          <Tecla k="F6" className="absolute -top-1.5 -right-1.5" />
         </button>
       </div>
 
@@ -315,8 +319,8 @@ export const Ticket: React.FC<{
             {!cajaAbierta && <p className="text-xs">Primero abre la caja para poder vender.</p>}
           </div>
         ) : (
-          cuenta.cart.map((l) => (
-            <Linea key={l.producto.id} l={l} c={c} editando={editando === l.producto.id} onEditar={() => setEditando(editando === l.producto.id ? null : l.producto.id)} />
+          cuenta.cart.map((l, i) => (
+            <Linea key={l.producto.id} l={l} c={c} ultima={i === cuenta.cart.length - 1} editando={editando === l.producto.id} onEditar={() => setEditando(editando === l.producto.id ? null : l.producto.id)} />
           ))
         )}
       </div>
@@ -425,6 +429,7 @@ export const Ticket: React.FC<{
             >
               <span className="material-symbols-outlined text-xl">payments</span>
               {cuenta.cart.length === 0 ? 'Agrega productos para cobrar' : 'Cobrar'}
+              <Tecla k="F12" />
             </button>
           ) : (
             <button

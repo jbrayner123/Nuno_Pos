@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Categoria, Producto } from '../../../types';
 import { formatCOP } from '../../../utils/formatters';
 import { NeoSelect } from '../../common/NeoSelect';
+import { Tecla, usarVerAtajos } from './verAtajos';
 
 export const coincide = (p: Producto, q: string) => {
   const t = q.trim().toLowerCase();
@@ -29,6 +30,7 @@ export const Buscador: React.FC<{
   onMostrarRapidos?: () => void;
   onAtajos?: () => void;
 }> = ({ productos, categorias, enTicket, cajaAbierta, estadoStock, texto, onTexto, onElegir, onEnter, onProductoComun, onMostrarRapidos, onAtajos }) => {
+  const verTeclas = usarVerAtajos();
   const [categoria, setCategoria] = useState('all');
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
@@ -65,8 +67,9 @@ export const Buscador: React.FC<{
             placeholder="Busca o escanea un producto…"
             title="Buscar (F10)"
             aria-label="Buscar producto"
-            className="w-full h-14 pl-12 pr-12 rounded-full bg-white border-[1.6px] border-transparent text-[15px] text-[#1c1c1e] placeholder:text-[#a0a0a8] focus:outline-none focus:border-[#489898]"
+            className={`w-full h-14 pl-12 ${verTeclas && !texto ? 'pr-24' : 'pr-12'} rounded-full bg-white border-[1.6px] border-transparent text-[15px] text-[#1c1c1e] placeholder:text-[#a0a0a8] focus:outline-none focus:border-[#489898]`}
           />
+          {!texto && <Tecla k="F10" className="absolute right-12 top-1/2 -translate-y-1/2" />}
           {!texto && onAtajos && (
             <button
               type="button"
@@ -108,6 +111,7 @@ export const Buscador: React.FC<{
         >
           <span className="material-symbols-outlined text-lg">post_add</span>
           Producto común
+          <Tecla k="Ctrl+P" />
         </button>
         {onMostrarRapidos && (
           <button
