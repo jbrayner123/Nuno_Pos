@@ -284,6 +284,7 @@ export interface AvisosTelegramConfig {
   agotado: boolean; // un producto llegó a cero
   cierre: boolean; // resumen al cerrar la caja
   clientes_inactivos: boolean; // clientes habituales que llevan 40 días o más sin venir
+  fiados_sin_pagar: boolean; // personas que llevan 15 días o más sin pagar un fiado
 }
 
 /** Una fila de la mercancía que llegó desde el celular (apartado "Rellenar inventario"). */
@@ -314,6 +315,7 @@ export interface Configuracion {
   plazo_devolucion_dias: number;
   /** Avisos por Telegram que están prendidos (si falta, todos prendidos) */
   telegram_avisos?: AvisosTelegramConfig;
+  telegram_fiados_avisados?: Record<string, string>; // cliente → día en que se avisó por Telegram que no ha pagado el fiado
   telegram_recordados?: Record<string, string>; // cliente → último día que vino cuando se le recordó por Telegram
   lector_entradas?: EntradaCelular[]; // últimas entradas de mercancía hechas desde el celular
   telefono_contacto: string;

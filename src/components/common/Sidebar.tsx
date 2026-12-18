@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { plural } from '../../utils/formatters';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../../context/AppContext';
@@ -8,6 +8,8 @@ import { AvatarModal } from './AvatarModal';
 import { resolveAvatarUrl } from '../../utils/avatarHelper';
 import { celularesConectados, usarEstadoLector } from '../../services/lector';
 import { usarTransferencias } from '../../hooks/usarTransferencias';
+import { fiadosParaAvisar } from '../../utils/fiadosVencidos';
+import { diaColombia } from '../../utils/clientesInactivos';
 
 interface SidebarProps {
   isCollapsed?: boolean;
@@ -29,6 +31,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setActiveTab,
     switchRole,
     stockAlerts,
+    clientes,
+    movimientosFiado,
+    getClienteSaldoFiado,
     setActiveAlertModal,
   } = useApp();
 
@@ -47,6 +52,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [estadoLector] = usarEstadoLector();
   const celulares = celularesConectados(estadoLector);
   const porRevisar = usarTransferencias().resumen.pendientes.cuantas;
+  // Personas que deben un fiado, y cuántas llevan 15 días o más sin pagar
+  const fiados = useMemo(() => {
+    const conMovs = new Set(movimientosFiado.map((m) => m.cliente_id));
+    const deben = clientes.filter((c) => conMovs.has(c.id) && getClienteSaldoFiado(c.id) > 0).length;
+    const atrasados = deben ? fiadosParaAvisar({ clientes, movimientos: movimientosFiado, hoy: diaColombia(new Date()) }, true).length : 0;
+    return { deben, atrasados };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientes, movimientosFiado]);
+  const textoFiados =
+    `${fiados.deben === 1 ? '1 persona debe' : `${fiados.deben} personas deben`}` +
+    (fiados.atrasados ? ` · ${fiados.atrasados === 1 ? '1 lleva' : `${fiados.atrasados} llevan`} 15 días o más sin pagar` : '');
 
   const isAdmin = currentUser?.rol === 'administrador';
   const brandName = isAdmin ? 'NUNO Admin' : 'NUNO Pet Shop';
@@ -183,6 +199,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ? { fondo: '#d9534f', tinta: '#ffffff', texto: `${plural(stockAlerts.length, 'producto')} con pocas unidades` }
               : item.id === 'transferencias' && porRevisar > 0
                 ? { fondo: '#f6d066', tinta: '#3d2e00', texto: `${plural(porRevisar, 'transferencia')} por revisar` }
+                : item.id === 'fiados' && fiados.deben > 0
+                  ? fiados.atrasados
+                    ? { fondo: '#f28b82', tinta: '#3b0a06', texto: textoFiados }
+                    : { fondo: '#fadadd', tinta: '#5c1a33', texto: textoFiados }
                 : item.id === 'lector' && celulares > 0
                   ? { fondo: '#a6dcd4', tinta: '#1c1c1e', texto: celulares === 1 ? '1 celular conectado' : `${celulares} celulares conectados` }
                   : null;
@@ -240,6 +260,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   className={`bg-[#f6d066] text-[#3d2e00] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
                 >
                   {!isCollapsed && porRevisar}
+                </span>
+              )}
+
+              {/* Personas que deben fiado (rojo si alguien lleva 15 días o más sin pagar) */}
+              {!isCollapsed && item.id === 'fiados' && fiados.deben > 0 && (
+                <span
+                  data-aviso-fiados
+                  title={textoFiados}
+                  className={`rounded-full font-mono font-bold px-2 py-0.5 text-[10px] flex items-center gap-1 ${
+                    fiados.atrasados ? 'bg-[#f28b82] text-[#3b0a06]' : 'bg-[#fadadd] text-[#5c1a33]'
+                  }`}
+                >
+                  {fiados.atrasados > 0 && <span className="material-symbols-outlined text-[12px] leading-none">schedule</span>}
+                  {fiados.deben}
                 </span>
               )}
 
