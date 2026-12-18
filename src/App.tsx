@@ -23,6 +23,7 @@ import { LectorView } from './components/lector/LectorView';
 import { TransferenciasView } from './components/transferencias/TransferenciasView';
 import { RepartidorLector } from './components/lector/RepartidorLector';
 import { RespondedorLector } from './components/lector/RespondedorLector';
+import { AvisoProductoCelular } from './components/lector/AvisoProductoCelular';
 import { hayVentanaEncima } from './components/caja/partes/atajos';
 import { WindowControls } from './components/common/WindowControls';
 import { ViewTab, Producto } from './types';
@@ -355,6 +356,7 @@ export default function App() {
   return (
     <AppProvider>
       <RespondedorLector />
+      <AvisoProductoCelular />
       <AvisosStockTelegram />
       <RecordatorioClientesTelegram />
       <MainApp />

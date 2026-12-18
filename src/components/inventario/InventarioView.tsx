@@ -81,6 +81,7 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     empleados,
     ajustarStock,
     toggleProductoActivo,
+    updateProducto,
     getStockStatus,
   } = useApp();
 
@@ -101,7 +102,21 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
   // Search and filters
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoria, setSelectedCategoria] = useState('');
-  const [selectedStockStatus, setSelectedStockStatus] = useState('');
+  const [selectedStockStatus, setSelectedStockStatus] = useState(() => {
+    // Desde el aviso "Llegó un producto del celular" se abre con ese filtro
+    try {
+      const f = sessionStorage.getItem('nuno_inventario_filtro');
+      sessionStorage.removeItem('nuno_inventario_filtro');
+      return f || '';
+    } catch {
+      return '';
+    }
+  });
+  useEffect(() => {
+    const alPedir = (e: Event) => setSelectedStockStatus(String((e as CustomEvent<string>).detail || ''));
+    window.addEventListener('nuno:inventario-filtro', alPedir);
+    return () => window.removeEventListener('nuno:inventario-filtro', alPedir);
+  }, []);
 
   // Custom Dropdowns State
   const [isCatDropdownOpen, setIsCatDropdownOpen] = useState(false);
@@ -168,7 +183,8 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
       !selectedStockStatus ||
       (selectedStockStatus === 'optimo' && status === 'optimo') ||
       (selectedStockStatus === 'alerta' && status === 'alerta') ||
-      (selectedStockStatus === 'agotado' && status === 'agotado');
+      (selectedStockStatus === 'agotado' && status === 'agotado') ||
+      (selectedStockStatus === 'celular' && !!p.por_revisar);
 
     return matchesSearch && matchesCat && matchesStatus;
   });
@@ -241,8 +257,10 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
           { t: 'Poco stock', v: String(pocos), c: 'bg-[#f6d066] text-[#1c1c1e]', f: 'alerta' },
           { t: 'Agotados', v: String(agotados), c: 'bg-[#fadadd] text-[#1c1c1e]', f: 'agotado' },
         ];
+        const delCelular = visibles.filter((p) => p.por_revisar).length;
         const pildoras = [
           { id: '', label: 'Todos', n: visibles.length },
+          ...(delCelular ? [{ id: 'celular', label: 'Del celular', n: delCelular }] : []),
           { id: 'alerta', label: 'Poco stock', n: pocos },
           { id: 'agotado', label: 'Agotados', n: agotados },
         ];
@@ -352,7 +370,10 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                     key={f.label}
                     type="button"
                     onClick={() => setSelectedStockStatus(f.id)}
-                    className={`h-14 pl-5 pr-2 rounded-full text-[15px] font-medium flex items-center gap-3 cursor-pointer transition-colors ${on ? 'bg-[#1c1c1e] text-white' : 'bg-[#e8e9ef] hover:bg-[#dfe0e8] text-[#1c1c1e]'}`}
+                    data-pildora={f.id || 'todos'}
+                    className={`h-14 pl-5 pr-2 rounded-full text-[15px] font-medium flex items-center gap-3 cursor-pointer transition-colors ${
+                      on ? 'bg-[#1c1c1e] text-white' : f.id === 'celular' ? 'bg-[#e9e8f7] hover:bg-[#dcdaf2] text-[#1c1c1e] ring-1 ring-[#b8b5e1]' : 'bg-[#e8e9ef] hover:bg-[#dfe0e8] text-[#1c1c1e]'
+                    }`}
                   >
                     {f.label}
                     <span className="min-w-10 h-10 px-2 rounded-full bg-white text-[#1c1c1e] text-sm font-bold flex items-center justify-center">{f.n}</span>
@@ -396,6 +417,8 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
             const estado =
               !prod.activo
                 ? { t: 'Oculto', c: 'bg-[#e8e9ef] text-[#6e6e76]' }
+                : prod.por_revisar
+                ? { t: 'Del celular', c: 'bg-[#e9e8f7] text-[#4b4790]' }
                 : status === 'agotado'
                 ? { t: 'Agotado', c: 'bg-[#e8e9ef] text-[#1c1c1e]' }
                 : status === 'alerta'
@@ -408,7 +431,8 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
               <div
                 key={prod.id}
                 style={{ ['--i' as string]: Math.min(i, 10) } as React.CSSProperties}
-                className={`anim-subir bg-white rounded-[30px] p-3 pr-5 grid grid-cols-[auto_minmax(0,1fr)] ${isAdmin ? 'lg:grid-cols-[auto_minmax(0,2.4fr)_1fr_1fr_1fr_minmax(140px,1fr)_auto]' : 'lg:grid-cols-[auto_minmax(0,2.4fr)_1fr_1fr_minmax(140px,1fr)_auto]'} items-center gap-x-4 gap-y-2 ${!prod.activo ? 'opacity-60' : ''}`}
+                data-producto={prod.id}
+                className={`anim-subir ${prod.por_revisar ? 'bg-[#f6f5fd] ring-2 ring-[#b8b5e1]' : 'bg-white'} rounded-[30px] p-3 pr-5 grid grid-cols-[auto_minmax(0,1fr)] ${isAdmin ? 'lg:grid-cols-[auto_minmax(0,2.4fr)_1fr_1fr_1fr_minmax(140px,1fr)_auto]' : 'lg:grid-cols-[auto_minmax(0,2.4fr)_1fr_1fr_minmax(140px,1fr)_auto]'} items-center gap-x-4 gap-y-2 ${!prod.activo ? 'opacity-60' : ''}`}
               >
                 <div className="w-[76px] h-[76px] rounded-[22px] bg-[#f5f6fa] overflow-hidden flex items-center justify-center row-span-2 lg:row-span-1">
                   {prod.imagen_url ? (
@@ -428,7 +452,19 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                 {isAdmin && <span className="text-lg text-[#6e6e76] hidden lg:block">{costo > 0 ? formatCOP(costo) : '—'}</span>}
                 <span className="text-lg font-bold text-[#1c1c1e] hidden lg:block">{prod.stock_actual} und.</span>
                 <span className="hidden lg:block">
-                  <span className={`inline-block whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold ${estado.c}`}>{estado.t}</span>
+                  {prod.por_revisar ? (
+                    <button
+                      type="button"
+                      onClick={() => setDetailProduct(prod)}
+                      title="Lo agregaron desde el celular. Toca para revisarlo."
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold cursor-pointer hover:brightness-95 ${estado.c}`}
+                    >
+                      <span className="material-symbols-outlined text-base">smartphone</span>
+                      Revisar
+                    </button>
+                  ) : (
+                    <span className={`inline-block whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold ${estado.c}`}>{estado.t}</span>
+                  )}
                 </span>
                 {/* En pantallas angostas los datos van debajo del nombre */}
                 <div className="lg:hidden col-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -546,6 +582,46 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                 <span className="material-symbols-outlined text-sm">close</span>
               </button>
             </div>
+
+            {detailProduct.por_revisar && (
+              <div className="rounded-2xl bg-[#e9e8f7] text-[#1c1c1e] px-4 py-3 flex gap-3 items-center" data-revisar-celular>
+                <span className="w-10 h-10 rounded-full bg-[#b8b5e1] flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined">smartphone</span>
+                </span>
+                <div className="text-sm flex-1 min-w-0">
+                  <p className="font-semibold">Lo agregaron desde el celular</p>
+                  <p className="text-xs text-[#4b4790] mt-0.5">
+                    {isAdmin ? 'Mira que el nombre, el precio y las unidades estén bien. Si algo falla, edítalo.' : 'Falta que una administradora lo revise.'}
+                  </p>
+                </div>
+                {isAdmin && (
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const p = detailProduct;
+                        setDetailProduct(null);
+                        onOpenEditProduct?.(p);
+                      }}
+                      className="h-10 px-4 rounded-full bg-white text-sm font-semibold cursor-pointer hover:bg-[#f5f6fa]"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateProducto(detailProduct.id, { por_revisar: undefined });
+                        setDetailProduct({ ...detailProduct, por_revisar: undefined });
+                      }}
+                      className="h-10 px-4 rounded-full bg-[#1c1c1e] text-white text-sm font-semibold cursor-pointer hover:bg-black flex items-center gap-1"
+                    >
+                      <span className="material-symbols-outlined text-base">check</span>
+                      Está bien
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Ficha Comercial (Visible para todos: cajero y administrador) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs font-mono">

@@ -204,6 +204,99 @@
     </div>
   </section>
 
+
+  <!-- ============ CÓDIGO QUE NO ESTÁ EN LA CAJA ============ -->
+  <section class="pantalla vender" id="nuevo-hoja" aria-label="Producto que no existe">
+    <div class="v-fondo" id="nuevo-hoja-fondo"></div>
+    <div class="v-hoja" role="dialog" aria-labelledby="nuevo-hoja-titulo">
+      <span class="v-asa"></span>
+      <span class="n-aviso"><i data-ico="buscar"></i> <span id="nuevo-hoja-tag">No está en la caja</span></span>
+      <h2 class="t" id="nuevo-hoja-titulo">Este producto todavía no existe</h2>
+      <p class="n-lead">Puedes crearlo desde aquí. Cuando lo mandes, entra al inventario de la caja.</p>
+      <div class="n-codigo"><i data-ico="barras"></i><div><b class="mono" id="nuevo-hoja-codigo"></b><small>El código que acabas de leer</small></div></div>
+      <button class="btn btn-verde v-si" id="nuevo-hoja-si" type="button"><i data-ico="mas"></i> Agregar producto nuevo</button>
+      <button class="btn v-no" id="nuevo-hoja-no" type="button">No, seguir escaneando</button>
+    </div>
+  </section>
+
+  <!-- ============ AGREGAR PRODUCTO (2 pasos) ============ -->
+  <section class="pantalla nuevo" id="nuevo-form" aria-label="Agregar producto">
+    <header class="n-top">
+      <button class="redondo borde" id="nuevo-atras" type="button" aria-label="Volver"><i data-ico="atras"></i></button>
+      <span id="nuevo-paso-txt">Paso 1 de 2</span>
+      <span class="hueco"></span>
+    </header>
+    <div class="n-pasos"><i class="si"></i><i id="nuevo-barra-2"></i></div>
+    <div class="n-scroll" id="nuevo-scroll">
+      <!-- Paso 1: qué es -->
+      <div id="nuevo-paso-1">
+        <h1 class="t">¿Qué producto es?</h1>
+        <div class="n-foto">
+          <div class="n-cuadro" id="nuevo-cuadro">
+            <video id="nuevo-video" autoplay playsinline muted></video>
+            <img id="nuevo-img" alt="Foto del producto" hidden>
+            <span class="n-ok" id="nuevo-foto-ok" hidden><i data-ico="check"></i></span>
+          </div>
+          <div class="n-lado">
+            <button class="n-chico" id="nuevo-tomar" type="button"><i data-ico="camara"></i> <span id="nuevo-tomar-txt">Tomar foto</span></button>
+            <button class="n-chico gris" id="nuevo-galeria" type="button"><i data-ico="galeria"></i> De la galería</button>
+          </div>
+        </div>
+        <label class="n-lbl" for="nuevo-nombre">Nombre *</label>
+        <input class="n-campo" id="nuevo-nombre" type="text" maxlength="80" autocomplete="off" placeholder="Ej: Pechera talla M azul">
+        <p class="n-lbl">Tipo *</p>
+        <div class="n-chips" id="nuevo-tipos" role="radiogroup" aria-label="Tipo"></div>
+        <input class="n-campo n-otro" id="nuevo-tipo-otro" type="text" maxlength="40" placeholder="Escribe el tipo" hidden>
+        <label class="n-lbl" for="nuevo-codigo">Código de barras *</label>
+        <div class="n-campo n-fijo" id="nuevo-codigo-fijo"><i data-ico="barras"></i><span class="mono" id="nuevo-codigo-txt"></span><small><i data-ico="candado"></i> Del escáner</small></div>
+        <input class="n-campo mono" id="nuevo-codigo" type="text" inputmode="numeric" maxlength="64" autocomplete="off" placeholder="Números debajo de las barras" hidden>
+        <p class="n-lbl">Presentación</p>
+        <div class="n-chips" id="nuevo-unidades" role="radiogroup" aria-label="Presentación"></div>
+      </div>
+      <!-- Paso 2: plata y unidades -->
+      <div id="nuevo-paso-2" hidden>
+        <h1 class="t">Precio y unidades</h1>
+        <p class="n-lead" id="nuevo-resumen"></p>
+        <div class="n-dos">
+          <div><label class="n-lbl" for="nuevo-costo">Me costó</label><div class="n-campo n-plata"><em>$</em><input id="nuevo-costo" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
+          <div><label class="n-lbl" for="nuevo-precio">Lo vendo a *</label><div class="n-campo n-plata"><em>$</em><input id="nuevo-precio" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div></div>
+        </div>
+        <div class="n-gana" id="nuevo-gana" hidden><span><i data-ico="sube"></i> Ganas por cada una</span><b class="mono" id="nuevo-gana-txt"></b></div>
+        <div class="n-dos">
+          <div><p class="n-lbl">Unidades que llegaron</p><div class="n-cont" data-cont="unidades"><button type="button" data-d="-1" aria-label="Una menos"><i data-ico="menos"></i></button><b class="mono" id="nuevo-unidades-n">1</b><button type="button" class="mas" data-d="1" aria-label="Una más"><i data-ico="mas"></i></button></div></div>
+          <div><p class="n-lbl">Avisar si quedan</p><div class="n-cont" data-cont="minimo"><button type="button" data-d="-1" aria-label="Uno menos"><i data-ico="menos"></i></button><b class="mono" id="nuevo-minimo-n">2</b><button type="button" class="mas" data-d="1" aria-label="Uno más"><i data-ico="mas"></i></button></div></div>
+        </div>
+        <label class="n-lbl" for="nuevo-proveedor">Proveedor</label>
+        <input class="n-campo" id="nuevo-proveedor" type="text" maxlength="80" autocomplete="off" placeholder="Ej: Purina Colombia">
+        <label class="n-lbl" for="nuevo-notas">Notas</label>
+        <input class="n-campo" id="nuevo-notas" type="text" maxlength="300" autocomplete="off" placeholder="Talla, color, ingredientes…">
+      </div>
+      <p class="n-error" id="nuevo-error" role="alert"></p>
+    </div>
+    <div class="n-abajo">
+      <button class="btn btn-tinta" id="nuevo-siguiente" type="button"><span id="nuevo-siguiente-txt">Siguiente: precio y unidades</span> <i data-ico="flecha"></i></button>
+    </div>
+  </section>
+
+  <!-- ============ LISTO ============ -->
+  <section class="pantalla listo" id="nuevo-listo" aria-label="Producto mandado">
+    <div class="l-scroll">
+      <div class="l-ok" id="listo-icono"><i data-ico="check"></i></div>
+      <h1 class="t" id="listo-titulo">¡Ya está en el inventario!</h1>
+      <p class="l-sub" id="listo-sub">La caja lo recibió. Ya se puede vender y aparece en Inventario.</p>
+      <div class="papel l-papel">
+        <div class="l-prod"><div class="l-foto" id="listo-foto"></div><div><b id="listo-nombre"></b><small class="mono" id="listo-codigo"></small></div></div>
+        <div class="l-r"><span>Lo vendo a</span><span class="mono" id="listo-precio"></span></div>
+        <div class="l-r"><span>Me costó</span><span class="mono" id="listo-costo"></span></div>
+        <div class="l-r"><span>Unidades</span><span class="mono" id="listo-unidades"></span></div>
+        <div class="l-revisar"><i data-ico="ojo"></i><span>Queda marcado <b>"Del celular"</b> en Inventario hasta que una administradora lo mire en la caja.</span></div>
+      </div>
+      <div class="l-sinred" id="listo-sinred"><i data-ico="nube"></i><div><b>¿Sin internet?</b>Se guarda en el celular como "en espera" y entra solo cuando vuelva la conexión.</div></div>
+    </div>
+    <div class="l-abajo"><button class="btn l-btn" id="listo-seguir" type="button"><i data-ico="barras"></i> Seguir escaneando</button></div>
+  </section>
+  <input type="file" id="nuevo-foto-input" accept="image/*" hidden>
+
   <input type="file" id="gallery-input" accept="image/*" hidden>
   <div id="gallery-decoder" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

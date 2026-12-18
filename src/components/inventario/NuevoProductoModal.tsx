@@ -322,6 +322,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
         descripcion: descripcion.trim() || undefined,
         proveedor: proveedor.trim() || undefined,
         codigo_barras: codigoBarras.trim() || undefined,
+        por_revisar: undefined, // al guardarlo una administradora, ya quedó revisado
       });
     } else {
       addProducto({

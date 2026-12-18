@@ -7,9 +7,11 @@
  *
  * Mensajes:
  *   celular → caja: PING, SCAN {code, format, id}, LOOKUP {code, id}, SET_SUFFIX,
- *                   VENTAS {ventas: [{id, code, nombre, cantidad, precio, metodo, ts}]}
+ *                   VENTAS {ventas: [{id, code, nombre, cantidad, precio, metodo, ts}]},
+ *                   FORM_REQUEST, PRODUCTOS_NUEVOS {productos: [{id, code, nombre, categoria, unidad, costo, precio, unidades, minimo, proveedor, notas, foto?}]}
  *   caja → celular: PONG, SCAN_ACK {code, id, producto?}, LOOKUP_RESULT {code, id, producto?},
  *                   VENTAS_ACK {resultados: [{id, estado: registrada|espera|error, numero?, motivo?}]},
+ *                   FORM_DATA {categorias, unidades}, PRODUCTOS_ACK {resultados: [{id, estado: creado|existe|espera|error, nombre?, motivo?}]},
  *                   CONFIG_SYNC, PC_STATUS (relay: la caja se conectó o se apagó)
  *   producto: {nombre, precio, stock} | null (no existe) | ausente (la caja no sabe / versión vieja)
  */
@@ -33,8 +35,17 @@ const ICONOS = {
   galeria: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/>',
   flecha: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   cerrar: '<path d="M6 6l12 12M18 6L6 18"/>',
+  buscar: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  mas: '<path d="M12 5v14M5 12h14"/>',
+  menos: '<path d="M5 12h14"/>',
+  camara: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  candado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  sube: '<path d="M4 17l6-6 4 4 6-7"/><path d="M15 8h5v5"/>',
+  ojo: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  nube: '<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/>',
+  reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 };
-const TAM_ICONO = { barras: [40, 2.4], cerrar: [34, 2.4], borrar: [26, 1.8], atras: [20, 2.2], flecha: [20, 2.2] };
+const TAM_ICONO = { mas: [22, 2.4], menos: [18, 2.4], barras: [40, 2.4], cerrar: [34, 2.4], borrar: [26, 1.8], atras: [20, 2.2], flecha: [20, 2.2] };
 
 function svgIcono(nombre, tam, grosor) {
   const [t, g] = TAM_ICONO[nombre] || [22, 1.8];
@@ -202,6 +213,9 @@ function cuandoFue(ts) {
 function pedirLista() {
   if (typeof scannerEngine === 'undefined') return;
   scannerEngine.send({ type: 'CATALOG_REQUEST', version: listaPrecios.version });
+  // De paso: los tipos de producto de la caja y los productos nuevos que quedaron en espera
+  scannerEngine.send({ type: 'FORM_REQUEST' });
+  setTimeout(() => { if (typeof pasarProductos === 'function') pasarProductos(); }, 400);
 }
 
 // =============================================================
@@ -446,6 +460,10 @@ class ScannerEngine {
           listaPrecios.confirmar(data);
         } else if (data.type === 'VENTAS_ACK') {
           recibirVentasAck(data);
+        } else if (data.type === 'FORM_DATA') {
+          recibirFormulario(data);
+        } else if (data.type === 'PRODUCTOS_ACK') {
+          recibirProductosAck(data);
         } else if (data.type === 'SCAN_ACK') {
           recibirConfirmacion(data);
         } else if (data.type === 'LOOKUP_RESULT') {
@@ -605,6 +623,7 @@ function enviarCodigo(code, format) {
       abrirVender(item);
     } else if (listaPrecios.mapa.size) {
       aviso('No está en la lista guardada', 'no', 3200);
+      ofrecerNuevo(code);
     } else {
       aviso('Sin lista de precios: conecta una vez con la caja', 'espera', 3600);
     }
@@ -765,6 +784,7 @@ function recibirConfirmacion(data) {
     if (esUltimo) {
       aviso('Ese código no está en la caja', 'no', 3200);
       scannerEngine.playScannerBeep('mal');
+      ofrecerNuevo(item.code);
     }
   } else {
     item.estado = 'ok';
@@ -976,6 +996,8 @@ const is2DFormat = (format) => /qr|data_?matrix|aztec|maxicode/i.test(String(for
 // Todo lo que ve la cámara pasa por aquí
 function routeDetections(lista) {
   if (!lista || !lista.length) return;
+  // Mientras se agrega un producto la cámara solo sirve para la foto
+  if (pila.some((id) => id.startsWith('nuevo-'))) return;
   if (pairingMode) {
     const qr = lista.find((b) => is2DFormat(b.format));
     if (qr) handlePairingScan(qr.rawValue);
@@ -1215,6 +1237,7 @@ function pintarHistorial() {
     const v = x.estado === 'vendido' ? x.venta : null;
     const precio = x.producto && x.estado !== 'no' ? pesos(v ? v.precio * v.cantidad : x.producto.precio) : '';
     let otra = x.estado === 'ok' || x.estado === 'no' ? `<button class="otra" type="button" data-code="${escapar(x.code)}" data-format="${escapar(x.format)}">${x.estado === 'no' ? 'Mandar otra vez' : 'Otra vez'}</button>` : '';
+    if (x.estado === 'no') otra += `<button class="otra agregar" type="button" data-code="${escapar(x.code)}">Agregar</button>`;
     if (x.estado === 'consulta' && x.producto) otra = `<button class="otra compro" type="button" data-id="${escapar(x.id)}">Lo compró</button>`;
     if (v && v.estado !== 'registrada') otra = `<button class="otra quitar" type="button" data-id="${escapar(x.id)}">Quitar venta</button>`;
     const detalle = v
@@ -1229,6 +1252,11 @@ historyList.addEventListener('click', (e) => {
   if (!b) return;
   if (b.classList.contains('compro')) {
     abrirVender(historial.items.find((x) => x.id === b.dataset.id));
+    return;
+  }
+  if (b.classList.contains('agregar')) {
+    cerrar('view-history');
+    abrirFormularioNuevo(b.dataset.code, true);
     return;
   }
   if (b.classList.contains('quitar')) {
@@ -1278,6 +1306,9 @@ const BARRAS = { // [iconos oscuros arriba, iconos oscuros abajo, color]
   'host-modal': [true, true, '#fbfbf9'],
   'manual-modal': [true, true, '#fbfbf9'],
   'vender-modal': [false, true, '#0e1c2e'],
+  'nuevo-hoja': [false, true, '#0e1c2e'],
+  'nuevo-form': [true, true, '#fbfbf9'],
+  'nuevo-listo': [false, false, '#006a61'],
   onboarding: [true, true, '#fbcfe8'],
 };
 
@@ -1312,6 +1343,7 @@ function cerrar(id, desdeAtras = false) {
   pila.splice(i, 1);
   $(id).classList.remove('activa');
   if (id === 'manual-modal') $('input-manual-code').blur();
+  if (id === 'nuevo-form') soltarCamaraNuevo();
   if (id === 'vender-modal' && vendiendo) {
     vendiendo = null;
     pintarTodo();
@@ -1697,3 +1729,442 @@ setInterval(() => pintarTira(), 30000);
 setInterval(pedirLista, 5 * 60 * 1000);
 setInterval(pasarVentas, 30 * 1000);
 pintarLista();
+
+// =============================================================
+// AGREGAR PRODUCTOS NUEVOS DESDE EL CELULAR
+// Cuando un código no está en la caja se puede crear aquí mismo. Se guarda en
+// el celular y se manda a la caja (uno por uno); si no hay conexión queda
+// "en espera" y entra solo cuando el celular vuelva a hablar con la caja.
+// En la caja queda marcado "Del celular" para que una administradora lo mire.
+// =============================================================
+const CLAVE_NUEVOS = 'nuno_lector_productos_nuevos';
+const CLAVE_FORMULARIO = 'nuno_lector_formulario';
+const TIPOS_BASE = ['Alimento perro', 'Alimento gato', 'Snacks', 'Arena', 'Accesorios', 'Juguetes', 'Aseo'];
+const UNIDADES_BASE = ['unidad', 'bolsa', 'caja', 'frasco', 'paquete', 'kg'];
+const MAX_FOTO = 100 * 1024;
+
+const nuevos = {
+  items: [],
+  cargar() {
+    try {
+      const d = JSON.parse(localStorage.getItem(CLAVE_NUEVOS) || '[]');
+      this.items = Array.isArray(d) ? d.filter((x) => x && x.id && x.code).slice(0, 60) : [];
+    } catch (e) {
+      this.items = [];
+    }
+  },
+  guardar() {
+    // Los que ya entraron a la caja no necesitan la foto: así no se llena la memoria del celular
+    this.items.forEach((x) => { if (x.estado !== 'pendiente') delete x.foto; });
+    try { localStorage.setItem(CLAVE_NUEVOS, JSON.stringify(this.items.slice(0, 60))); } catch (e) {}
+  },
+  pendientes() {
+    return this.items.filter((x) => x.estado === 'pendiente');
+  },
+};
+nuevos.cargar();
+// Lo que quedó en espera también se encuentra al escanear con la caja apagada
+nuevos.pendientes().forEach((x) => listaPrecios.mapa.set(x.code.toLowerCase(), { nombre: x.nombre, precio: x.precio }));
+
+let formularioCaja = { categorias: [], unidades: [] };
+try {
+  const f = JSON.parse(localStorage.getItem(CLAVE_FORMULARIO) || 'null');
+  if (f && Array.isArray(f.categorias)) formularioCaja = { categorias: f.categorias, unidades: Array.isArray(f.unidades) ? f.unidades : [] };
+} catch (e) {}
+
+function recibirFormulario(d) {
+  const lista = (l) => (Array.isArray(l) ? l.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 40) : []);
+  formularioCaja = { categorias: lista(d.categorias), unidades: lista(d.unidades) };
+  try { localStorage.setItem(CLAVE_FORMULARIO, JSON.stringify(formularioCaja)); } catch (e) {}
+}
+
+const soloDigitos = (t) => String(t || '').replace(/\D/g, '');
+const conPuntos = (t) => soloDigitos(t).replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+// ---------- hoja "este código no está en la caja" ----------
+let codigoOfrecido = '';
+function ofrecerNuevo(code) {
+  // No interrumpe si ya hay otra pantalla abierta (por ejemplo, vendiendo)
+  if (!code || pila.length || pairingMode) return;
+  codigoOfrecido = code;
+  $('nuevo-hoja-codigo').textContent = code;
+  abrir('nuevo-hoja');
+}
+$('nuevo-hoja-si').addEventListener('click', () => {
+  cerrar('nuevo-hoja');
+  setTimeout(() => abrirFormularioNuevo(codigoOfrecido, true), 60);
+});
+$('nuevo-hoja-no').addEventListener('click', () => cerrar('nuevo-hoja'));
+$('nuevo-hoja-fondo').addEventListener('click', () => cerrar('nuevo-hoja'));
+
+// ---------- formulario de 2 pasos ----------
+let borrador = null;
+let pasoNuevo = 1;
+
+function opcionesTipo() {
+  const base = formularioCaja.categorias.length ? formularioCaja.categorias : TIPOS_BASE;
+  return borrador && borrador.tipo && !base.includes(borrador.tipo) ? [...base, borrador.tipo] : base;
+}
+function opcionesUnidad() {
+  return formularioCaja.unidades.length ? formularioCaja.unidades.slice(0, 12) : UNIDADES_BASE;
+}
+
+function pintarChips() {
+  const tipos = opcionesTipo();
+  $('nuevo-tipos').innerHTML =
+    tipos.map((t) => `<button type="button" role="radio" aria-checked="${borrador.tipo === t && !borrador.tipoOtro}" class="${borrador.tipo === t && !borrador.tipoOtro ? 'si' : ''}" data-tipo="${escapar(t)}">${escapar(t)}</button>`).join('') +
+    `<button type="button" role="radio" aria-checked="${borrador.tipoOtro}" class="${borrador.tipoOtro ? 'si' : ''}" data-tipo="__otro">+ Otro</button>`;
+  $('nuevo-tipo-otro').hidden = !borrador.tipoOtro;
+  $('nuevo-unidades').innerHTML = opcionesUnidad()
+    .map((u) => `<button type="button" role="radio" aria-checked="${borrador.unidad === u}" class="${borrador.unidad === u ? 'si' : ''}" data-unidad="${escapar(u)}">${escapar(u.charAt(0).toUpperCase() + u.slice(1))}</button>`)
+    .join('');
+}
+
+function pintarFoto() {
+  const img = $('nuevo-img');
+  const video = $('nuevo-video');
+  if (borrador.foto) {
+    img.src = borrador.foto;
+    img.hidden = false;
+    video.hidden = true;
+    $('nuevo-foto-ok').hidden = false;
+    $('nuevo-tomar-txt').textContent = 'Tomar otra foto';
+  } else {
+    img.hidden = true;
+    video.hidden = false;
+    $('nuevo-foto-ok').hidden = true;
+    $('nuevo-tomar-txt').textContent = 'Tomar foto';
+    if (cameraStream && video.srcObject !== cameraStream) {
+      video.srcObject = cameraStream;
+      video.play().catch(() => {});
+    }
+  }
+}
+
+function pintarGanancia() {
+  const costo = Number(soloDigitos($('nuevo-costo').value)) || 0;
+  const precio = Number(soloDigitos($('nuevo-precio').value)) || 0;
+  const caja = $('nuevo-gana');
+  caja.hidden = !(costo > 0 && precio > 0);
+  if (caja.hidden) return;
+  const gana = precio - costo;
+  caja.classList.toggle('pierde', gana < 0);
+  caja.querySelector('span').innerHTML = `${svgIcono('sube', 20, 2.2)} ${gana < 0 ? 'Pierdes por cada una' : 'Ganas por cada una'}`;
+  $('nuevo-gana-txt').textContent = `${pesos(Math.abs(gana))} · ${Math.round((gana / precio) * 100)}%`;
+}
+
+function pintarPaso() {
+  $('nuevo-paso-1').hidden = pasoNuevo !== 1;
+  $('nuevo-paso-2').hidden = pasoNuevo !== 2;
+  $('nuevo-paso-txt').textContent = `Paso ${pasoNuevo} de 2`;
+  $('nuevo-barra-2').classList.toggle('si', pasoNuevo === 2);
+  $('nuevo-siguiente').className = `btn ${pasoNuevo === 1 ? 'btn-tinta' : 'btn-verde'}`;
+  $('nuevo-siguiente').innerHTML = pasoNuevo === 1
+    ? `<span>Siguiente: precio y unidades</span> ${svgIcono('flecha')}`
+    : `${svgIcono('check', 22, 2.4)} <span>Mandar a la caja</span>`;
+  $('nuevo-error').textContent = '';
+  $('nuevo-scroll').scrollTop = 0;
+  if (pasoNuevo === 2) {
+    const tipo = borrador.tipoOtro ? $('nuevo-tipo-otro').value.trim() : borrador.tipo;
+    $('nuevo-resumen').textContent = `${$('nuevo-nombre').value.trim()} · ${tipo}`;
+    $('nuevo-unidades-n').textContent = borrador.unidades;
+    $('nuevo-minimo-n').textContent = borrador.minimo;
+    pintarGanancia();
+  }
+}
+
+function abrirFormularioNuevo(code, fijo) {
+  borrador = { id: nuevoId(), code: String(code || '').trim(), fijo: !!(fijo && code), tipo: '', tipoOtro: false, unidad: 'unidad', foto: '', unidades: 1, minimo: 2 };
+  pasoNuevo = 1;
+  ['nuevo-nombre', 'nuevo-tipo-otro', 'nuevo-codigo', 'nuevo-costo', 'nuevo-precio', 'nuevo-proveedor', 'nuevo-notas'].forEach((id) => {
+    $(id).value = '';
+    $(id).classList.remove('malo');
+  });
+  $('nuevo-codigo-fijo').hidden = !borrador.fijo;
+  $('nuevo-codigo').hidden = borrador.fijo;
+  $('nuevo-codigo-txt').textContent = borrador.code;
+  if (!borrador.fijo) $('nuevo-codigo').value = borrador.code;
+  pintarChips();
+  pintarFoto();
+  pintarPaso();
+  abrir('nuevo-form');
+  if (scannerEngine.ws && scannerEngine.ws.readyState === 1) scannerEngine.send({ type: 'FORM_REQUEST' });
+}
+
+function soltarCamaraNuevo() {
+  const video = $('nuevo-video');
+  try { video.pause(); } catch (e) {}
+  video.srcObject = null;
+}
+
+// Achica la foto (máx. 480 px, JPEG) para que viaje rápido y no llene la memoria
+function achicarFoto(fuente, ancho, alto) {
+  if (!ancho || !alto) return '';
+  const escala = Math.min(1, 480 / Math.max(ancho, alto));
+  const c = document.createElement('canvas');
+  c.width = Math.round(ancho * escala);
+  c.height = Math.round(alto * escala);
+  c.getContext('2d').drawImage(fuente, 0, 0, c.width, c.height);
+  let calidad = 0.75;
+  let url = c.toDataURL('image/jpeg', calidad);
+  while (url.length > MAX_FOTO && calidad > 0.3) {
+    calidad -= 0.1;
+    url = c.toDataURL('image/jpeg', calidad);
+  }
+  return url.length <= MAX_FOTO ? url : '';
+}
+
+$('nuevo-tomar').addEventListener('click', () => {
+  if (borrador.foto) {
+    borrador.foto = '';
+    pintarFoto();
+    return;
+  }
+  const v = $('nuevo-video').videoWidth ? $('nuevo-video') : videoElem;
+  if (!v || !v.videoWidth) {
+    mostrarToast('La cámara no está lista: usa "De la galería"', 2800);
+    return;
+  }
+  // Cuadrada, del centro (como se ve en el cuadro)
+  const lado = Math.min(v.videoWidth, v.videoHeight);
+  const c = document.createElement('canvas');
+  c.width = lado;
+  c.height = lado;
+  c.getContext('2d').drawImage(v, (v.videoWidth - lado) / 2, (v.videoHeight - lado) / 2, lado, lado, 0, 0, lado, lado);
+  const foto = achicarFoto(c, lado, lado);
+  if (!foto) return mostrarToast('No se pudo tomar la foto', 2400);
+  borrador.foto = foto;
+  vibrar(25);
+  pintarFoto();
+});
+$('nuevo-galeria').addEventListener('click', () => {
+  $('nuevo-foto-input').value = '';
+  $('nuevo-foto-input').click();
+});
+$('nuevo-foto-input').addEventListener('change', () => {
+  const file = $('nuevo-foto-input').files && $('nuevo-foto-input').files[0];
+  if (!file || !borrador) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const foto = achicarFoto(img, img.naturalWidth, img.naturalHeight);
+    URL.revokeObjectURL(url);
+    if (!foto) return mostrarToast('Esa foto no se pudo usar', 2400);
+    borrador.foto = foto;
+    pintarFoto();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    mostrarToast('Esa foto no se pudo abrir', 2400);
+  };
+  img.src = url;
+});
+
+$('nuevo-tipos').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.tipo === '__otro') {
+    borrador.tipoOtro = true;
+    borrador.tipo = '';
+    pintarChips();
+    $('nuevo-tipo-otro').focus();
+  } else {
+    borrador.tipoOtro = false;
+    borrador.tipo = b.dataset.tipo;
+    pintarChips();
+  }
+  $('nuevo-tipos').classList.remove('malo');
+  $('nuevo-error').textContent = '';
+});
+$('nuevo-unidades').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  borrador.unidad = b.dataset.unidad;
+  pintarChips();
+});
+['nuevo-costo', 'nuevo-precio'].forEach((id) => $(id).addEventListener('input', () => {
+  $(id).value = conPuntos($(id).value).slice(0, 13);
+  $(id).closest('.n-campo').classList.remove('malo');
+  $('nuevo-error').textContent = '';
+  pintarGanancia();
+}));
+['nuevo-nombre', 'nuevo-codigo', 'nuevo-tipo-otro'].forEach((id) => $(id).addEventListener('input', () => {
+  $(id).classList.remove('malo');
+  $('nuevo-error').textContent = '';
+}));
+document.querySelectorAll('#nuevo-paso-2 .n-cont').forEach((caja) => caja.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const k = caja.dataset.cont;
+  borrador[k] = Math.max(0, Math.min(9999, borrador[k] + Number(b.dataset.d)));
+  $(`nuevo-${k}-n`).textContent = borrador[k];
+  vibrar(10);
+}));
+
+function fallo(id, texto) {
+  $('nuevo-error').textContent = texto;
+  if (id) {
+    const el = $(id);
+    (el.classList.contains('n-chips') || el.tagName === 'INPUT' && !el.closest('.n-plata') ? el : el.closest('.n-campo') || el).classList.add('malo');
+    if (el.focus && el.tagName === 'INPUT') el.focus();
+  }
+  vibrar([15, 30, 15]);
+  return false;
+}
+
+function revisarPaso1() {
+  if (!$('nuevo-nombre').value.trim()) return fallo('nuevo-nombre', 'Escribe el nombre del producto.');
+  if (borrador.tipoOtro ? !$('nuevo-tipo-otro').value.trim() : !borrador.tipo) return fallo(borrador.tipoOtro ? 'nuevo-tipo-otro' : 'nuevo-tipos', 'Elige de qué tipo es.');
+  if (!borrador.fijo) {
+    borrador.code = $('nuevo-codigo').value.trim();
+    if (!borrador.code) return fallo('nuevo-codigo', 'Falta el código de barras.');
+  }
+  return true;
+}
+
+$('nuevo-siguiente').addEventListener('click', () => {
+  if (pasoNuevo === 1) {
+    if (!revisarPaso1()) return;
+    pasoNuevo = 2;
+    pintarPaso();
+    return;
+  }
+  const precio = Number(soloDigitos($('nuevo-precio').value)) || 0;
+  if (!precio) return fallo('nuevo-precio', 'Escribe a cuánto lo vendes.');
+  mandarNuevo({
+    id: borrador.id,
+    code: borrador.code,
+    nombre: $('nuevo-nombre').value.trim().slice(0, 80),
+    categoria: (borrador.tipoOtro ? $('nuevo-tipo-otro').value.trim() : borrador.tipo).slice(0, 40),
+    unidad: borrador.unidad,
+    costo: Number(soloDigitos($('nuevo-costo').value)) || 0,
+    precio,
+    unidades: borrador.unidades,
+    minimo: borrador.minimo,
+    proveedor: $('nuevo-proveedor').value.trim().slice(0, 80),
+    notas: $('nuevo-notas').value.trim().slice(0, 300),
+    foto: borrador.foto || '',
+    ts: Date.now(),
+    estado: 'pendiente',
+  });
+});
+$('nuevo-atras').addEventListener('click', () => {
+  if (pasoNuevo === 2) {
+    pasoNuevo = 1;
+    pintarPaso();
+  } else cerrar('nuevo-form');
+});
+
+// ---------- mandar y "listo" ----------
+let listoDe = null; // el producto que se está mostrando en la pantalla verde
+let productosEnCamino = null;
+
+function mandarNuevo(item) {
+  nuevos.items.unshift(item);
+  nuevos.guardar();
+  listaPrecios.mapa.set(item.code.toLowerCase(), { nombre: item.nombre, precio: item.precio });
+  // El código ahora ya tiene nombre en la lista de lo escaneado
+  historial.items.forEach((x) => {
+    if (x.code === item.code && x.estado === 'no') {
+      x.producto = { nombre: item.nombre, precio: item.precio };
+      x.estado = 'ok';
+    }
+  });
+  historial.guardar();
+  pintarTodo();
+  cerrar('nuevo-form');
+  listoDe = item;
+  item.enviando = scannerEngine.ws && scannerEngine.ws.readyState === 1;
+  pintarListo();
+  setTimeout(() => abrir('nuevo-listo'), 80);
+  pasarProductos();
+}
+
+function pintarListo() {
+  const x = listoDe;
+  if (!x) return;
+  const estado = x.estado === 'pendiente' ? (x.enviando ? 'enviando' : 'espera') : x.estado;
+  const textos = {
+    enviando: ['Mandando a la caja…', 'Un momento: la caja lo está guardando.', 'reloj', 'espera'],
+    espera: ['Quedó guardado en el celular', 'No hay conexión con la caja. Entra solo al inventario cuando el celular se vuelva a conectar.', 'reloj', 'espera'],
+    creado: ['¡Ya está en el inventario!', 'La caja lo recibió. Ya se puede vender y aparece en Inventario.', 'check', ''],
+    existe: ['Ese código ya estaba en la caja', `Es "${x.nombreCaja || x.nombre}". No se creó otro.${x.motivo ? ' ' + x.motivo + '.' : ''}`, 'check', 'existe'],
+    error: ['No se pudo agregar', x.motivo || 'La caja no lo aceptó. Revisa los datos e inténtalo otra vez.', 'cerrar', 'existe'],
+  }[estado];
+  $('listo-titulo').textContent = textos[0];
+  $('listo-sub').textContent = textos[1];
+  $('listo-icono').className = `l-ok ${textos[3]}`;
+  $('listo-icono').innerHTML = svgIcono(textos[2], 40, 2.6);
+  $('listo-nombre').textContent = x.nombre;
+  $('listo-codigo').textContent = `${x.code} · ${x.categoria}`;
+  $('listo-precio').textContent = pesos(x.precio);
+  $('listo-costo').textContent = x.costo ? pesos(x.costo) : '—';
+  $('listo-unidades').textContent = `${x.unidades} und.`;
+  $('listo-foto').style.backgroundImage = x.foto ? `url("${x.foto}")` : '';
+  document.querySelector('.l-revisar').hidden = estado === 'existe' || estado === 'error';
+  $('listo-sinred').hidden = estado === 'existe' || estado === 'error' || estado === 'espera';
+}
+$('listo-seguir').addEventListener('click', () => {
+  listoDe = null;
+  cerrar('nuevo-listo');
+});
+
+function pasarProductos() {
+  if (productosEnCamino) return;
+  const lista = nuevos.pendientes();
+  if (!lista.length) return;
+  const x = lista[lista.length - 1]; // el más viejo primero
+  const ok = scannerEngine.send({
+    type: 'PRODUCTOS_NUEVOS',
+    productos: [{
+      id: x.id, code: x.code, nombre: x.nombre, categoria: x.categoria, unidad: x.unidad, costo: x.costo, precio: x.precio,
+      unidades: x.unidades, minimo: x.minimo, proveedor: x.proveedor, notas: x.notas, ts: x.ts, ...(x.foto ? { foto: x.foto } : {}),
+    }],
+  });
+  if (!ok) {
+    if (listoDe && listoDe.enviando) {
+      listoDe.enviando = false;
+      pintarListo();
+    }
+    return;
+  }
+  productosEnCamino = setTimeout(() => {
+    productosEnCamino = null;
+    if (listoDe && listoDe.estado === 'pendiente') {
+      listoDe.enviando = false;
+      pintarListo();
+    }
+  }, 10000);
+}
+
+function recibirProductosAck(data) {
+  clearTimeout(productosEnCamino);
+  productosEnCamino = null;
+  let entraron = 0;
+  (Array.isArray(data.resultados) ? data.resultados : []).forEach((r) => {
+    const x = nuevos.items.find((i) => i.id === r.id);
+    if (!x || x.estado !== 'pendiente') return;
+    if (r.estado === 'creado' || r.estado === 'existe' || r.estado === 'error') {
+      x.estado = r.estado;
+      x.motivo = r.motivo || '';
+      if (r.nombre) x.nombreCaja = r.nombre;
+      if (r.estado === 'creado') entraron++;
+      if (r.estado === 'existe' && r.nombre) listaPrecios.mapa.delete(x.code.toLowerCase()); // la lista de la caja trae el nombre bueno
+    } else {
+      x.enviando = false;
+      x.motivo = r.motivo || '';
+    }
+    if (listoDe && listoDe.id === x.id) {
+      listoDe.estado = x.estado;
+      listoDe.motivo = x.motivo;
+      listoDe.nombreCaja = x.nombreCaja;
+      listoDe.enviando = false;
+      pintarListo();
+    }
+  });
+  nuevos.guardar();
+  if (entraron && !pila.includes('nuevo-listo')) mostrarToast(entraron === 1 ? 'Un producto nuevo entró a la caja' : `${entraron} productos nuevos entraron a la caja`, 3000);
+  if (entraron) pedirLista();
+  else if (nuevos.pendientes().length) setTimeout(pasarProductos, 500);
+}
+setInterval(pasarProductos, 30 * 1000);

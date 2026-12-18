@@ -50,7 +50,7 @@ function limpiarCodigo(valor) {
   return String(valor ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CODIGO);
 }
 
-function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, registrarVentas, relayUrl, puerto = PUERTO, carpetaViejo }) {
+function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, registrarVentas, pedirFormulario, registrarProductos, relayUrl, puerto = PUERTO, carpetaViejo }) {
   fs.mkdirSync(carpeta, { recursive: true });
   const archivoConfig = path.join(carpeta, 'lector.json');
 
@@ -235,6 +235,93 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
         );
     });
 
+  // Productos nuevos que se crearon en el celular. Uno por mensaje (pueden traer foto).
+  // La caja contesta: creado, existe (ese código ya está), espera (no contestó) o error.
+  const MAX_FOTO = 120 * 1024; // la foto llega achicada (JPEG ~30 KB)
+  const plata = (n) => {
+    const v = Math.round(Number(n));
+    return Number.isFinite(v) && v >= 0 && v <= 100000000 ? v : null;
+  };
+  const texto = (t, max) => String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  const limpiarProductos = (lista) =>
+    (Array.isArray(lista) ? lista : [])
+      .slice(0, 5)
+      .map((p) => {
+        if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id) return null;
+        const code = limpiarCodigo(p.code);
+        const nombre = texto(p.nombre, 80);
+        const precio = plata(p.precio);
+        if (!code || !nombre || !precio) return null;
+        const foto = typeof p.foto === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.foto) && p.foto.length <= MAX_FOTO ? p.foto : undefined;
+        const unidades = Math.round(Number(p.unidades));
+        const minimo = Math.round(Number(p.minimo));
+        return {
+          id: p.id.slice(0, 40),
+          code,
+          nombre,
+          categoria: texto(p.categoria, 40) || 'General',
+          unidad: texto(p.unidad, 30).toLowerCase() || 'unidad',
+          costo: plata(p.costo) ?? 0,
+          precio,
+          unidades: unidades >= 0 && unidades <= 99999 ? unidades : 0,
+          minimo: minimo >= 0 && minimo <= 9999 ? minimo : 2,
+          proveedor: texto(p.proveedor, 80),
+          notas: texto(p.notas, 300),
+          ...(foto ? { foto } : {}),
+          ts: Number.isFinite(Number(p.ts)) ? Number(p.ts) : Date.now(),
+        };
+      })
+      .filter(Boolean);
+  const pasarProductos = (lista) =>
+    new Promise((listo) => {
+      const esperar = (motivo) => lista.map((p) => ({ id: p.id, estado: 'espera', motivo }));
+      if (!lista.length) return listo([]);
+      if (typeof registrarProductos !== 'function') return listo(esperar('La caja no contestó'));
+      const reloj = setTimeout(() => listo(esperar('La caja no contestó')), 8000);
+      Promise.resolve()
+        .then(() => registrarProductos(lista))
+        .then(
+          (r) => {
+            clearTimeout(reloj);
+            if (!Array.isArray(r)) return listo(esperar('La caja no contestó'));
+            listo(
+              r
+                .filter((x) => x && typeof x.id === 'string')
+                .map((x) => ({
+                  id: x.id.slice(0, 40),
+                  estado: ['creado', 'existe', 'espera', 'error'].includes(x.estado) ? x.estado : 'espera',
+                  ...(x.nombre ? { nombre: String(x.nombre).slice(0, 80) } : {}),
+                  ...(x.motivo ? { motivo: String(x.motivo).slice(0, 120) } : {}),
+                })),
+            );
+          },
+          () => {
+            clearTimeout(reloj);
+            listo(esperar('La caja no contestó'));
+          },
+        );
+    });
+  // Tipos (categorías) y presentaciones de la caja, para los botones del formulario del celular
+  const formulario = () =>
+    new Promise((listo) => {
+      if (typeof pedirFormulario !== 'function') return listo(undefined);
+      const reloj = setTimeout(() => listo(undefined), 2000);
+      Promise.resolve()
+        .then(() => pedirFormulario())
+        .then(
+          (f) => {
+            clearTimeout(reloj);
+            if (!f || typeof f !== 'object') return listo(undefined);
+            const lista = (l, max) => [...new Set((Array.isArray(l) ? l : []).map((x) => texto(x, max)).filter(Boolean))].slice(0, 40);
+            listo({ categorias: lista(f.categorias, 40), unidades: lista(f.unidades, 30) });
+          },
+          () => {
+            clearTimeout(reloj);
+            listo(undefined);
+          },
+        );
+    });
+
   const recibir = (data, origen, responder) => {
     if (!data || typeof data !== 'object') return;
     if (data.type === 'PING') {
@@ -265,6 +352,16 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     } else if (data.type === 'VENTAS') {
       const lista = limpiarVentas(data.ventas);
       pasarVentas(lista).then((resultados) => responder({ type: 'VENTAS_ACK', resultados }));
+    } else if (data.type === 'PRODUCTOS_NUEVOS') {
+      const lista = limpiarProductos(data.productos);
+      const malos = (Array.isArray(data.productos) ? data.productos : [])
+        .filter((p) => p && typeof p.id === 'string' && !lista.some((x) => x.id === p.id.slice(0, 40)))
+        .map((p) => ({ id: p.id.slice(0, 40), estado: 'error', motivo: 'Faltan datos: código, nombre o precio' }));
+      pasarProductos(lista).then((resultados) => responder({ type: 'PRODUCTOS_ACK', resultados: [...resultados, ...malos] }));
+    } else if (data.type === 'FORM_REQUEST') {
+      formulario().then((f) => {
+        if (f) responder({ type: 'FORM_DATA', ...f });
+      });
     } else if (data.type === 'CATALOG_REQUEST') {
       mandarCatalogo(typeof data.version === 'string' ? data.version.slice(0, 40) : '', responder);
     } else if (data.type === 'SET_SUFFIX') {
@@ -343,7 +440,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
         return resolver(false);
       }
       const s = https.createServer(llaves, enviarArchivo);
-      const w = new WebSocketServer({ server: s, path: '/ws', maxPayload: 16 * 1024 });
+      const w = new WebSocketServer({ server: s, path: '/ws', maxPayload: 160 * 1024 }); // un producto nuevo puede traer su foto
       w.on('error', () => {}); // el error del puerto ya lo atiende s.once('error')
       w.on('connection', (socket, req) => {
         const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
@@ -429,7 +526,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     const inicio = Date.now();
     let ultimoMensaje = Date.now();
     let latido = null;
-    const ws = new WebSocket(url, { headers: { 'X-Nuno-Secret': secreto() }, handshakeTimeout: 15000, maxPayload: 64 * 1024 });
+    const ws = new WebSocket(url, { headers: { 'X-Nuno-Secret': secreto() }, handshakeTimeout: 15000, maxPayload: 160 * 1024 });
     relaySocket = ws;
     const enviar = (to, data) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ to, data }));
@@ -656,6 +753,14 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     const lista = await preguntar('lector:catalogo', {}, 2500);
     return Array.isArray(lista) ? lista : undefined;
   };
+  const pedirFormulario = async () => {
+    const f = await preguntar('lector:formulario', {}, 1800);
+    return f && typeof f === 'object' ? f : undefined;
+  };
+  const registrarProductos = async (productos) => {
+    const r = await preguntar('lector:productos', { productos }, 7000);
+    return Array.isArray(r) ? r : undefined;
+  };
   const registrarVentas = async (ventas) => {
     const r = await preguntar('lector:ventas', { ventas }, 7000);
     return Array.isArray(r) ? r : undefined;
@@ -664,12 +769,14 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     const listo = r && esperando.get(r.id);
     if (!listo) return;
     esperando.delete(r.id);
-    listo('resultados' in r ? r.resultados : 'catalogo' in r ? r.catalogo : r.producto);
+    listo('resultados' in r ? r.resultados : 'catalogo' in r ? r.catalogo : 'formulario' in r ? r.formulario : r.producto);
   });
   const lector = crearLector({
     buscarProducto,
     pedirCatalogo,
     registrarVentas,
+    pedirFormulario,
+    registrarProductos,
     carpeta,
     carpetaWeb,
     carpetaViejo: process.env.APPDATA ? path.join(process.env.APPDATA, 'NUNO-Lector') : undefined,

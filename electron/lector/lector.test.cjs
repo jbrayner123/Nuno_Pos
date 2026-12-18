@@ -252,3 +252,53 @@ test('ventas hechas sin luz: se limpian, la caja contesta por cada una y sin caj
   ws.close();
   await lector.apagar();
 });
+
+test('productos nuevos desde el celular: se limpian, la caja contesta por cada uno, y llegan tipos y presentaciones', async () => {
+  const recibidos = [];
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18446,
+    relayUrl: '',
+    pedirFormulario: () => ({ categorias: ['Snacks', 'Accesorios', 'Snacks', ''], unidades: ['unidad', 'bolsa'] }),
+    registrarProductos: (lista) => {
+      recibidos.push(...lista);
+      return lista.map((p) => (p.code === '770000' ? { id: p.id, estado: 'existe', nombre: 'Galletas' } : { id: p.id, estado: 'creado', nombre: p.nombre }));
+    },
+  });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18446/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', (m) => r.push(JSON.parse(m.toString())));
+  await new Promise((ok) => ws.on('open', ok));
+
+  ws.send(JSON.stringify({ type: 'FORM_REQUEST' }));
+  await esperar(() => r.some((x) => x.type === 'FORM_DATA'));
+  assert.deepStrictEqual(r.find((x) => x.type === 'FORM_DATA'), { type: 'FORM_DATA', categorias: ['Snacks', 'Accesorios'], unidades: ['unidad', 'bolsa'] });
+
+  // Una foto pequeña (JPEG) pasa; un "data:" raro no
+  const foto = 'data:image/jpeg;base64,' + Buffer.alloc(30 * 1024, 7).toString('base64');
+  ws.send(JSON.stringify({
+    type: 'PRODUCTOS_NUEVOS',
+    productos: [
+      { id: 'p1', code: ' 7707123456789\n', nombre: '  Pechera talla M ', categoria: 'Accesorios', unidad: 'Unidad', costo: 21000, precio: 35000, unidades: 8, minimo: 2, proveedor: 'Pets', notas: 'azul', foto },
+      { id: 'p2', code: '770000', nombre: 'Galletas', precio: 8500, foto: 'data:text/html;base64,PHNjcmlwdD4=' },
+      { id: 'p3', code: '1', nombre: 'Sin precio', precio: 0 },
+    ],
+  }));
+  await esperar(() => r.some((x) => x.type === 'PRODUCTOS_ACK'));
+  const p1 = recibidos[0];
+  assert.deepStrictEqual(
+    [p1.code, p1.nombre, p1.categoria, p1.unidad, p1.costo, p1.precio, p1.unidades, p1.minimo, p1.proveedor, p1.notas, p1.foto === foto],
+    ['7707123456789', 'Pechera talla M', 'Accesorios', 'unidad', 21000, 35000, 8, 2, 'Pets', 'azul', true],
+  );
+  assert.strictEqual(recibidos[1].foto, undefined);
+  assert.strictEqual(recibidos[1].categoria, 'General');
+  assert.deepStrictEqual(r.find((x) => x.type === 'PRODUCTOS_ACK').resultados, [
+    { id: 'p1', estado: 'creado', nombre: 'Pechera talla M' },
+    { id: 'p2', estado: 'existe', nombre: 'Galletas' },
+    { id: 'p3', estado: 'error', motivo: 'Faltan datos: código, nombre o precio' },
+  ]);
+  ws.close();
+  await lector.apagar();
+});

@@ -109,6 +109,34 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('lector:ventas', handler);
       return () => ipcRenderer.removeListener('lector:ventas', handler);
     },
+    // Productos nuevos creados en el celular: (lista) => [{id, estado, nombre?, motivo?}]
+    onProductos: (registrar) => {
+      const handler = async (_event, pedido) => {
+        let resultados;
+        try {
+          resultados = await registrar(Array.isArray(pedido?.productos) ? pedido.productos : []);
+        } catch {
+          resultados = undefined;
+        }
+        ipcRenderer.send('lector:respuesta', { id: pedido?.id, resultados });
+      };
+      ipcRenderer.on('lector:productos', handler);
+      return () => ipcRenderer.removeListener('lector:productos', handler);
+    },
+    // Tipos y presentaciones para el formulario del celular: () => {categorias, unidades}
+    onFormulario: (dar) => {
+      const handler = async (_event, pedido) => {
+        let formulario;
+        try {
+          formulario = await dar();
+        } catch {
+          formulario = undefined;
+        }
+        ipcRenderer.send('lector:respuesta', { id: pedido?.id, formulario });
+      };
+      ipcRenderer.on('lector:formulario', handler);
+      return () => ipcRenderer.removeListener('lector:formulario', handler);
+    },
   },
   voz: {
     estado: () => ipcRenderer.invoke('voz:estado'),
