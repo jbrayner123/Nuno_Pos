@@ -11,6 +11,7 @@ import { NeoDatePicker } from '../common/NeoDatePicker';
 import { hoyLocal as hoyTexto } from '../../utils/cuadre';
 import { avisar, confirmar } from '../../utils/dialogos';
 import { NuevoCliente } from './NuevoCliente';
+import { Aviso, Segmentos, Titulo, Ventana, botonChico, botonPrincipal, botonSuave, campo, etiqueta } from '../common/formulario';
 import { actualizarClientesBanos } from './usarClientesBanos';
 
 export const ClientesView: React.FC = () => {
@@ -85,7 +86,7 @@ export const ClientesView: React.FC = () => {
   const [editingCliente, setEditingCliente] = useState<Cliente | null>(null);
   const [formNombre, setFormNombre] = useState('');
   const [formTelefono, setFormTelefono] = useState('');
-  const [formEmail, setFormEmail] = useState('');
+  const [errorCliente, setErrorCliente] = useState('');
   const [formNotas, setFormNotas] = useState('');
   const [clientPets, setClientPets] = useState<FormMascota[]>([]);
   const [deletedPetIds, setDeletedPetIds] = useState<string[]>([]);
@@ -123,7 +124,7 @@ export const ClientesView: React.FC = () => {
     setEditingCliente(c);
     setFormNombre(c.nombre_completo);
     setFormTelefono(c.telefono.replace('+57 ', ''));
-    setFormEmail(c.email || '');
+    setErrorCliente('');
     setFormNotas(c.notas || '');
     setDeletedPetIds([]);
 
@@ -199,14 +200,15 @@ export const ClientesView: React.FC = () => {
 
   const handleSaveClient = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formNombre.trim() || !formTelefono.trim()) return;
+    setErrorCliente('');
+    if (!formNombre.trim()) return setErrorCliente('Escribe el nombre del cliente.');
+    if (formTelefono.replace(/\D/g, '').slice(-10).length !== 10) return setErrorCliente('El celular debe tener 10 números (ej: 300 123 4567).');
 
     if (editingCliente) {
       // 1. Update client personal info
       updateCliente(editingCliente.id, {
         nombre_completo: formNombre.trim(),
-        telefono: formatTelefono(formTelefono.trim()),
-        email: formEmail.trim() || undefined,
+        telefono: formatTelefono(formTelefono.replace(/\D/g, '').slice(-10)),
         notas: formNotas.trim() || undefined,
       });
 
@@ -238,8 +240,7 @@ export const ClientesView: React.FC = () => {
         setSelectedCliente({
           ...selectedCliente,
           nombre_completo: formNombre.trim(),
-          telefono: formatTelefono(formTelefono.trim()),
-          email: formEmail.trim() || undefined,
+          telefono: formatTelefono(formTelefono.replace(/\D/g, '').slice(-10)),
           notas: formNotas.trim() || undefined,
         });
       }
@@ -254,7 +255,6 @@ export const ClientesView: React.FC = () => {
       const nuevo = addCliente({
         nombre_completo: formNombre.trim(),
         telefono: formatTelefono(formTelefono.trim()),
-        email: formEmail.trim() || undefined,
         notas: formNotas.trim() || undefined,
       });
 
@@ -623,19 +623,18 @@ export const ClientesView: React.FC = () => {
                           <span className="material-symbols-outlined text-sm">call</span>
                           {selectedCliente.telefono}
                         </span>
-                        <span className="flex items-center gap-1">
-                          <span className="material-symbols-outlined text-sm">mail</span>
-                          {selectedCliente.email || 'Sin correo'}
-                        </span>
+                        {selectedCliente.notas && (
+                          <span className="flex items-center gap-1">
+                            <span className="material-symbols-outlined text-sm">location_on</span>
+                            {selectedCliente.notas}
+                          </span>
+                        )}
                       </div>
                     ) : (
                       <span className="flex items-center gap-1 mt-1 text-xs text-gray-500">
                         <span className="material-symbols-outlined text-sm">lock</span>
                         Teléfono oculto
                       </span>
-                    )}
-                    {isAdmin && selectedCliente.notas && (
-                      <p className="text-xs text-[#1c1c1e]/70 mt-1.5 italic">"{selectedCliente.notas}"</p>
                     )}
                   </div>
                   <div className="flex gap-1 shrink-0">
@@ -934,333 +933,75 @@ export const ClientesView: React.FC = () => {
         }
       />
 
-      {/* CREATE / EDIT CLIENT MODAL (CLI-02) */}
-      {isClientModalOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsClientModalOpen(false);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/60 backdrop-blur-sm p-4 overflow-y-auto cursor-pointer"
-        >
-          <div className="w-full max-w-2xl bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl overflow-hidden flex flex-col my-auto max-h-[92vh] cursor-default">
-            {/* Modal Header */}
-            <div
-              className={`border-b-[3px] border-[#1c1c1e] p-4 flex justify-between items-center ${
-                editingCliente ? 'bg-[#dcdaf2]' : 'bg-[#a6dcd4]'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-white border-2 border-[#1c1c1e] neo-shadow-sm flex items-center justify-center text-[#1c1c1e] shrink-0">
-                  <span className="material-symbols-outlined text-2xl">
-                    {editingCliente ? 'manage_accounts' : 'person_add'}
-                  </span>
-                </div>
-                <div>
-                  <h3 className="font-display font-black text-base uppercase text-[#1c1c1e] tracking-tight">
-                    {editingCliente
-                      ? `Editar Perfil: ${editingCliente.nombre_completo}`
-                      : 'Nuevo cliente'}
-                  </h3>
-                  <p className="font-mono text-[11px] text-[#1c1c1e]/80">
-                    {editingCliente
-                      ? 'Cambia sus datos y sus mascotas'
-                      : 'Sus datos y sus mascotas, todo de una vez'}
-                  </p>
+      {/* Editar cliente: datos y mascotas */}
+      {isClientModalOpen && editingCliente && (
+        <Ventana titulo="Editar cliente" subtitulo={editingCliente.nombre_completo} icono="manage_accounts" onCerrar={() => setIsClientModalOpen(false)} ancho="max-w-2xl">
+          <form onSubmit={handleSaveClient} className="flex flex-col gap-5" noValidate>
+            {errorCliente && <Aviso tipo="error">{errorCliente}</Aviso>}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="ec-nombre" className={etiqueta}>Nombre y apellido</label>
+                <input id="ec-nombre" value={formNombre} onChange={(e) => setFormNombre(e.target.value)} placeholder="Ej: Laura Gómez" className={campo} data-scanner-ignore="true" />
+              </div>
+              <div>
+                <label htmlFor="ec-telefono" className={etiqueta}>Celular</label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-gray-400">+57</span>
+                  <input
+                    id="ec-telefono"
+                    inputMode="numeric"
+                    value={formTelefono.replace(/\D/g, '').slice(-10).replace(/^(\d{3})(\d{0,3})(\d{0,4}).*/, (_, a, b, c) => [a, b, c].filter(Boolean).join(' '))}
+                    onChange={(e) => setFormTelefono(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    placeholder="300 123 4567"
+                    className={`${campo} pl-12 font-mono`}
+                    data-scanner-ignore="true"
+                  />
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsClientModalOpen(false)}
-                className="w-8 h-8 flex items-center justify-center bg-white hover:bg-[#ffdad6] text-[#d9534f] border-2 border-[#1c1c1e] neo-shadow-sm font-bold cursor-pointer transition-colors shrink-0"
-                title="Cerrar ventana"
-              >
-                ✕
-              </button>
+              <div className="sm:col-span-2">
+                <label htmlFor="ec-direccion" className={etiqueta}>Dirección <span className="font-normal text-gray-400">(opcional)</span></label>
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-gray-400">location_on</span>
+                  <input id="ec-direccion" value={formNotas} onChange={(e) => setFormNotas(e.target.value)} placeholder="Ej: Carrera 112 #44-21, barrio…" className={`${campo} pl-11`} data-scanner-ignore="true" />
+                </div>
+              </div>
             </div>
 
-            {/* Modal Form Body */}
-            <form onSubmit={handleSaveClient} className="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto">
-              {/* SECTION 1: DATOS PERSONALES */}
-              <div className="p-4 bg-white border-2 border-[#1c1c1e] shadow-[2px_2px_0px_#1c1c1e] flex flex-col gap-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-[#1c1c1e]/20 text-[#1c1c1e]">
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 bg-[#1c1c1e] text-white flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-sm">person</span>
-                    </div>
-                    <span className="font-headline font-black text-xs uppercase tracking-wide">
-                      1. Datos del dueño
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-gray-500 bg-[#f2f3f8] px-2 py-0.5 border border-[#1c1c1e]/30">
-                    Básico
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="font-mono font-black text-[11px] text-[#1c1c1e] uppercase flex items-center gap-1">
-                        <span>Nombre Completo</span>
-                        <span className="text-[#d9534f]">*</span>
-                      </label>
-                      <span className="text-[9px] font-mono text-[#d9534f] font-bold uppercase">Requerido</span>
-                    </div>
-                    <div className="flex h-11">
-                      <span className="bg-[#f2f3f8] border-2 border-r-0 border-[#1c1c1e] px-3 flex items-center justify-center text-[#1c1c1e] shrink-0" title="Nombre del Dueño">
-                        <span className="material-symbols-outlined text-base text-[#2f7d7d]">badge</span>
-                      </span>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Ej. Carolina Gómez"
-                        value={formNombre}
-                        onChange={(e) => setFormNombre(e.target.value)}
-                        className="h-11 w-full px-3 bg-white border-2 border-[#1c1c1e] text-xs font-semibold text-[#1c1c1e] placeholder:text-gray-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#489898] transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="font-mono font-black text-[11px] text-[#1c1c1e] uppercase flex items-center gap-1">
-                        <span>Celular</span>
-                        <span className="text-[#d9534f]">*</span>
-                      </label>
-                      <span className="text-[9px] font-mono text-[#d9534f] font-bold uppercase">Requerido</span>
-                    </div>
-                    <div className="flex h-11">
-                      <span className="bg-[#e7eeff] border-2 border-r-0 border-[#1c1c1e] px-3 font-mono font-bold text-xs flex items-center gap-1.5 text-[#1c1c1e] shrink-0" title="Prefijo Colombia (+57)">
-                        <span className="material-symbols-outlined text-base text-[#2f7d7d]">call</span>
-                        <span>+57</span>
-                      </span>
-                      <input
-                        type="tel"
-                        required
-                        placeholder="300 123 4567"
-                        value={formTelefono}
-                        onChange={(e) => setFormTelefono(e.target.value)}
-                        className="h-11 w-full px-3 bg-white border-2 border-[#1c1c1e] font-mono text-xs font-bold text-[#1c1c1e] placeholder:text-gray-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#489898] transition-all"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="font-mono font-bold text-[11px] text-[#1c1c1e] uppercase">
-                        Correo Electrónico
-                      </label>
-                      <span className="text-[9px] font-mono text-gray-500 uppercase">Opcional</span>
-                    </div>
-                    <div className="flex h-11">
-                      <span className="bg-[#f2f3f8] border-2 border-r-0 border-[#1c1c1e] px-3 flex items-center justify-center text-[#1c1c1e] shrink-0" title="Correo Electrónico">
-                        <span className="material-symbols-outlined text-base text-[#2f7d7d]">mail</span>
-                      </span>
-                      <input
-                        type="email"
-                        placeholder="cliente@ejemplo.com"
-                        value={formEmail}
-                        onChange={(e) => setFormEmail(e.target.value)}
-                        className="h-11 w-full px-3 bg-white border-2 border-[#1c1c1e] text-xs font-mono text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#489898] transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="font-mono font-bold text-[11px] text-[#1c1c1e] uppercase">
-                        Notas / Dirección
-                      </label>
-                      <span className="text-[9px] font-mono text-gray-500 uppercase">Opcional</span>
-                    </div>
-                    <div className="flex h-11">
-                      <span className="bg-[#f2f3f8] border-2 border-r-0 border-[#1c1c1e] px-3 flex items-center justify-center text-[#1c1c1e] shrink-0" title="Dirección o Notas">
-                        <span className="material-symbols-outlined text-base text-[#2f7d7d]">location_on</span>
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="Dirección, referencias, preferencias..."
-                        value={formNotas}
-                        onChange={(e) => setFormNotas(e.target.value)}
-                        className="h-11 w-full px-3 bg-white border-2 border-[#1c1c1e] text-xs text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#489898] transition-all"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION 2: MASCOTAS DEL CLIENTE */}
-              <div className="p-3.5 bg-[#a6dcd4]/15 border-2 border-[#1c1c1e] flex flex-col gap-3">
-                <div className="flex items-center justify-between pb-2 border-b border-[#1c1c1e]/20">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded bg-[#1c1c1e] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                      <span className="material-symbols-outlined text-base">pets</span>
-                    </div>
-                    <div>
-                      <span className="font-headline font-black text-xs uppercase text-[#1c1c1e] block tracking-wide">
-                        2. Sus mascotas
-                      </span>
-                      <span className="font-mono text-[10px] text-gray-600">
-                        {clientPets.length} {clientPets.length === 1 ? 'mascota registrada' : 'mascotas registradas'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleAddPetToClientForm}
-                    className="bg-[#f6d066] hover:bg-[#e9cd37] text-[#1c1c1e] border-2 border-[#1c1c1e] neo-shadow-sm px-3 py-1.5 font-headline font-black text-xs uppercase flex items-center gap-1 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 transition-all"
-                  >
-                    <span className="material-symbols-outlined text-sm font-bold">add</span>
-                    <span>+ Otra mascota</span>
-                  </button>
-                </div>
-
-                <div className="flex flex-col gap-3 max-h-64 overflow-y-auto pr-1">
-                  {clientPets.map((p, idx) => (
-                    <div
-                      key={p.tempId}
-                      className="p-3 bg-white border-2 border-[#1c1c1e] neo-shadow-sm flex flex-col gap-2.5 transition-all"
-                    >
-                      {/* Top Card Bar */}
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div
-                            className={`w-6 h-6 rounded border border-[#1c1c1e] flex items-center justify-center shrink-0 ${
-                              p.especie === 'perro' ? 'bg-[#a6dcd4] text-[#1c1c1e]' : 'bg-[#fadadd] text-[#2c1325]'
-                            }`}
-                          >
-                            <PetSpeciesIcon especie={p.especie} className="w-3.5 h-3.5" />
-                          </div>
-                          <span className="font-headline font-black text-xs text-[#1c1c1e] uppercase">
-                            {p.nombre.trim() || `Mascota ${idx + 1}`}
-                          </span>
-                          {p.id && !p.isNew ? (
-                            <span className="font-mono text-[9px] font-bold px-2 py-0.5 bg-gray-100 border border-gray-400 text-gray-700 rounded-sm">
-                              Registrada
-                            </span>
-                          ) : (
-                            <span className="font-mono text-[9px] font-bold px-2 py-0.5 bg-[#a6dcd4] border border-[#489898] text-[#004d40] rounded-sm">
-                              NUEVA
-                            </span>
-                          )}
-                        </div>
-
-                        {clientPets.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePetFromClientForm(p.tempId)}
-                            className="h-6 px-2 flex items-center gap-1 text-gray-500 hover:text-red-700 bg-gray-100 hover:bg-[#ffdad6] border border-[#1c1c1e] rounded text-[10px] font-mono font-bold transition-colors cursor-pointer"
-                            title="Eliminar esta mascota"
-                          >
-                            <span className="material-symbols-outlined text-xs">delete</span>
-                            <span>Quitar</span>
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Fields */}
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                        {/* Especie Pill Selector: 4 cols */}
-                        <div className="sm:col-span-4">
-                          <label className="font-mono font-bold text-[10px] text-gray-700 block mb-1 uppercase">
-                            Especie *
-                          </label>
-                          <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#f5f6fa] border-2 border-[#1c1c1e]">
-                            <button
-                              type="button"
-                              onClick={() => handleUpdatePetField(p.tempId, 'especie', 'perro')}
-                              className={`py-1.5 px-2 flex items-center justify-center gap-1.5 font-headline font-bold text-xs uppercase cursor-pointer transition-all ${
-                                p.especie === 'perro'
-                                  ? 'bg-[#a6dcd4] text-[#1c1c1e] font-black border border-[#1c1c1e] neo-shadow-sm'
-                                  : 'bg-white hover:bg-gray-100 text-gray-600'
-                              }`}
-                            >
-                              <DogIcon className="w-3.5 h-3.5" />
-                              <span>Perro</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdatePetField(p.tempId, 'especie', 'gato')}
-                              className={`py-1.5 px-2 flex items-center justify-center gap-1.5 font-headline font-bold text-xs uppercase cursor-pointer transition-all ${
-                                p.especie === 'gato'
-                                  ? 'bg-[#fadadd] text-[#2c1325] font-black border border-[#1c1c1e] neo-shadow-sm'
-                                  : 'bg-white hover:bg-gray-100 text-gray-600'
-                              }`}
-                            >
-                              <CatIcon className="w-3.5 h-3.5" />
-                              <span>Gato</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Nombre: 4 cols */}
-                        <div className="sm:col-span-4">
-                          <label className="font-mono font-bold text-[10px] text-gray-700 block mb-1 uppercase">
-                            Nombre Mascota *
-                          </label>
-                          <input
-                            type="text"
-                            required={idx === 0 && !editingCliente}
-                            placeholder="Ej. Toby, Luna, Firulais..."
-                            value={p.nombre}
-                            onChange={(e) => handleUpdatePetField(p.tempId, 'nombre', e.target.value)}
-                            className="w-full p-2 bg-[#f5f6fa] border-2 border-[#1c1c1e] text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#489898]"
-                          />
-                        </div>
-
-                        {/* Raza: 4 cols */}
-                        <div className="sm:col-span-4">
-                          <label className="font-mono font-bold text-[10px] text-gray-700 block mb-1 uppercase">
-                            Raza (Opcional)
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="Ej. Poodle, Criollo..."
-                            value={p.raza}
-                            onChange={(e) => handleUpdatePetField(p.tempId, 'raza', e.target.value)}
-                            className="w-full p-2 bg-[#f5f6fa] border-2 border-[#1c1c1e] text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#489898]"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Observaciones */}
-                      <div>
-                        <input
-                          type="text"
-                          placeholder="Notas de cuidado o spa (ej. alérgico al pollo, sensible en las patitas, tímido...)"
-                          value={p.notas || ''}
-                          onChange={(e) => handleUpdatePetField(p.tempId, 'notas', e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-[#f5f6fa] border border-[#1c1c1e] text-[11px] focus:bg-white focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Actions Footer */}
-              <div className="pt-2 border-t-2 border-[#1c1c1e] flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsClientModalOpen(false)}
-                  className="px-4 py-2.5 border-2 border-[#1c1c1e] bg-white hover:bg-gray-100 font-headline font-bold uppercase text-xs cursor-pointer active:translate-x-0.5 active:translate-y-0.5 transition-all"
-                >
-                  Cancelar
+            <div>
+              <Titulo texto="Mascotas" detalle={clientPets.length === 1 ? '1 mascota' : `${clientPets.length} mascotas`}>
+                <button type="button" className={botonChico} onClick={handleAddPetToClientForm}>
+                  <span className="material-symbols-outlined text-base">add</span>
+                  Otra mascota
                 </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white border-2 border-[#1c1c1e] neo-shadow font-headline font-black uppercase text-xs flex items-center gap-2 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 transition-all"
-                >
-                  <span className="material-symbols-outlined text-base">check_circle</span>
-                  <span>{editingCliente ? 'Guardar cambios' : 'Guardar cliente'}</span>
-                </button>
+              </Titulo>
+              <div className="flex flex-col gap-2 max-h-[38vh] overflow-y-auto pr-1 -mr-1 pt-2">
+                {clientPets.map((p, idx) => (
+                  <div key={p.tempId} className="anim-subir rounded-[24px] bg-[#f5f6fa] p-3 grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-2 relative">
+                    <input aria-label={`Nombre de la mascota ${idx + 1}`} value={p.nombre} onChange={(e) => handleUpdatePetField(p.tempId, 'nombre', e.target.value)} placeholder="Nombre: Toby, Luna…" className={`${campo} bg-white`} data-scanner-ignore="true" />
+                    <Segmentos etiquetaAria="Especie" opciones={['Perro', 'Gato']} elegida={p.especie === 'gato' ? 1 : 0} onCambiar={(k) => handleUpdatePetField(p.tempId, 'especie', k ? 'gato' : 'perro')} />
+                    <div className="sm:col-span-2 grid grid-cols-2 gap-2">
+                    <input aria-label={`Raza de la mascota ${idx + 1}`} value={p.raza} onChange={(e) => handleUpdatePetField(p.tempId, 'raza', e.target.value)} placeholder="Raza (opcional)" className={`${campo} bg-white`} data-scanner-ignore="true" />
+                    <input aria-label={`Notas de la mascota ${idx + 1}`} value={p.notas || ''} onChange={(e) => handleUpdatePetField(p.tempId, 'notas', e.target.value)} placeholder="Notas (opcional)" className={`${campo} bg-white`} data-scanner-ignore="true" />
+                    </div>
+                    {clientPets.length > 1 && (
+                      <button type="button" title="Quitar esta mascota" onClick={() => handleRemovePetFromClientForm(p.tempId)} className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-white border border-[#ecedf2] text-[#d9534f] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer">
+                        <span className="material-symbols-outlined text-base">close</span>
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button type="button" className={botonSuave} onClick={() => setIsClientModalOpen(false)}>Cancelar</button>
+              <button type="submit" className={`${botonPrincipal} flex-1`}>
+                <span className="material-symbols-outlined text-lg">check</span>
+                Guardar cambios
+              </button>
+            </div>
+          </form>
+        </Ventana>
       )}
 
       {/* ADD / EDIT PET MODAL (CLI-04) */}

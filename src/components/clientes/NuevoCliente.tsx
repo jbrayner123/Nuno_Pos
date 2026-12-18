@@ -47,6 +47,7 @@ export const NuevoCliente: React.FC<{
   const esNumero = /^\+?[\d\s]{5,}$/.test(inicial.trim());
   const [nombre, setNombre] = useState(esNumero ? '' : inicial.trim());
   const [telefono, setTelefono] = useState(esNumero ? inicial.replace(/\D/g, '').slice(-10) : '');
+  const [direccion, setDireccion] = useState('');
   const [mascotas, setMascotas] = useState<MascotaForm[]>([vacia()]);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -70,7 +71,7 @@ export const NuevoCliente: React.FC<{
     if (conNombre.length > 0 && (await estadoBanos()).configurado) {
       enBanos = await crearEnBanos(nombre.trim(), digitos, conNombre);
     }
-    const nuevo = addCliente({ nombre_completo: nombre.trim(), telefono: formatTelefono(digitos), ...(enBanos?.ok ? { banos_id: enBanos.clientId } : {}) });
+    const nuevo = addCliente({ nombre_completo: nombre.trim(), telefono: formatTelefono(digitos), ...(direccion.trim() ? { notas: direccion.trim() } : {}), ...(enBanos?.ok ? { banos_id: enBanos.clientId } : {}) });
     if (enBanos?.ok && nuevo.banos_id !== enBanos.clientId) updateCliente(nuevo.id, { banos_id: enBanos.clientId });
     conNombre.forEach((m, i) =>
       addMascota({
@@ -117,6 +118,15 @@ export const NuevoCliente: React.FC<{
                 data-scanner-ignore="true"
               />
             </div>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="nc-direccion" className={etiqueta}>
+            Dirección <span className="font-normal text-gray-400">(opcional)</span>
+          </label>
+          <div className="relative">
+            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-gray-400">location_on</span>
+            <input id="nc-direccion" value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Ej: Carrera 112 #44-21, barrio…" className={`${campo} pl-11`} data-scanner-ignore="true" />
           </div>
         </div>
         {repetido && (
