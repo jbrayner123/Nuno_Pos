@@ -2,7 +2,8 @@
 // Cada cliente sale con la foto de su mascota (o su inicial), sus mascotas y si debe algo.
 // Se maneja también con el teclado: ↑ ↓ para moverse, Enter para elegir, Esc para cerrar.
 import { Tecla } from './verAtajos';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { EVENTO_ELEGIR_CLIENTE } from './atajos';
 import type { Cliente, Mascota } from '../../../types';
 import { formatCOP, plural } from '../../../utils/formatters';
@@ -66,9 +67,46 @@ export const ElegirCliente: React.FC<{
   const [marcado, setMarcado] = useState(0);
   const caja = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // La lista se dibuja encima de todo (fuera de la ventana de Cobrar), así no queda cortada.
+  // Se abre hacia abajo si cabe; si no, hacia arriba.
+  const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number; alto: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!abierto) {
+      setPos(null);
+      return;
+    }
+    const medir = () => {
+      const b = caja.current?.getBoundingClientRect();
+      if (!b) return;
+      const margen = 12;
+      const abajo = window.innerHeight - b.bottom - margen - 8;
+      const arriba = b.top - margen - 8;
+      const ideal = 416;
+      const haciaArriba = abajo < Math.min(ideal, 320) && arriba > abajo;
+      const alto = Math.max(200, Math.min(ideal, haciaArriba ? arriba : abajo));
+      setPos(
+        haciaArriba
+          ? { left: b.left, width: b.width, bottom: window.innerHeight - b.top + 8, alto }
+          : { left: b.left, width: b.width, top: b.bottom + 8, alto }
+      );
+    };
+    medir();
+    window.addEventListener('resize', medir);
+    window.addEventListener('scroll', medir, true);
+    return () => {
+      window.removeEventListener('resize', medir);
+      window.removeEventListener('scroll', medir, true);
+    };
+  }, [abierto]);
 
   useEffect(() => {
-    const fuera = (e: MouseEvent) => caja.current && !caja.current.contains(e.target as Node) && setAbierto(false);
+    const fuera = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (caja.current?.contains(t) || panel.current?.contains(t)) return;
+      setAbierto(false);
+    };
     document.addEventListener('mousedown', fuera);
     return () => document.removeEventListener('mousedown', fuera);
   }, []);
@@ -198,8 +236,13 @@ export const ElegirCliente: React.FC<{
         </span>
       </button>
 
-      {abierto && (
-        <div className="anim-subir absolute left-0 right-0 top-full mt-2 z-50 bg-white rounded-[24px] border border-[#ecedf2] shadow-[0_18px_50px_-12px_rgba(28,28,30,.28)] overflow-hidden flex flex-col max-h-[26rem]">
+      {abierto && pos && createPortal(
+        <div
+          ref={panel}
+          data-lista-clientes
+          style={{ position: 'fixed', left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.alto }}
+          className="nuno-flotante anim-subir z-[200] bg-white rounded-[24px] border border-[#ecedf2] shadow-[0_18px_50px_-12px_rgba(28,28,30,.28)] overflow-hidden flex flex-col"
+        >
           <div className="p-3 pb-2">
             <label className="h-11 px-3.5 rounded-full bg-[#f5f6fa] flex items-center gap-2 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#a6dcd4] transition-colors">
               <span className="material-symbols-outlined text-[20px] text-[#8a8f9c]">search</span>
@@ -304,7 +347,8 @@ export const ElegirCliente: React.FC<{
               Nuevo cliente
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
