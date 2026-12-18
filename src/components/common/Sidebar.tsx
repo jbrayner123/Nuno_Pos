@@ -177,21 +177,44 @@ export const Sidebar: React.FC<SidebarProps> = ({
           if (item.adminOnly && !isAdmin) return null;
 
           const isActive = activeTab === item.id;
+          // Aviso del apartado: con el menú encogido el círculo se rellena de su color
+          const aviso =
+            item.id === 'inventario' && stockAlerts.length > 0
+              ? { fondo: '#d9534f', tinta: '#ffffff', texto: `${plural(stockAlerts.length, 'producto')} con pocas unidades` }
+              : item.id === 'transferencias' && porRevisar > 0
+                ? { fondo: '#f6d066', tinta: '#3d2e00', texto: `${plural(porRevisar, 'transferencia')} por revisar` }
+                : item.id === 'lector' && celulares > 0
+                  ? { fondo: '#a6dcd4', tinta: '#1c1c1e', texto: celulares === 1 ? '1 celular conectado' : `${celulares} celulares conectados` }
+                  : null;
+          const relleno = isCollapsed && aviso && !isActive;
           return (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              title={isCollapsed ? item.label : undefined}
+              title={isCollapsed ? (aviso ? `${item.label}: ${aviso.texto}` : item.label) : undefined}
+              data-aviso={isCollapsed && aviso ? item.id : undefined}
+              style={
+                relleno
+                  ? { backgroundColor: aviso.fondo }
+                  : isCollapsed && aviso && isActive
+                    ? { boxShadow: `inset 0 0 0 3px ${aviso.fondo}` }
+                    : undefined
+              }
               className={`relative flex items-center rounded-full text-[15px] transition-all cursor-pointer min-h-[48px] ${
                 isCollapsed ? 'justify-center p-3' : 'justify-between px-5'
               } ${
                 isActive
                   ? 'bg-[#a6dcd4] text-[#1c1c1e] font-bold'
-                  : 'bg-transparent text-[#4a4a52] font-medium hover:bg-[#f5f6fa] hover:text-[#1c1c1e]'
+                  : relleno
+                    ? 'font-medium hover:brightness-95'
+                    : 'bg-transparent text-[#4a4a52] font-medium hover:bg-[#f5f6fa] hover:text-[#1c1c1e]'
               }`}
             >
               <div className="flex items-center gap-3.5">
-                <span className={`material-symbols-outlined text-[21px] ${isActive ? 'text-[#1c1c1e]' : 'text-[#5a5a62]'}`}>
+                <span
+                  className={`material-symbols-outlined text-[21px] ${isActive ? 'text-[#1c1c1e]' : relleno ? '' : 'text-[#5a5a62]'}`}
+                  style={relleno ? { color: aviso.tinta } : undefined}
+                >
                   {item.icon}
                 </span>
 
@@ -211,7 +234,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
 
               {/* Transferencias que faltan por revisar */}
-              {item.id === 'transferencias' && porRevisar > 0 && (
+              {!isCollapsed && item.id === 'transferencias' && porRevisar > 0 && (
                 <span
                   title={`${plural(porRevisar, 'transferencia')} por revisar`}
                   className={`bg-[#f6d066] text-[#3d2e00] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
@@ -221,7 +244,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
 
               {/* Celulares conectados al lector */}
-              {item.id === 'lector' && celulares > 0 && (
+              {!isCollapsed && item.id === 'lector' && celulares > 0 && (
                 <span
                   title={celulares === 1 ? '1 celular conectado' : `${celulares} celulares conectados`}
                   className={`bg-[#a6dcd4] text-[#1c1c1e] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
@@ -231,7 +254,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
 
               {/* Stock alert pill */}
-              {item.id === 'inventario' && stockAlerts.length > 0 && (
+              {!isCollapsed && item.id === 'inventario' && stockAlerts.length > 0 && (
                 <span
                   onClick={(e) => {
                     e.stopPropagation();
