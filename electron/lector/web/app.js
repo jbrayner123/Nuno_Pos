@@ -214,8 +214,8 @@ function pedirLista() {
   if (typeof scannerEngine === 'undefined') return;
   scannerEngine.send({ type: 'CATALOG_REQUEST', version: listaPrecios.version });
   // De paso: los tipos de producto de la caja y los productos nuevos que quedaron en espera
+  if (typeof cajaRecibeProductos !== 'undefined') cajaRecibeProductos = false; // conexión nueva: hay que volver a preguntar
   scannerEngine.send({ type: 'FORM_REQUEST' });
-  setTimeout(() => { if (typeof pasarProductos === 'function') pasarProductos(); }, 400);
 }
 
 // =============================================================
@@ -1350,11 +1350,23 @@ function cerrar(id, desdeAtras = false) {
   }
   barrasDeArriba();
   if (!desdeAtras) {
-    try { history.back(); } catch (e) {}
+    try {
+      atrasPropios++;
+      history.back();
+    } catch (e) {
+      atrasPropios = Math.max(0, atrasPropios - 1);
+    }
   }
 }
 
+// history.back() llega un poco después: si en ese momento ya se abrió otra
+// pantalla (p. ej. "¿Lo agregamos?" tras escribir el código a mano), no hay que cerrarla.
+let atrasPropios = 0;
 window.addEventListener('popstate', () => {
+  if (atrasPropios > 0) {
+    atrasPropios--;
+    return;
+  }
   if (pila.length) cerrar(pila[pila.length - 1], true);
 });
 
@@ -1560,7 +1572,7 @@ function revisarManual() {
       }
     } else if (r.producto === null) {
       manualEncontrado.className = 'encontrado no';
-      manualEncontrado.innerHTML = '<b>Ese código no está en la caja</b>';
+      manualEncontrado.innerHTML = `<b>No está en la caja</b><button type="button" class="m-agregar" data-agregar="${escapar(v)}">${svgIcono('mas', 16, 2.4)} Agregarlo</button>`;
       manualEncontrado.hidden = false;
     } else {
       manualEncontrado.className = 'encontrado';
@@ -1618,6 +1630,13 @@ inputManual.addEventListener('keydown', (e) => {
   }
 });
 $('btn-manual').addEventListener('click', openManualModal);
+manualEncontrado.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-agregar]');
+  if (!b) return;
+  const code = b.dataset.agregar;
+  cerrar('manual-modal');
+  setTimeout(() => abrirFormularioNuevo(code, true), 60);
+});
 $('btn-close-manual').addEventListener('click', () => cerrar('manual-modal'));
 $('btn-send-manual').addEventListener('click', sendManualCode);
 
@@ -1741,7 +1760,7 @@ const CLAVE_NUEVOS = 'nuno_lector_productos_nuevos';
 const CLAVE_FORMULARIO = 'nuno_lector_formulario';
 const TIPOS_BASE = ['Alimento perro', 'Alimento gato', 'Snacks', 'Arena', 'Accesorios', 'Juguetes', 'Aseo'];
 const UNIDADES_BASE = ['unidad', 'bolsa', 'caja', 'frasco', 'paquete', 'kg'];
-const MAX_FOTO = 100 * 1024;
+const MAX_FOTO = 70 * 1024;
 
 const nuevos = {
   items: [],
@@ -1772,7 +1791,13 @@ try {
   if (f && Array.isArray(f.categorias)) formularioCaja = { categorias: f.categorias, unidades: Array.isArray(f.unidades) ? f.unidades : [] };
 } catch (e) {}
 
+// Una caja con versión vieja no sabe recibir productos (y con la foto hasta corta la conexión):
+// solo se le manda un producto si contestó FORM_REQUEST en esta conexión.
+let cajaRecibeProductos = false;
+
 function recibirFormulario(d) {
+  cajaRecibeProductos = true;
+  setTimeout(pasarProductos, 200);
   const lista = (l) => (Array.isArray(l) ? l.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 40) : []);
   formularioCaja = { categorias: lista(d.categorias), unidades: lista(d.unidades) };
   try { localStorage.setItem(CLAVE_FORMULARIO, JSON.stringify(formularioCaja)); } catch (e) {}
@@ -1897,10 +1922,10 @@ function soltarCamaraNuevo() {
   video.srcObject = null;
 }
 
-// Achica la foto (máx. 480 px, JPEG) para que viaje rápido y no llene la memoria
+// Achica la foto (máx. 420 px, JPEG) para que viaje rápido y no llene la memoria
 function achicarFoto(fuente, ancho, alto) {
   if (!ancho || !alto) return '';
-  const escala = Math.min(1, 480 / Math.max(ancho, alto));
+  const escala = Math.min(1, 420 / Math.max(ancho, alto));
   const c = document.createElement('canvas');
   c.width = Math.round(ancho * escala);
   c.height = Math.round(alto * escala);
@@ -2074,7 +2099,7 @@ function mandarNuevo(item) {
   pintarTodo();
   cerrar('nuevo-form');
   listoDe = item;
-  item.enviando = scannerEngine.ws && scannerEngine.ws.readyState === 1;
+  item.enviando = conectadoConCaja();
   pintarListo();
   setTimeout(() => abrir('nuevo-listo'), 80);
   pasarProductos();
@@ -2083,9 +2108,10 @@ function mandarNuevo(item) {
 function pintarListo() {
   const x = listoDe;
   if (!x) return;
-  const estado = x.estado === 'pendiente' ? (x.enviando ? 'enviando' : 'espera') : x.estado;
+  const estado = x.estado === 'pendiente' ? (x.enviando ? 'enviando' : x.cajaVieja ? 'vieja' : 'espera') : x.estado;
   const textos = {
     enviando: ['Mandando a la caja…', 'Un momento: la caja lo está guardando.', 'reloj', 'espera'],
+    vieja: ['Quedó guardado en el celular', 'La caja está conectada pero tiene una versión vieja que no recibe productos nuevos. Instala la versión nueva en el computador de la caja y entra solo.', 'reloj', 'espera'],
     espera: ['Quedó guardado en el celular', 'No hay conexión con la caja. Entra solo al inventario cuando el celular se vuelva a conectar.', 'reloj', 'espera'],
     creado: ['¡Ya está en el inventario!', 'La caja lo recibió. Ya se puede vender y aparece en Inventario.', 'check', ''],
     existe: ['Ese código ya estaba en la caja', `Es "${x.nombreCaja || x.nombre}". No se creó otro.${x.motivo ? ' ' + x.motivo + '.' : ''}`, 'check', 'existe'],
@@ -2102,17 +2128,41 @@ function pintarListo() {
   $('listo-unidades').textContent = `${x.unidades} und.`;
   $('listo-foto').style.backgroundImage = x.foto ? `url("${x.foto}")` : '';
   document.querySelector('.l-revisar').hidden = estado === 'existe' || estado === 'error';
-  $('listo-sinred').hidden = estado === 'existe' || estado === 'error' || estado === 'espera';
+  $('listo-sinred').hidden = estado !== 'enviando' && estado !== 'creado';
 }
 $('listo-seguir').addEventListener('click', () => {
   listoDe = null;
   cerrar('nuevo-listo');
 });
 
+const conectadoConCaja = () => !!(scannerEngine.ws && scannerEngine.ws.readyState === 1 && scannerEngine.pcOnline !== false);
+let relojCajaVieja = null;
+
 function pasarProductos() {
   if (productosEnCamino) return;
   const lista = nuevos.pendientes();
   if (!lista.length) return;
+  if (!cajaRecibeProductos) {
+    if (!conectadoConCaja()) {
+      if (listoDe && listoDe.enviando) {
+        listoDe.enviando = false;
+        pintarListo();
+      }
+      return;
+    }
+    // Conectado pero la caja aún no contestó: se le vuelve a preguntar; si no contesta, es una versión vieja
+    scannerEngine.send({ type: 'FORM_REQUEST' });
+    if (!relojCajaVieja) {
+      relojCajaVieja = setTimeout(() => {
+        relojCajaVieja = null;
+        if (cajaRecibeProductos || !listoDe || listoDe.estado !== 'pendiente') return;
+        listoDe.enviando = false;
+        listoDe.cajaVieja = conectadoConCaja();
+        pintarListo();
+      }, 4000);
+    }
+    return;
+  }
   const x = lista[lista.length - 1]; // el más viejo primero
   const ok = scannerEngine.send({
     type: 'PRODUCTOS_NUEVOS',
