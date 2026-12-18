@@ -13,41 +13,99 @@ import type { CajaProveedor, MetodoProveedor } from '../../types';
 import { confirmar } from '../../utils/dialogos';
 import { conPuntos, soloDigitos } from '../common/formulario';
 
-const tarjeta =
-  'bg-white rounded-[32px]';
+// Capas: fondo gris → tarjeta blanca con sombra → panel hundido → filas como fichas
+const sombra = 'shadow-[0_1px_2px_rgba(28,28,30,0.04),0_14px_34px_-18px_rgba(28,28,30,0.22)]';
+const tarjeta = `bg-white rounded-[32px] border border-[#ecedf2] ${sombra}`;
 const campo =
   'w-full h-10 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-3 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
 const etiqueta = 'text-xs font-semibold text-gray-500 mb-1 block';
 const botonPrincipal =
-  'h-10 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white font-headline font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+  'h-10 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white font-headline font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-[0_6px_14px_-6px_rgba(28,28,30,0.45)]';
 const botonSuave =
   'h-10 px-4 rounded-full bg-[#f2f3f8] hover:bg-[#e2e8fb] text-[#1c1c1e] font-headline font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors';
+const ficha = 'bg-white rounded-2xl px-3 py-2.5 shadow-[0_1px_2px_rgba(28,28,30,0.06)]';
 
 const aNumero = (t: string) => Math.max(0, parseInt(t.replace(/\D/g, '') || '0', 10));
 
-const Fila: React.FC<{ texto: React.ReactNode; valor: React.ReactNode; fuerte?: boolean; nota?: string; tono?: string }> = ({
-  texto,
-  valor,
-  fuerte,
-  nota,
-  tono,
-}) => (
-  <div className={`flex items-start justify-between gap-3 py-2 border-b border-[#e8e9ef] last:border-0 ${tono || ''}`}>
-    <div className="min-w-0">
-      <span className={`text-sm ${fuerte ? 'font-bold text-[#1c1c1e]' : 'text-[#1c1c1e]/80'}`}>{texto}</span>
-      {nota && <span className="block text-[11px] text-gray-500 leading-snug">{nota}</span>}
-    </div>
-    <span className={`font-mono text-sm whitespace-nowrap ${fuerte ? 'font-black text-[#1c1c1e]' : 'font-semibold'}`}>{valor}</span>
-  </div>
+/** Panel hundido donde van las filas. */
+const Lista: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="rounded-[24px] bg-[#f3f4f8] p-1.5 flex flex-col gap-1.5 shadow-[inset_0_1px_3px_rgba(28,28,30,0.06)]">{children}</div>
 );
 
-const Titulo: React.FC<{ icono: string; texto: string; extra?: React.ReactNode }> = ({ icono, texto, extra }) => (
+/** Icono en un círculo de color. */
+const Chip: React.FC<{ icono: string; color: string; tam?: 'sm' | 'md' }> = ({ icono, color, tam = 'sm' }) => (
+  <span className={`shrink-0 rounded-full flex items-center justify-center text-[#1c1c1e] ${tam === 'md' ? 'w-10 h-10' : 'w-8 h-8'}`} style={{ backgroundColor: color }}>
+    <span className={`material-symbols-outlined leading-none ${tam === 'md' ? 'text-[21px]' : 'text-[17px]'}`}>{icono}</span>
+  </span>
+);
+
+/** Una fila: ficha blanca, o franja de color si es un total. */
+const Fila: React.FC<{
+  texto: React.ReactNode;
+  valor: React.ReactNode;
+  nota?: string;
+  icono?: string;
+  color?: string;
+  total?: 'oscuro' | 'color';
+  fondo?: string;
+}> = ({ texto, valor, nota, icono, color = '#e8e9ef', total, fondo }) => {
+  if (total)
+    return (
+      <div
+        className={`rounded-2xl px-4 py-3 flex items-center justify-between gap-3 ${total === 'oscuro' ? 'bg-[#1c1c1e] text-white shadow-[0_8px_18px_-10px_rgba(28,28,30,0.6)]' : 'text-[#1c1c1e]'}`}
+        style={total === 'color' ? { backgroundColor: fondo ?? '#a6dcd4' } : undefined}
+      >
+        <span className="text-sm font-bold">{texto}</span>
+        <span className="font-display font-bold text-lg whitespace-nowrap">{valor}</span>
+      </div>
+    );
+  return (
+    <div className={`${ficha} flex items-center justify-between gap-3`}>
+      <div className="flex items-center gap-2.5 min-w-0">
+        {icono && <Chip icono={icono} color={color} />}
+        <div className="min-w-0">
+          <span className="text-sm font-medium text-[#1c1c1e]">{texto}</span>
+          {nota && <span className="block text-[11px] text-gray-500 leading-snug">{nota}</span>}
+        </div>
+      </div>
+      <span className="font-mono text-sm font-semibold text-[#1c1c1e] whitespace-nowrap">{valor}</span>
+    </div>
+  );
+};
+
+const Titulo: React.FC<{ icono: string; texto: string; color?: string; extra?: React.ReactNode }> = ({ icono, texto, color = '#e8e9ef', extra }) => (
   <div className="flex items-center justify-between gap-2 mb-3">
-    <h3 className="font-display font-bold text-base text-[#1c1c1e] flex items-center gap-2">
-      <span className="material-symbols-outlined text-xl">{icono}</span>
+    <h3 className="font-display font-bold text-[17px] text-[#1c1c1e] flex items-center gap-2.5">
+      <Chip icono={icono} color={color} tam="md" />
       {texto}
     </h3>
     {extra}
+  </div>
+);
+
+/** Cuadro grande de arriba. */
+const Destacado: React.FC<{ titulo: string; valor: string; nota: string; icono: string; fondo: string; tinta?: string; chip: string }> = ({
+  titulo,
+  valor,
+  nota,
+  icono,
+  fondo,
+  tinta = '#1c1c1e',
+  chip,
+}) => (
+  <div
+    className="relative overflow-hidden rounded-[30px] px-5 py-5 shadow-[0_18px_36px_-20px_rgba(28,28,30,0.45)]"
+    style={{ backgroundColor: fondo, color: tinta }}
+  >
+    <span aria-hidden className="absolute -right-10 -bottom-16 w-44 h-44 rounded-full opacity-[0.07]" style={{ backgroundColor: tinta }} />
+    <div className="relative flex items-start justify-between gap-3">
+      <p className="text-[13px] font-semibold opacity-80">{titulo}</p>
+      <span className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[#1c1c1e]" style={{ backgroundColor: chip }}>
+        <span className="material-symbols-outlined leading-none text-[20px]">{icono}</span>
+      </span>
+    </div>
+    <p className="relative font-display font-bold text-[32px] leading-none mt-1">{valor}</p>
+    <p className="relative text-[11.5px] opacity-75 mt-2">{nota}</p>
   </div>
 );
 
@@ -221,11 +279,17 @@ export const CuadreView: React.FC = () => {
 
   const banosDelDia = banos.banos.filter((b) => fechaLocal(b.fechaHora || '') === fecha);
   const dif = r.diferencia;
-  const colorDif =
-    dif === null ? 'bg-[#f2f3f8] text-[#1c1c1e]' : dif === 0 ? 'bg-[#d8f5ef] text-[#256565]' : dif > 0 ? 'bg-[#fff4cc] text-[#6b4e00]' : 'bg-[#ffe1e1] text-[#8a1010]';
+  const tonoDif =
+    dif === null
+      ? { fondo: '#e9e8f7', chip: '#ffffff', icono: 'hourglass_empty', nota: 'Se calcula al cerrar la caja' }
+      : dif === 0
+        ? { fondo: '#a6dcd4', chip: '#ffffff', icono: 'verified', nota: '¡La caja cuadra!' }
+        : dif > 0
+          ? { fondo: '#f6d066', chip: '#ffffff', icono: 'trending_up', nota: 'Sobra plata' }
+          : { fondo: '#fadadd', chip: '#ffffff', icono: 'trending_down', nota: 'Falta plata' };
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
+    <div className="flex flex-col gap-6 pb-10">
       {/* Barra superior: fecha y acciones */}
       <div className={`${tarjeta} p-4 flex flex-wrap items-end justify-between gap-3`}>
         <div className="flex items-end gap-2 flex-wrap">
@@ -295,49 +359,42 @@ export const CuadreView: React.FC = () => {
       )}
 
       {r.cajaAbierta && (
-        <div className="rounded-2xl px-4 py-3 text-sm bg-[#fff4cc] text-[#6b4e00] flex items-center gap-2">
-          <span className="material-symbols-outlined text-lg">lock_open</span>
+        <div className="rounded-full pl-1.5 pr-4 py-1.5 text-sm bg-[#fff4cc] text-[#6b4e00] flex items-center gap-2.5">
+          <Chip icono="lock_open" color="#ffffff" />
           La caja de este día sigue abierta. Ciérrala (contando el efectivo) para ver la diferencia.
         </div>
       )}
       {!r.hayTurnos && (
-        <div className="rounded-2xl px-4 py-3 text-sm bg-[#f2f3f8] text-[#1c1c1e] flex items-center gap-2">
-          <span className="material-symbols-outlined text-lg">info</span>
+        <div className="rounded-full pl-1.5 pr-4 py-1.5 text-sm bg-[#e9e8f7] text-[#1c1c1e] flex items-center gap-2.5">
+          <Chip icono="info" color="#ffffff" />
           Este día no se abrió la caja: no hay efectivo contado para comparar.
         </div>
       )}
 
       {/* Lo más importante, arriba */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className={`${tarjeta} px-5 py-4`}>
-          <p className="text-xs font-semibold text-gray-500">Restante o entrada</p>
-          <p className="font-display font-black text-2xl text-[#1c1c1e] mt-0.5">{formatCOP(r.restante)}</p>
-          <p className="text-[11px] text-gray-500">Ventas + baños − gastos</p>
-        </div>
-        <div className={`${tarjeta} px-5 py-4`}>
-          <p className="text-xs font-semibold text-gray-500">Lo que hay</p>
-          <p className="font-display font-black text-2xl text-[#1c1c1e] mt-0.5">{formatCOP(r.total)}</p>
-          <p className="text-[11px] text-gray-500">Efectivo + transferencias + datáfono + fiado</p>
-        </div>
-        <div className={`rounded-3xl px-5 py-4 ${colorDif}`}>
-          <p className="text-xs font-semibold opacity-80">Diferencia</p>
-          <p className="font-display font-black text-2xl mt-0.5">{dif === null ? '—' : formatCOP(dif)}</p>
-          <p className="text-[11px] opacity-80">{dif === null ? 'Se calcula al cerrar la caja' : dif === 0 ? '¡La caja cuadra!' : dif > 0 ? 'Sobra plata' : 'Falta plata'}</p>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Destacado titulo="Restante o entrada" valor={formatCOP(r.restante)} nota="Ventas + baños − gastos" icono="savings" fondo="#1c1c1e" tinta="#ffffff" chip="#a6dcd4" />
+        <Destacado titulo="Lo que hay" valor={formatCOP(r.total)} nota="Efectivo + transferencias + datáfono + fiado" icono="account_balance_wallet" fondo="#a6dcd4" chip="#ffffff" />
+        <Destacado titulo="Diferencia" valor={dif === null ? '—' : formatCOP(dif)} nota={tonoDif.nota} icono={tonoDif.icono} fondo={tonoDif.fondo} chip={tonoDif.chip} />
       </div>
 
       {/* Resultado */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_1fr] gap-5">
         <div className={`${tarjeta} p-5`}>
-          <Titulo icono="calculate" texto="Cuadre" />
-          <Fila texto="Total del corte de caja" valor={formatCOP(r.corte)} nota={`${r.numeroVentas} ${r.numeroVentas === 1 ? 'venta' : 'ventas'}, menos devoluciones`} />
-          <Fila texto="Total baños" valor={formatCOP(r.totalBanos)} nota={usarManual ? 'Escrito a mano' : 'Desde Nuno-Baños (terminados)'} />
-          <Fila texto="Total de gastos" valor={`− ${formatCOP(r.totalGastos)}`} nota="Gastos + proveedores de caja menor en efectivo" />
-          <Fila texto="Restante o entrada" valor={formatCOP(r.restante)} fuerte tono="bg-[#fffbe6] -mx-2 px-2 rounded-xl" />
+          <Titulo icono="calculate" texto="Cuadre" color="#b8b5e1" />
+          <Lista>
+          <Fila icono="point_of_sale" color="#e9e8f7" texto="Total del corte de caja" valor={formatCOP(r.corte)} nota={`${r.numeroVentas} ${r.numeroVentas === 1 ? 'venta' : 'ventas'}, menos devoluciones`} />
+          <Fila icono="shower" color="#dff3f0" texto="Total baños" valor={formatCOP(r.totalBanos)} nota={usarManual ? 'Escrito a mano' : 'Desde Nuno-Baños (terminados)'} />
+          <Fila icono="receipt_long" color="#fde8ea" texto="Total de gastos" valor={`− ${formatCOP(r.totalGastos)}`} nota="Gastos + proveedores de caja menor en efectivo" />
+          <Fila texto="Restante o entrada" valor={formatCOP(r.restante)} total="oscuro" />
+          </Lista>
 
-          <div className="mt-4" />
-          <Titulo icono="account_balance_wallet" texto="Lo que hay" />
+          <div className="mt-5" />
+          <Titulo icono="account_balance_wallet" texto="Lo que hay" color="#a6dcd4" />
+          <Lista>
           <Fila
+            icono="payments"
+            color="#e6f5d8"
             texto="Efectivo"
             valor={formatCOP(r.efectivo.valor)}
             nota={
@@ -346,15 +403,18 @@ export const CuadreView: React.FC = () => {
                 : 'Lo que registró el sistema (falta contar al cerrar)'
             }
           />
-          <div className="flex items-center justify-between gap-3 py-2 border-b border-[#e8e9ef]">
-            <div>
-              <span className="text-sm text-[#1c1c1e]/80">Transferencias ({r.transferencias.operaciones})</span>
+          <div className={`${ficha} flex items-center justify-between gap-3`}>
+            <div className="flex items-center gap-2.5 min-w-0">
+            <Chip icono="account_balance" color="#e9e8f7" />
+            <div className="min-w-0">
+              <span className="text-sm font-medium text-[#1c1c1e]">Transferencias ({r.transferencias.operaciones})</span>
               <span className="block text-[11px] text-gray-500">Sistema: {formatCOP(r.transferencias.sistema)} · corrígelo si llegaron transferencias de baños</span>
               {transfPendientes > 0 && (
                 <span className="block text-[11px] font-semibold text-[#8a5a00]">
                   {transfPendientes === 1 ? '1 sin confirmar' : `${transfPendientes} sin confirmar`}: revísalas en Transferencias
                 </span>
               )}
+            </div>
             </div>
             <input
               aria-label="Transferencias"
@@ -364,10 +424,13 @@ export const CuadreView: React.FC = () => {
               className={`${campo.replace('w-full', 'w-32 shrink-0')} text-right font-mono`}
             />
           </div>
-          <div className="flex items-center justify-between gap-3 py-2 border-b border-[#e8e9ef]">
-            <div>
-              <span className="text-sm text-[#1c1c1e]/80">Datáfono ({r.datafono.operaciones})</span>
-              <span className="block text-[11px] text-gray-500">Sistema: {formatCOP(r.datafono.sistema)}</span>
+          <div className={`${ficha} flex items-center justify-between gap-3`}>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Chip icono="credit_card" color="#fff1c2" />
+              <div className="min-w-0">
+                <span className="text-sm font-medium text-[#1c1c1e]">Datáfono ({r.datafono.operaciones})</span>
+                <span className="block text-[11px] text-gray-500">Sistema: {formatCOP(r.datafono.sistema)}</span>
+              </div>
             </div>
             <input
               aria-label="Datáfono"
@@ -377,23 +440,22 @@ export const CuadreView: React.FC = () => {
               className={`${campo.replace('w-full', 'w-32 shrink-0')} text-right font-mono`}
             />
           </div>
-          <Fila texto={`Deben (fiado de hoy) (${r.deben.operaciones})`} valor={formatCOP(r.deben.valor)} />
-          <Fila texto="Total" valor={formatCOP(r.total)} fuerte tono="bg-[#eefbe6] -mx-2 px-2 rounded-xl" />
+          <Fila icono="edit_note" color="#fde8ea" texto={`Deben (fiado de hoy) (${r.deben.operaciones})`} valor={formatCOP(r.deben.valor)} />
+          <Fila texto="Total" valor={formatCOP(r.total)} total="color" fondo="#a6dcd4" />
+          </Lista>
 
-          <div className={`mt-4 rounded-2xl px-4 py-4 flex items-center justify-between ${colorDif}`}>
-            <div>
-              <p className="font-display font-black text-lg">Diferencia</p>
-              <p className="text-xs opacity-80">
-                {dif === null
-                  ? 'Se calcula al cerrar la caja'
-                  : dif === 0
-                  ? '¡La caja cuadra!'
-                  : dif > 0
-                  ? 'Sobra plata'
-                  : 'Falta plata'}
-              </p>
+          <div
+            className="mt-5 rounded-[24px] pl-2 pr-5 py-2 flex items-center justify-between gap-3 shadow-[0_10px_24px_-16px_rgba(28,28,30,0.5)]"
+            style={{ backgroundColor: tonoDif.fondo }}
+          >
+            <div className="flex items-center gap-3">
+              <Chip icono={tonoDif.icono} color="#ffffff" tam="md" />
+              <div>
+                <p className="font-display font-bold text-lg text-[#1c1c1e] leading-tight">Diferencia</p>
+                <p className="text-xs text-[#1c1c1e]/75">{tonoDif.nota}</p>
+              </div>
             </div>
-            <span className="font-display font-black text-2xl">{dif === null ? '—' : formatCOP(dif)}</span>
+            <span className="font-display font-bold text-2xl text-[#1c1c1e]">{dif === null ? '—' : formatCOP(dif)}</span>
           </div>
         </div>
 
@@ -402,6 +464,7 @@ export const CuadreView: React.FC = () => {
           <div className={`${tarjeta} p-5`}>
             <Titulo
               icono="shower"
+              color="#a6dcd4"
               texto="Baños del día"
               extra={
                 banos.configurado && (
@@ -420,13 +483,13 @@ export const CuadreView: React.FC = () => {
             )}
             {banos.error && <p className="text-xs text-[#8a1010] mb-2">{banos.error}</p>}
             {!usarManual && (
-              <div className="flex flex-col">
-                {banosDelDia.length === 0 && !banos.cargando && <p className="text-sm text-gray-500 py-2">No hay baños terminados este día.</p>}
+              <Lista>
+                {banosDelDia.length === 0 && !banos.cargando && <p className="text-sm text-gray-500 px-3 py-2">No hay baños terminados este día.</p>}
                 {banosDelDia.map((b) => (
-                  <Fila key={b.id} texto={`${b.hora} · ${b.mascota}`} nota={b.tipo} valor={formatCOP(b.total)} />
+                  <Fila key={b.id} icono="pets" color="#dff3f0" texto={`${b.hora} · ${b.mascota}`} nota={b.tipo} valor={formatCOP(b.total)} />
                 ))}
-                <Fila texto="Total baños" valor={formatCOP(totalBanosVivo)} fuerte />
-              </div>
+                <Fila texto="Total baños" valor={formatCOP(totalBanosVivo)} total="color" fondo="#dff3f0" />
+              </Lista>
             )}
             {usarManual && (
               <div>
@@ -463,12 +526,14 @@ export const CuadreView: React.FC = () => {
 
           {/* Ventas por departamento */}
           <div className={`${tarjeta} p-5`}>
-            <Titulo icono="category" texto="Ventas por departamento" />
-            {r.departamentos.length === 0 && <p className="text-sm text-gray-500">No hay ventas este día.</p>}
-            {r.departamentos.map((d) => (
-              <Fila key={d.nombre} texto={d.nombre} nota={`${d.unidades} ${d.unidades === 1 ? 'unidad' : 'unidades'}`} valor={formatCOP(d.valor)} />
-            ))}
-            {r.domicilios > 0 && <Fila texto="Domicilios cobrados" valor={formatCOP(r.domicilios)} />}
+            <Titulo icono="category" texto="Ventas por departamento" color="#f6d066" />
+            <Lista>
+              {r.departamentos.length === 0 && <p className="text-sm text-gray-500 px-3 py-2">No hay ventas este día.</p>}
+              {r.departamentos.map((d) => (
+                <Fila key={d.nombre} icono="sell" color="#fff1c2" texto={d.nombre} nota={`${d.unidades} ${d.unidades === 1 ? 'unidad' : 'unidades'}`} valor={formatCOP(d.valor)} />
+              ))}
+              {r.domicilios > 0 && <Fila icono="two_wheeler" color="#fff1c2" texto="Domicilios cobrados" valor={formatCOP(r.domicilios)} />}
+            </Lista>
           </div>
         </div>
       </div>
@@ -476,7 +541,7 @@ export const CuadreView: React.FC = () => {
       {/* Gastos y proveedores */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className={`${tarjeta} p-5`}>
-          <Titulo icono="receipt_long" texto="Gastos" />
+          <Titulo icono="receipt_long" texto="Gastos" color="#fadadd" />
           <form onSubmit={agregarGasto} className="grid grid-cols-[1fr_120px_auto] gap-2 items-end mb-3">
             <div>
               <label className={etiqueta} htmlFor="g-detalle">
@@ -494,10 +559,14 @@ export const CuadreView: React.FC = () => {
               <span className="material-symbols-outlined text-lg">add</span>
             </button>
           </form>
-          {gastosDia.length === 0 && <p className="text-sm text-gray-500">Sin gastos este día.</p>}
+          <Lista>
+          {gastosDia.length === 0 && <p className="text-sm text-gray-500 px-3 py-2">Sin gastos este día.</p>}
           {gastosDia.map((g) => (
-            <div key={g.id} className="flex items-center justify-between gap-2 py-2 border-b border-[#e8e9ef] last:border-0">
-              <span className="text-sm">{g.detalle}</span>
+            <div key={g.id} className={`${ficha} flex items-center justify-between gap-2`}>
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Chip icono="receipt" color="#fde8ea" />
+                <span className="text-sm font-medium truncate">{g.detalle}</span>
+              </span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-sm font-semibold">{formatCOP(g.valor)}</span>
                 <button
@@ -511,11 +580,12 @@ export const CuadreView: React.FC = () => {
               </span>
             </div>
           ))}
-          <Fila texto="Total gastos" valor={formatCOP(r.gastosDelDia)} fuerte />
+          <Fila texto="Total gastos" valor={formatCOP(r.gastosDelDia)} total="color" fondo="#fadadd" />
+          </Lista>
         </div>
 
         <div className={`${tarjeta} p-5`}>
-          <Titulo icono="local_shipping" texto="Pagos a proveedores" />
+          <Titulo icono="local_shipping" texto="Pagos a proveedores" color="#b8b5e1" />
           <form onSubmit={agregarProveedor} className="grid grid-cols-2 sm:grid-cols-[1fr_1.2fr_1fr_auto] gap-2 items-end mb-3">
             <div className="col-span-2 sm:col-span-4">
               <label className={etiqueta} htmlFor="p-nombre">
@@ -562,15 +632,19 @@ export const CuadreView: React.FC = () => {
               <span className="material-symbols-outlined text-lg">add</span>
             </button>
           </form>
-          {proveedoresDia.length === 0 && <p className="text-sm text-gray-500">Sin pagos a proveedores este día.</p>}
+          <Lista>
+          {proveedoresDia.length === 0 && <p className="text-sm text-gray-500 px-3 py-2">Sin pagos a proveedores este día.</p>}
           {proveedoresDia.map((p) => (
-            <div key={p.id} className="flex items-center justify-between gap-2 py-2 border-b border-[#e8e9ef] last:border-0">
+            <div key={p.id} className={`${ficha} flex items-center justify-between gap-2`}>
+              <div className="flex items-center gap-2.5 min-w-0">
+              <Chip icono="inventory" color="#e9e8f7" />
               <div className="min-w-0">
                 <span className="text-sm block">{p.proveedor}</span>
                 <span className="text-[11px] text-gray-500">
                   Caja {p.caja} · {textoMetodo(p.metodo)}
                   {p.caja === 'menor' && p.metodo === 'efectivo' ? ' · sale del cajón' : ' · solo se anota'}
                 </span>
+              </div>
               </div>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-sm font-semibold">{formatCOP(p.valor)}</span>
@@ -585,19 +659,22 @@ export const CuadreView: React.FC = () => {
               </span>
             </div>
           ))}
-          <Fila texto="Sale del cajón" valor={formatCOP(r.proveedoresCajaMenorEfectivo)} fuerte />
-          {r.proveedoresOtros > 0 && <Fila texto="Solo anotado (caja mayor, crédito o transferencia)" valor={formatCOP(r.proveedoresOtros)} />}
+          {r.proveedoresOtros > 0 && <Fila icono="description" color="#e9e8f7" texto="Solo anotado (caja mayor, crédito o transferencia)" valor={formatCOP(r.proveedoresOtros)} />}
+          <Fila texto="Sale del cajón" valor={formatCOP(r.proveedoresCajaMenorEfectivo)} total="color" fondo="#e9e8f7" />
+          </Lista>
         </div>
       </div>
 
       {/* Pagos anteriores */}
       <div className={`${tarjeta} p-5`}>
-        <Titulo icono="handshake" texto="Deudas saldadas (pagos de fiados)" />
+        <Titulo icono="handshake" texto="Deudas saldadas (pagos de fiados)" color="#a6dcd4" />
         <p className="text-xs text-gray-500 mb-2">No cuentan como venta del día: esa venta se contó el día que se fió. Los que fueron en efectivo se restan del efectivo contado para que el día cuadre.</p>
-        {abonosDia.length === 0 && <p className="text-sm text-gray-500">Nadie pagó deudas este día.</p>}
-        {abonosDia.map((m) => (
-          <Fila key={m.id} texto={nombreCliente(m.cliente_id)} nota={textoMetodo(m.metodo || 'efectivo')} valor={formatCOP(m.monto)} />
-        ))}
+        <Lista>
+          {abonosDia.length === 0 && <p className="text-sm text-gray-500 px-3 py-2">Nadie pagó deudas este día.</p>}
+          {abonosDia.map((m) => (
+            <Fila key={m.id} icono="person" color="#dff3f0" texto={nombreCliente(m.cliente_id)} nota={textoMetodo(m.metodo || 'efectivo')} valor={formatCOP(m.monto)} />
+          ))}
+        </Lista>
       </div>
     </div>
   );
