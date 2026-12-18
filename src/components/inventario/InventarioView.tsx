@@ -190,6 +190,11 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
     return matchesSearch && matchesCat && matchesStatus;
   });
 
+  // Al cambiar la búsqueda o un filtro, se vuelve a mostrar desde el principio
+  useEffect(() => {
+    setCuantosVer(60);
+  }, [searchTerm, selectedCategoria, selectedStockStatus]);
+
   const getCategoryInfo = (catId: string) => {
     return (
       categorias.find((c) => c.id === catId) || {
@@ -200,6 +205,7 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
   };
 
   const [abiertoPorCodigo, setAbiertoPorCodigo] = useState('');
+  const [cuantosVer, setCuantosVer] = useState(60);
   const handleOpenAdjust = (prod: Producto, type: '+' | '-') => {
     setAbiertoPorCodigo('');
     setAdjustModalProduct(prod);
@@ -389,13 +395,13 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
       {/* Lista de productos: cada uno en su tarjeta */}
       <div className="flex flex-col gap-2.5">
         {filteredProductos.length > 0 && (
-          <div className={`hidden lg:grid ${isAdmin ? 'grid-cols-[minmax(0,2.4fr)_1fr_1fr_1fr_minmax(140px,1fr)_auto]' : 'grid-cols-[minmax(0,2.4fr)_1fr_1fr_minmax(140px,1fr)_auto]'} gap-4 pl-[104px] pr-5 text-sm font-medium text-[#6e6e76]`}>
+          <div className={`hidden lg:grid ${isAdmin ? 'grid-cols-[minmax(0,2.4fr)_1fr_1fr_1fr_minmax(140px,1fr)_auto]' : 'grid-cols-[minmax(0,2.4fr)_1fr_1fr_minmax(140px,1fr)_auto]'} gap-4 pl-[84px] pr-4 text-sm font-medium text-[#6e6e76]`}>
             <span>Producto</span>
             <span>Precio</span>
             {isAdmin && <span>Costo</span>}
             <span>Unidades</span>
             <span>Estado</span>
-            <span className="w-[176px] text-right">Acciones</span>
+            <span className="w-[216px] text-right">Acciones</span>
           </div>
         )}
         {filteredProductos.length === 0 ? (
@@ -411,7 +417,7 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
             )}
           </div>
         ) : (
-          filteredProductos.map((prod, i) => {
+          filteredProductos.slice(0, cuantosVer).map((prod, i) => {
             const cat = getCategoryInfo(prod.categoria_id);
             const status = getStockStatus(prod);
             const costo = prod.precio_compra ?? prod.costo ?? 0;
@@ -425,7 +431,7 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                 : status === 'alerta'
                 ? { t: 'Poco', c: 'bg-[#f6d066] text-[#1c1c1e]' }
                 : isAdmin && costo <= 0
-                ? { t: 'Falta el costo', c: 'bg-[#fadadd] text-[#1c1c1e]' }
+                ? { t: 'Sin costo', c: 'bg-[#fadadd] text-[#1c1c1e]' }
                 : { t: 'Bien', c: 'bg-[#a6dcd4] text-[#1c1c1e]' };
             const redondo = 'w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0';
             return (
@@ -433,17 +439,17 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                 key={prod.id}
                 style={{ ['--i' as string]: Math.min(i, 10) } as React.CSSProperties}
                 data-producto={prod.id}
-                className={`anim-subir ${prod.por_revisar ? 'bg-[#f6f5fd] ring-2 ring-[#b8b5e1]' : 'bg-white'} rounded-[30px] p-3 pr-5 grid grid-cols-[auto_minmax(0,1fr)] ${isAdmin ? 'lg:grid-cols-[auto_minmax(0,2.4fr)_1fr_1fr_1fr_minmax(140px,1fr)_auto]' : 'lg:grid-cols-[auto_minmax(0,2.4fr)_1fr_1fr_minmax(140px,1fr)_auto]'} items-center gap-x-4 gap-y-2 ${!prod.activo ? 'opacity-60' : ''}`}
+                className={`anim-subir ${prod.por_revisar ? 'bg-[#f6f5fd] ring-2 ring-[#b8b5e1]' : 'bg-white'} rounded-[24px] p-2.5 pr-4 grid grid-cols-[auto_minmax(0,1fr)] ${isAdmin ? 'lg:grid-cols-[auto_minmax(0,2.4fr)_1fr_1fr_1fr_minmax(140px,1fr)_auto]' : 'lg:grid-cols-[auto_minmax(0,2.4fr)_1fr_1fr_minmax(140px,1fr)_auto]'} items-center gap-x-4 gap-y-2 ${!prod.activo ? 'opacity-60' : ''}`}
               >
-                <div className="w-[76px] h-[76px] rounded-[22px] bg-[#f5f6fa] overflow-hidden flex items-center justify-center row-span-2 lg:row-span-1">
+                <div className="w-14 h-14 rounded-[18px] bg-[#f5f6fa] overflow-hidden flex items-center justify-center row-span-2 lg:row-span-1">
                   {prod.imagen_url ? (
                     <img src={prod.imagen_url} alt={prod.nombre} className="w-full h-full object-contain" />
                   ) : (
-                    <span className="material-symbols-outlined text-[#2f7d7d] text-3xl">pets</span>
+                    <span className="material-symbols-outlined text-[#2f7d7d] text-2xl">pets</span>
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[17px] font-semibold text-[#1c1c1e] leading-snug truncate">{prod.nombre}</p>
+                  <p className="text-[16px] font-semibold text-[#1c1c1e] leading-snug truncate" title={prod.nombre}>{prod.nombre}</p>
                   <p className="text-sm text-[#6e6e76] flex items-center gap-1.5 truncate">
                     <span style={{ backgroundColor: prod.color_etiqueta || cat.color_etiqueta }} className="w-2.5 h-2.5 rounded-full inline-block shrink-0" />
                     {cat.nombre} · <span className="capitalize">{prod.unidad_medida}</span>
@@ -473,7 +479,7 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
                   <span>{prod.stock_actual} und.</span>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${estado.c}`}>{estado.t}</span>
                 </div>
-                <div className="col-span-2 lg:col-span-1 flex items-center justify-end gap-1.5 lg:w-[176px]">
+                <div className="col-span-2 lg:col-span-1 flex items-center justify-end gap-1.5 lg:w-[216px]">
                   {canAdjustStock && (
                     <>
                       <button onClick={() => handleOpenAdjust(prod, '+')} title="Agregar unidades" aria-label="Agregar unidades" className={`${redondo} bg-[#f5f6fa] hover:bg-[#a6dcd4] text-lg font-bold`}>
@@ -507,6 +513,16 @@ export const InventarioView: React.FC<InventarioViewProps> = ({
               </div>
             );
           })
+        )}
+        {/* Con cientos de productos se muestran de a poco para que la pantalla no se ponga lenta */}
+        {filteredProductos.length > cuantosVer && (
+          <button
+            type="button"
+            onClick={() => setCuantosVer((n) => n + 60)}
+            className="self-center mt-2 h-11 px-6 rounded-full bg-white text-sm font-semibold text-[#1c1c1e] hover:bg-[#e8e9ef] cursor-pointer"
+          >
+            Mostrar más ({filteredProductos.length - cuantosVer} más)
+          </button>
         )}
       </div>
 
