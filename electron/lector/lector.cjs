@@ -50,7 +50,7 @@ function limpiarCodigo(valor) {
   return String(valor ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CODIGO);
 }
 
-function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, registrarVentas, pedirFormulario, registrarProductos, relayUrl, puerto = PUERTO, carpetaViejo }) {
+function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, registrarVentas, pedirFormulario, registrarProductos, registrarEntrada, relayUrl, puerto = PUERTO, carpetaViejo }) {
   fs.mkdirSync(carpeta, { recursive: true });
   const archivoConfig = path.join(carpeta, 'lector.json');
 
@@ -131,6 +131,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
               nombre: String(p.nombre || '').slice(0, 80),
               precio: Number.isFinite(Number(p.precio)) ? Number(p.precio) : 0,
               ...(Number.isFinite(Number(p.stock)) ? { stock: Number(p.stock) } : {}),
+              ...(Number.isFinite(Number(p.costo)) && Number(p.costo) > 0 ? { costo: Number(p.costo) } : {}),
             });
           },
           () => {
@@ -301,6 +302,64 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
           },
         );
     });
+  // Mercancía que llegó (apartado "Rellenar inventario" del celular): suma unidades a productos que ya existen.
+  // La caja contesta: sumada, repetida (ya se había sumado), espera (no contestó) o error.
+  const limpiarEntrada = (e) => {
+    if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !e.id) return null;
+    const vistos = new Map();
+    for (const x of Array.isArray(e.items) ? e.items.slice(0, 80) : []) {
+      if (!x || typeof x !== 'object') continue;
+      const code = limpiarCodigo(x.code);
+      const cantidad = Math.round(Number(x.cantidad));
+      if (!code || !(cantidad >= 1 && cantidad <= 9999)) continue;
+      const costo = plata(x.costo);
+      const ya = vistos.get(code.toLowerCase());
+      if (ya) {
+        ya.cantidad = Math.min(9999, ya.cantidad + cantidad);
+        if (costo) ya.costo = costo;
+      } else vistos.set(code.toLowerCase(), { code, cantidad, ...(costo ? { costo } : {}) });
+    }
+    if (!vistos.size) return null;
+    return {
+      id: e.id.slice(0, 40),
+      proveedor: texto(e.proveedor, 80),
+      items: [...vistos.values()],
+      ts: Number.isFinite(Number(e.ts)) ? Number(e.ts) : Date.now(),
+    };
+  };
+  const pasarEntrada = (entrada) =>
+    new Promise((listo) => {
+      const esperar = (motivo) => ({ id: entrada.id, estado: 'espera', motivo });
+      if (typeof registrarEntrada !== 'function') return listo(esperar('La caja no contestó'));
+      const reloj = setTimeout(() => listo(esperar('La caja no contestó')), 8000);
+      Promise.resolve()
+        .then(() => registrarEntrada(entrada))
+        .then(
+          (r) => {
+            clearTimeout(reloj);
+            if (!r || typeof r !== 'object') return listo(esperar('La caja no contestó'));
+            const filas = (Array.isArray(r.filas) ? r.filas : []).slice(0, 80).map((f) => ({
+              code: texto(f && f.code, 64),
+              ...(f && f.nombre ? { nombre: texto(f.nombre, 80) } : {}),
+              ...(f && Number.isFinite(Number(f.antes)) ? { antes: Number(f.antes) } : {}),
+              ...(f && Number.isFinite(Number(f.ahora)) ? { ahora: Number(f.ahora) } : {}),
+              llegaron: Number(f && f.llegaron) || 0,
+              ...(f && f.error ? { error: texto(f.error, 120) } : {}),
+            }));
+            listo({
+              id: entrada.id,
+              estado: ['sumada', 'repetida', 'espera', 'error'].includes(r.estado) ? r.estado : 'espera',
+              ...(r.motivo ? { motivo: texto(r.motivo, 120) } : {}),
+              filas,
+            });
+          },
+          () => {
+            clearTimeout(reloj);
+            listo(esperar('La caja no contestó'));
+          },
+        );
+    });
+
   // Tipos (categorías) y presentaciones de la caja, para los botones del formulario del celular
   const formulario = () =>
     new Promise((listo) => {
@@ -322,8 +381,65 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
         );
     });
 
-  const recibir = (data, origen, responder) => {
+  // ---------------- Mensajes grandes en trozos ----------------
+  // El relay de Internet bota todo mensaje de más de 8 KB (un producto con foto pesa más):
+  // los grandes van en partes {type: 'TROZO', id, i, n, d} y se vuelven a juntar al llegar.
+  const TROZO_MAX = 6000;
+  const partirEnTrozos = (msg) => {
+    const texto = JSON.stringify(msg);
+    if (texto.length <= 7000) return [msg];
+    const id = crypto.randomBytes(8).toString('hex');
+    const partes = [];
+    for (let i = 0; i < texto.length; ) {
+      let largo = TROZO_MAX;
+      // Comillas o tildes ocupan más al ir dentro de otro JSON: se achica la parte si hace falta
+      while (largo > 500 && JSON.stringify(texto.slice(i, i + largo)).length > 7000) largo = Math.floor(largo / 2);
+      partes.push(texto.slice(i, i + largo));
+      i += largo;
+    }
+    return partes.map((d, i) => ({ type: 'TROZO', id, i, n: partes.length, d }));
+  };
+  const enTrozos = (responder) => (msg) => partirEnTrozos(msg).forEach((m) => responder(m));
+  const trozos = new Map(); // id -> {n, partes, largo, hora}
+  const juntarTrozo = (data) => {
+    const id = typeof data.id === 'string' ? data.id.slice(0, 40) : '';
+    const n = Number(data.n);
+    const i = Number(data.i);
+    if (!id || !Number.isInteger(n) || n < 1 || n > 60 || !Number.isInteger(i) || i < 0 || i >= n || typeof data.d !== 'string' || data.d.length > 8000) return null;
+    const ahora = Date.now();
+    for (const [k, v] of trozos) if (ahora - v.hora > 60000) trozos.delete(k);
+    let t = trozos.get(id);
+    if (!t) {
+      if (trozos.size >= 20) return null;
+      t = { n, partes: Array.from({ length: n }, () => undefined), largo: 0, hora: ahora };
+      trozos.set(id, t);
+    }
+    if (t.n !== n || t.partes[i] !== undefined) return null;
+    t.partes[i] = data.d;
+    t.largo += data.d.length;
+    t.hora = ahora;
+    if (t.largo > 200 * 1024) {
+      trozos.delete(id);
+      return null;
+    }
+    for (let k = 0; k < n; k++) if (t.partes[k] === undefined) return null;
+    trozos.delete(id);
+    try {
+      const junto = JSON.parse(t.partes.join(''));
+      return junto && typeof junto === 'object' && junto.type !== 'TROZO' ? junto : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const recibir = (data, origen, responderDirecto) => {
     if (!data || typeof data !== 'object') return;
+    const responder = enTrozos(responderDirecto);
+    if (data.type === 'TROZO') {
+      const junto = juntarTrozo(data);
+      if (junto) recibir(junto, origen, responderDirecto);
+      return;
+    }
     if (data.type === 'PING') {
       responder({ type: 'PONG', client_time: data.client_time || 0, server_time: Date.now() });
     } else if (data.type === 'SCAN') {
@@ -358,9 +474,18 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
         .filter((p) => p && typeof p.id === 'string' && !lista.some((x) => x.id === p.id.slice(0, 40)))
         .map((p) => ({ id: p.id.slice(0, 40), estado: 'error', motivo: 'Faltan datos: código, nombre o precio' }));
       pasarProductos(lista).then((resultados) => responder({ type: 'PRODUCTOS_ACK', resultados: [...resultados, ...malos] }));
+    } else if (data.type === 'ENTRADA') {
+      const entrada = limpiarEntrada(data.entrada);
+      if (!entrada) {
+        const id = data.entrada && typeof data.entrada.id === 'string' ? data.entrada.id.slice(0, 40) : '';
+        if (id) responder({ type: 'ENTRADA_ACK', resultado: { id, estado: 'error', motivo: 'El pedido llegó vacío', filas: [] } });
+        return;
+      }
+      pasarEntrada(entrada).then((resultado) => responder({ type: 'ENTRADA_ACK', resultado }));
     } else if (data.type === 'FORM_REQUEST') {
       formulario().then((f) => {
-        if (f) responder({ type: 'FORM_DATA', ...f });
+        // trozos: esta caja junta mensajes grandes (el celular puede mandarle productos con foto)
+        if (f) responder({ type: 'FORM_DATA', ...f, trozos: true, entradas: true });
       });
     } else if (data.type === 'CATALOG_REQUEST') {
       mandarCatalogo(typeof data.version === 'string' ? data.version.slice(0, 40) : '', responder);
@@ -761,6 +886,10 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     const r = await preguntar('lector:productos', { productos }, 7000);
     return Array.isArray(r) ? r : undefined;
   };
+  const registrarEntrada = async (entrada) => {
+    const r = await preguntar('lector:entrada', { entrada }, 7000);
+    return r && typeof r === 'object' ? r : undefined;
+  };
   const registrarVentas = async (ventas) => {
     const r = await preguntar('lector:ventas', { ventas }, 7000);
     return Array.isArray(r) ? r : undefined;
@@ -769,7 +898,7 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     const listo = r && esperando.get(r.id);
     if (!listo) return;
     esperando.delete(r.id);
-    listo('resultados' in r ? r.resultados : 'catalogo' in r ? r.catalogo : 'formulario' in r ? r.formulario : r.producto);
+    listo('resultados' in r ? r.resultados : 'catalogo' in r ? r.catalogo : 'formulario' in r ? r.formulario : 'resultado' in r ? r.resultado : r.producto);
   });
   const lector = crearLector({
     buscarProducto,
@@ -777,6 +906,7 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     registrarVentas,
     pedirFormulario,
     registrarProductos,
+    registrarEntrada,
     carpeta,
     carpetaWeb,
     carpetaViejo: process.env.APPDATA ? path.join(process.env.APPDATA, 'NUNO-Lector') : undefined,

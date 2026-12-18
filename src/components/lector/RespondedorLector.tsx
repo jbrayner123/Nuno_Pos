@@ -3,6 +3,7 @@
 //   - "¿me das la lista de precios?" (el celular la guarda para usarla con la caja apagada)
 //   - "estas son las ventas que hice sin luz" (entran a Ventas y descuentan unidades)
 //   - "creé este producto nuevo" (entra al inventario marcado "Del celular · por revisar")
+//   - "llegó esta mercancía" (apartado Rellenar inventario: suma unidades; nunca dos veces el mismo pedido)
 import { useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -16,6 +17,7 @@ import {
 } from '../../services/lector';
 import { avisar } from '../../utils/dialogos';
 import { formatCOP } from '../../utils/formatters';
+import { EVENTO_ENTRADA_CELULAR } from './EntradaCelular';
 
 /** Aviso en la caja cuando llega un producto del celular (lo pinta AvisoProductoCelular). */
 export const EVENTO_PRODUCTO_CELULAR = 'nuno:producto-celular';
@@ -83,6 +85,12 @@ export const RespondedorLector = () => {
         unidades: ultimos.current.unidadesMedida,
       })),
       api.onProductos?.(registrarProductos),
+      api.onEntrada?.((entrada) => {
+        const r = ultimos.current.registrarEntradaCelular(entrada);
+        // La ventana se abre cuando React ya pintó la entrada guardada
+        if (r.nueva) setTimeout(() => window.dispatchEvent(new CustomEvent(EVENTO_ENTRADA_CELULAR, { detail: entrada.id })), 0);
+        return r;
+      }),
       api.onVentas?.((lista) => {
         const resultados = ultimos.current.registrarVentasCelular(lista);
         const entraron = lista.filter((v) => resultados.some((r) => r.id === v.id && r.nueva));

@@ -52,6 +52,12 @@
         <button class="redondo oscuro" id="btn-host-config" type="button" aria-label="Conexión y ajustes"><i data-ico="engranaje"></i></button>
       </header>
 
+      <div class="apartados" id="apartados" role="tablist" aria-label="Qué vas a hacer">
+        <button type="button" role="tab" data-apartado="vender" class="si" aria-selected="true"><i data-ico="carrito"></i> Vender</button>
+        <button type="button" role="tab" data-apartado="rellenar" aria-selected="false"><i data-ico="caja"></i> Rellenar inventario</button>
+      </div>
+      <div class="globo-nuevo" id="globo-rellenar" hidden><b>Nuevo:</b> cuando llegue mercancía, toca aquí y escanea lo que llegó. <button type="button" id="globo-ok">Entendido</button></div>
+
       <div class="modo" id="selector-modo" role="radiogroup" aria-label="Forma de leer">
         <button type="button" role="radio" data-modo="TRIGGER" class="si" aria-checked="true">Un toque</button>
         <button type="button" role="radio" data-modo="CONTINUOUS" aria-checked="false">Seguido</button>
@@ -74,6 +80,10 @@
         <b>Escaneado hoy</b><span><span id="dock-history-badge">0</span> hoy · ver todo</span>
       </button>
       <div class="tira-filas" id="tira-filas"></div>
+      <button class="tira-cab rell-cab" id="rell-cab" type="button">
+        <b>Llegó hoy</b><span class="rell-ver" id="rell-resumen">Escanea lo que llegó</span>
+      </button>
+      <div class="tira-filas" id="rell-filas"></div>
       <div class="mandos">
         <button class="chico" id="btn-torch" type="button"><span><i data-ico="linterna"></i></span>Linterna</button>
         <button class="gatillo" id="btn-trigger" type="button" aria-label="Escanear"><i data-ico="barras"></i><i data-ico="cerrar"></i></button>
@@ -296,6 +306,65 @@
     <div class="l-abajo"><button class="btn l-btn" id="listo-seguir" type="button"><i data-ico="barras"></i> Seguir escaneando</button></div>
   </section>
   <input type="file" id="nuevo-foto-input" accept="image/*" hidden>
+
+  <!-- ============ RELLENAR: ¿CUÁNTAS LLEGARON? ============ -->
+  <section class="pantalla vender rell" id="rell-hoja" aria-label="Cuántas llegaron">
+    <div class="v-fondo" id="rell-hoja-fondo"></div>
+    <div class="v-hoja" role="dialog" aria-labelledby="rell-nombre">
+      <span class="v-asa"></span>
+      <span class="r-tag" id="rell-tag"><i data-ico="check"></i> <span id="rell-tag-txt">Ya está en la caja</span></span>
+      <div class="r-prod"><div class="r-ini" id="rell-ini"></div><div><h2 class="t" id="rell-nombre"></h2><small class="mono" id="rell-codigo"></small></div></div>
+      <div class="r-hay"><div><span>En la tienda ahora</span><b class="mono" id="rell-hay"></b></div><div><span>Se vende a</span><b class="mono" id="rell-precio"></b></div></div>
+      <p class="r-ya" id="rell-ya" hidden></p>
+      <span class="n-lbl">¿Cuántas llegaron?</span>
+      <div class="r-grande">
+        <button type="button" id="rell-menos" aria-label="Una menos"><i data-ico="menos"></i></button>
+        <input id="rell-cant" class="mono" type="text" inputmode="numeric" autocomplete="off" value="1" aria-label="Cuántas llegaron">
+        <button type="button" class="mas" id="rell-mas" aria-label="Una más"><i data-ico="mas"></i></button>
+      </div>
+      <div class="r-atajos" id="rell-atajos"><button type="button" data-n="1">1</button><button type="button" data-n="6">6</button><button type="button" data-n="12">12</button><button type="button" data-n="24">24</button></div>
+      <span class="n-lbl">Me costó cada una (si cambió)</span>
+      <div class="r-costo"><div class="n-campo n-plata"><em>$</em><input id="rell-costo" type="text" inputmode="numeric" autocomplete="off" placeholder="Igual que antes"></div><small id="rell-costo-antes"></small></div>
+      <div class="r-quedan"><span>Quedarán en la tienda</span><b class="mono" id="rell-quedan"></b></div>
+      <button class="btn r-sumar" id="rell-sumar" type="button"><i data-ico="mas"></i> Sumar al pedido</button>
+    </div>
+  </section>
+
+  <!-- ============ RELLENAR: PEDIDO DE HOY ============ -->
+  <section class="pantalla nuevo" id="rell-pedido" aria-label="Pedido de hoy">
+    <header class="n-top">
+      <button class="redondo borde" id="rellp-atras" type="button" aria-label="Volver"><i data-ico="atras"></i></button>
+      <span>Rellenar inventario</span>
+      <span class="hueco"></span>
+    </header>
+    <div class="n-scroll">
+      <h1 class="t">Pedido de hoy</h1>
+      <p class="n-lead">Revisa antes de mandarlo a la caja.</p>
+      <label class="n-lbl" for="rellp-proveedor">Proveedor (opcional)</label>
+      <div class="n-campo"><i data-ico="camion"></i><input id="rellp-proveedor" type="text" maxlength="80" autocomplete="off" placeholder="¿Quién lo trajo?"></div>
+      <span class="n-lbl">Llegaron</span>
+      <div id="rellp-lista"></div>
+      <div class="rp-total" id="rellp-total"></div>
+      <button class="enlace rp-vaciar" id="rellp-vaciar" type="button">Vaciar el pedido</button>
+    </div>
+    <div class="n-abajo"><button class="btn btn-verde" id="rellp-mandar" type="button"><i data-ico="check"></i> Mandar a la caja</button></div>
+  </section>
+
+  <!-- ============ RELLENAR: LISTO ============ -->
+  <section class="pantalla listo" id="rell-listo" aria-label="Pedido mandado">
+    <div class="l-scroll">
+      <div class="l-ok" id="rl-icono"><i data-ico="check"></i></div>
+      <h1 class="t" id="rl-titulo">¡Se sumaron las unidades!</h1>
+      <p class="l-sub" id="rl-sub"></p>
+      <div class="papel l-papel">
+        <div class="rl-cab"><span>Producto</span><span>Antes → ahora</span></div>
+        <div id="rl-filas"></div>
+        <div class="rl-tot"><span>Total que llegó</span><span class="mono" id="rl-total"></span></div>
+      </div>
+      <div class="l-sinred" id="rl-sinred"><i data-ico="nube"></i><div><b>¿Sin internet?</b>El pedido se guarda en el celular y se suma solo cuando vuelva la conexión. Nunca se suma dos veces.</div></div>
+    </div>
+    <div class="l-abajo"><button class="btn l-btn" id="rl-seguir" type="button"><i data-ico="barras"></i> Seguir rellenando</button></div>
+  </section>
 
   <input type="file" id="gallery-input" accept="image/*" hidden>
   <div id="gallery-decoder" hidden></div>

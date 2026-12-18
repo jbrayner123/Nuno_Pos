@@ -11,6 +11,18 @@ const { WebSocketServer, WebSocket } = require('ws');
 const { crearLector, limpiarCodigo, ipPrincipal } = require('./lector.cjs');
 
 const web = path.join(__dirname, 'web');
+// Junta los mensajes que la caja manda en trozos (como hace el celular)
+const juntador = (r) => {
+  const partes = new Map();
+  return (m) => {
+    const x = JSON.parse(m.toString());
+    if (x.type !== 'TROZO') return r.push(x);
+    const p = partes.get(x.id) || [];
+    p[x.i] = x.d;
+    partes.set(x.id, p);
+    if (p.filter((d) => d !== undefined).length === x.n) r.push(JSON.parse(p.join('')));
+  };
+};
 const carpetaTemp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nuno-lector-'));
 const esperar = (cond, ms = 4000) =>
   new Promise((ok, mal) => {
@@ -182,7 +194,12 @@ test('lista de precios para el celular: llega por partes y no se repite si no ca
   await lector.encender();
   const ws = new WebSocket('wss://127.0.0.1:18448/ws', { rejectUnauthorized: false });
   const r = [];
-  ws.on('message', (m) => r.push(JSON.parse(m.toString())));
+  const crudos = [];
+  const juntar = juntador(r);
+  ws.on('message', (m) => {
+    crudos.push(m.toString().length);
+    juntar(m);
+  });
   await new Promise((ok) => ws.on('open', ok));
 
   ws.send(JSON.stringify({ type: 'CATALOG_REQUEST', version: '' }));
@@ -193,6 +210,8 @@ test('lista de precios para el celular: llega por partes y no se repite si no ca
   const todos = partes.flatMap((x) => x.productos);
   assert.strictEqual(todos.length, 950);
   assert.deepStrictEqual(todos[0], [['770', 'sku-0'], 'Producto 0', 1000]);
+  // Ningún mensaje pasa de 8 KB (el relay de Internet los botaría)
+  assert.ok(Math.max(...crudos) <= 7100, `mensaje de ${Math.max(...crudos)}`);
   const version = partes[0].version;
 
   // Ya la tiene: solo se confirma
@@ -274,7 +293,7 @@ test('productos nuevos desde el celular: se limpian, la caja contesta por cada u
 
   ws.send(JSON.stringify({ type: 'FORM_REQUEST' }));
   await esperar(() => r.some((x) => x.type === 'FORM_DATA'));
-  assert.deepStrictEqual(r.find((x) => x.type === 'FORM_DATA'), { type: 'FORM_DATA', categorias: ['Snacks', 'Accesorios'], unidades: ['unidad', 'bolsa'] });
+  assert.deepStrictEqual(r.find((x) => x.type === 'FORM_DATA'), { type: 'FORM_DATA', categorias: ['Snacks', 'Accesorios'], unidades: ['unidad', 'bolsa'], trozos: true, entradas: true });
 
   // Una foto pequeña (JPEG) pasa; un "data:" raro no
   const foto = 'data:image/jpeg;base64,' + Buffer.alloc(30 * 1024, 7).toString('base64');
@@ -299,6 +318,123 @@ test('productos nuevos desde el celular: se limpian, la caja contesta por cada u
     { id: 'p2', estado: 'existe', nombre: 'Galletas' },
     { id: 'p3', estado: 'error', motivo: 'Faltan datos: código, nombre o precio' },
   ]);
+  ws.close();
+  await lector.apagar();
+});
+
+test('por Internet (relay que bota lo de más de 8 KB): el producto con foto llega en trozos', async () => {
+  // Relay de prueba igual al de Cloudflare: mensajes > 8 KB se botan sin avisar
+  const MAX = 8 * 1024;
+  const relay = http.createServer();
+  const wssRelay = new WebSocketServer({ server: relay });
+  let pc = null;
+  const alCelular = [];
+  let botados = 0;
+  wssRelay.on('connection', (s) => {
+    pc = s;
+    s.on('message', (m) => {
+      const t = m.toString();
+      if (t === 'ping') return s.send('pong');
+      if (t.length > MAX) return botados++;
+      alCelular.push(JSON.parse(t).data);
+    });
+  });
+  await new Promise((ok) => relay.listen(18449, '127.0.0.1', ok));
+  const recibidos = [];
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18450,
+    relayUrl: 'http://127.0.0.1:18449',
+    registrarProductos: (lista) => {
+      recibidos.push(...lista);
+      return lista.map((p) => ({ id: p.id, estado: 'creado', nombre: p.nombre }));
+    },
+  });
+  await lector.encender();
+  await esperar(() => lector.estado().relay === 'conectado');
+
+  // El celular parte el mensaje como lo hace app.js (misma regla: <= 7000 por parte)
+  const foto = 'data:image/jpeg;base64,' + Buffer.alloc(50 * 1024, 9).toString('base64');
+  const msg = JSON.stringify({ type: 'PRODUCTOS_NUEVOS', productos: [{ id: 'g1', code: '7700001', nombre: 'Collar "grande"', categoria: 'Accesorios', precio: 25000, foto }] });
+  assert.ok(msg.length > MAX);
+  const partes = [];
+  for (let i = 0; i < msg.length; i += 6000) partes.push(msg.slice(i, i + 6000));
+  // Llegan en desorden y con uno repetido: igual se juntan bien
+  const orden = partes.map((d, i) => ({ type: 'TROZO', id: 't1', i, n: partes.length, d })).reverse();
+  orden.push(orden[0]);
+  for (const data of orden) {
+    const envuelto = JSON.stringify({ event: 'msg', from: 'tel-1', data });
+    assert.ok(envuelto.length <= MAX);
+    pc.send(envuelto);
+  }
+  await esperar(() => recibidos.length === 1);
+  assert.strictEqual(recibidos[0].foto, foto);
+  assert.strictEqual(recibidos[0].nombre, 'Collar "grande"');
+
+  // La respuesta llega al celular y nada se botó en el relay
+  await esperar(() => alCelular.some((x) => x.type === 'PRODUCTOS_ACK'));
+  assert.strictEqual(botados, 0);
+  assert.strictEqual(alCelular.find((x) => x.type === 'PRODUCTOS_ACK').resultados[0].estado, 'creado');
+
+  // Trozos dañados no hacen nada
+  pc.send(JSON.stringify({ event: 'msg', from: 'tel-1', data: { type: 'TROZO', id: 'x', i: 5, n: 2, d: 'a' } }));
+  pc.send(JSON.stringify({ event: 'msg', from: 'tel-1', data: { type: 'TROZO', id: 'y', i: 0, n: 1, d: '{no es json' } }));
+  await new Promise((ok) => setTimeout(ok, 200));
+  assert.strictEqual(recibidos.length, 1);
+
+  await lector.apagar();
+  wssRelay.close();
+  relay.close();
+});
+
+test('rellenar inventario: la entrada se limpia (códigos repetidos se juntan) y la caja contesta', async () => {
+  const recibidas = [];
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18451,
+    relayUrl: '',
+    registrarEntrada: (e) => {
+      recibidas.push(e);
+      return { estado: 'sumada', filas: e.items.map((x) => ({ code: x.code, nombre: 'P ' + x.code, antes: 4, ahora: 4 + x.cantidad, llegaron: x.cantidad })) };
+    },
+  });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18451/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', juntador(r));
+  await new Promise((ok) => ws.on('open', ok));
+  ws.send(JSON.stringify({
+    type: 'ENTRADA',
+    entrada: {
+      id: 'e1',
+      proveedor: ' Distribuidora\nPet ',
+      ts: 1,
+      items: [
+        { code: '770111', cantidad: 12, costo: 24000 },
+        { code: '770111 ', cantidad: 3 },
+        { code: '770222', cantidad: 0 },
+        { code: '', cantidad: 5 },
+        { code: '770333', cantidad: 10, costo: -5 },
+      ],
+    },
+  }));
+  await esperar(() => r.some((x) => x.type === 'ENTRADA_ACK'));
+  assert.deepStrictEqual(recibidas[0], {
+    id: 'e1',
+    proveedor: 'Distribuidora Pet',
+    ts: 1,
+    items: [{ code: '770111', cantidad: 15, costo: 24000 }, { code: '770333', cantidad: 10 }],
+  });
+  const ack = r.find((x) => x.type === 'ENTRADA_ACK').resultado;
+  assert.strictEqual(ack.estado, 'sumada');
+  assert.deepStrictEqual(ack.filas[0], { code: '770111', nombre: 'P 770111', antes: 4, ahora: 19, llegaron: 15 });
+
+  // Vacía: error claro
+  ws.send(JSON.stringify({ type: 'ENTRADA', entrada: { id: 'e2', items: [{ code: 'x', cantidad: 0 }] } }));
+  await esperar(() => r.filter((x) => x.type === 'ENTRADA_ACK').length === 2);
+  assert.strictEqual(r.filter((x) => x.type === 'ENTRADA_ACK')[1].resultado.estado, 'error');
   ws.close();
   await lector.apagar();
 });

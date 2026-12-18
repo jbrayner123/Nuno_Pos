@@ -41,6 +41,7 @@ interface ApiLector {
   onVentas?: (registrar: (lista: VentaDelCelular[]) => ResultadoVentaCelular[] | undefined) => () => void;
   onProductos?: (registrar: (lista: ProductoDelCelular[]) => ResultadoProductoCelular[] | undefined) => () => void;
   onFormulario?: (dar: () => FormularioCelular | undefined) => () => void;
+  onEntrada?: (registrar: (entrada: EntradaDelCelular) => ResultadoEntradaCelular | undefined) => () => void;
 }
 
 /** Un producto nuevo creado en el celular (ya revisado por electron/lector). */
@@ -108,6 +109,23 @@ export interface ResultadoVentaCelular {
   nueva?: boolean;
 }
 
+/** Mercancía que llegó, escaneada en el apartado "Rellenar inventario" del celular. */
+export interface EntradaDelCelular {
+  id: string;
+  proveedor: string;
+  items: { code: string; cantidad: number; costo?: number }[];
+  ts: number;
+}
+
+/** Lo que la caja le contesta al celular por una entrada de mercancía. */
+export interface ResultadoEntradaCelular {
+  estado: 'sumada' | 'repetida' | 'espera' | 'error';
+  motivo?: string;
+  filas: { code: string; nombre?: string; antes?: number; ahora?: number; llegaron: number; error?: string }[];
+  /** Se sumó ahora (no es una repetición). */
+  nueva?: boolean;
+}
+
 /** Un producto de la lista de precios que el celular guarda para usar con la caja apagada. */
 export interface ProductoDeLaLista {
   codigos: string[];
@@ -120,6 +138,7 @@ export interface ProductoParaCelular {
   nombre: string;
   precio: number;
   stock: number;
+  costo?: number;
 }
 
 interface ProductoBuscable {
@@ -127,6 +146,8 @@ interface ProductoBuscable {
   nombre: string;
   precio_venta: number;
   stock_actual: number;
+  precio_compra?: number;
+  costo?: number;
   activo: boolean;
   codigo_barras?: string | null;
   sku?: string | null;
@@ -139,7 +160,9 @@ export const productoDelCodigo = (productos: ProductoBuscable[], codigo: string)
   const p = productos.find(
     (x) => x.activo && ((x.codigo_barras || '').trim().toLowerCase() === q || (x.sku || '').toLowerCase() === q || x.id.toLowerCase() === q),
   );
-  return p ? { nombre: p.nombre, precio: p.precio_venta, stock: p.stock_actual } : null;
+  if (!p) return null;
+  const costo = p.precio_compra ?? p.costo;
+  return { nombre: p.nombre, precio: p.precio_venta, stock: p.stock_actual, ...(costo && costo > 0 ? { costo } : {}) };
 };
 
 export const apiLector = (): ApiLector | null => {
