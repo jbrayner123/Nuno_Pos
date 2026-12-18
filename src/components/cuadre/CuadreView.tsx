@@ -363,7 +363,9 @@ export const CuadreView: React.FC = () => {
             texto="Efectivo"
             valor={formatCOP(r.efectivo.valor)}
             nota={
-              r.efectivo.calculado
+              r.efectivo.calculado && r.efectivo.baseFija
+                ? `Ventas en efectivo ${formatCOP(r.efectivoVentas)} − gastos ${formatCOP(r.totalGastos)}${r.efectivo.valor !== r.efectivoVentas - r.totalGastos ? ` ${r.efectivo.valor > r.efectivoVentas - r.totalGastos ? '+ sobró' : '− faltó'} ${formatCOP(Math.abs(r.efectivo.valor - (r.efectivoVentas - r.totalGastos)))} en la base` : ''}`
+                : r.efectivo.calculado
                 ? `Contado ${formatCOP(r.efectivoContado || 0)} − base ${formatCOP(r.base)}${r.abonos.efectivo ? ` − deudas saldadas ${formatCOP(r.abonos.efectivo)}` : ''}`
                 : 'Lo que registró el sistema (falta contar al cerrar)'
             }
