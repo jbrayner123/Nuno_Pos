@@ -118,8 +118,9 @@ input { font: inherit; color: inherit; user-select: text; -webkit-user-select: t
 .caja-chip[data-estado="sin-caja"] small::before { background: #c3c8d2; }
 @keyframes parpadeo { 50% { opacity: .3; } }
 
-.modo { position: absolute; top: calc(var(--safe-top) + 70px); left: 50%; transform: translateX(-50%); display: flex; background: rgba(14,28,46,.6); border-radius: 11px; padding: 3px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.modo button { padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; color: rgba(255,255,255,.8); transition: background .2s, color .2s; }
+/* Abajo, entre el zoom y la galería: así no tapa lo que ve la cámara */
+.modo { position: absolute; bottom: 28px; height: 44px; align-items: center; left: 50%; transform: translateX(-50%); display: flex; background: rgba(14,28,46,.6); border-radius: 22px; padding: 3px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.modo button { height: 38px; padding: 0 14px; border-radius: 19px; white-space: nowrap; font-weight: 600; font-size: 13px; color: rgba(255,255,255,.8); transition: background .2s, color .2s; }
 .modo button.si { background: #fff; color: var(--tinta); }
 .escanear.vinculando .modo { display: none; }
 
@@ -403,7 +404,6 @@ input.n-campo:focus, .n-plata:focus-within { border-color: var(--verde); box-sha
 .apartados button { height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 700; font-size: 14px; color: rgba(255,255,255,.85); white-space: nowrap; transition: background .2s, color .2s; }
 .apartados button svg { width: 18px; height: 18px; }
 .apartados button.si { background: #fff; color: var(--tinta); }
-.escanear .modo { top: calc(var(--safe-top) + 120px); }
 .globo-nuevo { position: absolute; z-index: 3; top: calc(var(--safe-top) + 118px); right: calc(var(--safe-right) + 16px); width: min(230px, 62vw); background: var(--amarillo); color: var(--tinta); padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.35; font-weight: 500; box-shadow: 0 12px 24px rgba(0,0,0,.35); }
 .globo-nuevo::before { content: ''; position: absolute; top: -7px; right: 25%; width: 14px; height: 14px; background: var(--amarillo); transform: rotate(45deg); }
 .globo-nuevo button { display: block; margin-top: 8px; font-weight: 700; font-size: 13px; text-decoration: underline; }
