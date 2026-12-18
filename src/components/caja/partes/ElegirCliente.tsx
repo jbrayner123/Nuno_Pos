@@ -6,7 +6,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EVENTO_ELEGIR_CLIENTE } from './atajos';
 import type { Cliente, Mascota } from '../../../types';
 import { formatCOP, plural } from '../../../utils/formatters';
-import { AvatarMascota } from '../../agenda/banos/FotoMascota';
 import { colorDeMascota } from '../../../utils/agendaBanos';
 
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -22,6 +21,29 @@ const Resaltar: React.FC<{ texto: string; q: string }> = ({ texto, q }) => {
       <mark className="bg-[#f8db42]/60 text-inherit rounded-[3px] px-[1px]">{texto.slice(i, i + q.length)}</mark>
       {texto.slice(i + q.length)}
     </>
+  );
+};
+
+/** La foto de la mascota si tiene (y carga); si no, un ícono suave: huellita si tiene mascota, persona si no. */
+const AvatarCliente: React.FC<{ cliente: Cliente; pets: Mascota[]; tam: number }> = ({ cliente, pets, tam }) => {
+  const foto = pets.find((m) => m.foto_url)?.foto_url || '';
+  const [fallo, setFallo] = useState(false);
+  useEffect(() => setFallo(false), [foto]);
+  const hayMascota = pets.length > 0;
+  return (
+    <span
+      className="relative shrink-0 rounded-full overflow-hidden flex items-center justify-center"
+      style={{ width: tam, height: tam, backgroundColor: hayMascota ? colorDeMascota(cliente.id) : '#dcf3ee' }}
+      aria-hidden="true"
+    >
+      <span
+        className={`material-symbols-outlined ${hayMascota ? 'text-[#1c1c1e]/65' : 'text-[#2f7d7d]'}`}
+        style={{ fontSize: Math.round(tam * 0.55), fontVariationSettings: "'FILL' 1" }}
+      >
+        {hayMascota ? 'pets' : 'person'}
+      </span>
+      {foto && !fallo && <img src={foto} alt="" loading="lazy" draggable={false} onError={() => setFallo(true)} className="absolute inset-0 w-full h-full object-cover" />}
+    </span>
   );
 };
 
@@ -132,7 +154,7 @@ export const ElegirCliente: React.FC<{
       >
         <span className="flex items-center gap-2.5 min-w-0">
           {actual ? (
-            <AvatarMascota nombre={petsActual[0]?.nombre || actual.nombre_completo} foto={petsActual[0]?.foto_url} color={colorDeMascota(actual.id)} tam={grande ? 42 : 36} />
+            <AvatarCliente cliente={actual} pets={petsActual} tam={grande ? 42 : 36} />
           ) : (
             <span className={`${grande ? 'w-[42px] h-[42px]' : 'w-9 h-9'} shrink-0 rounded-full bg-[#f5f6fa] text-[#8a8f9c] flex items-center justify-center`}>
               <span className="material-symbols-outlined text-[20px]">{obligatorio ? 'person_search' : 'storefront'}</span>
@@ -230,7 +252,7 @@ export const ElegirCliente: React.FC<{
                   marcada={marcado === i}
                   activa={c.id === elegido}
                   onHover={() => setMarcado(i)}
-                  avatar={<AvatarMascota nombre={pets[0]?.nombre || c.nombre_completo} foto={pets[0]?.foto_url} color={colorDeMascota(c.id)} tam={40} />}
+                  avatar={<AvatarCliente cliente={c} pets={pets} tam={40} />}
                   titulo={<Resaltar texto={c.nombre_completo} q={q} />}
                   detalle={
                     <>
