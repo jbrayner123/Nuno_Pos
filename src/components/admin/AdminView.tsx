@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { textoMovimiento } from '../../utils/textoMovimiento';
 import { AjustesCuadre } from './AjustesCuadre';
 import { AjustesTelegram } from './AjustesTelegram';
+import { Destacado, tarjeta } from '../cuadre/piezasVisuales';
 import { avisosPrendidos } from '../../utils/avisosTelegram';
 import { CopiasAutomaticas } from './CopiasAutomaticas';
 import { ReciboImpresora } from './ReciboImpresora';
@@ -187,8 +188,7 @@ export const AdminView: React.FC = () => {
     // Si sale bien se cierra la sesión y se vuelve a entrar con los datos recuperados
   };
 
-  const card =
-    'bg-white rounded-[32px]';
+  const card = tarjeta;
   const field =
     'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
   const label = 'text-xs font-semibold text-gray-500 mb-1.5 block';
@@ -198,7 +198,7 @@ export const AdminView: React.FC = () => {
         <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${tint}`}>
           <span className="material-symbols-outlined text-xl">{icon}</span>
         </span>
-        <h3 className="font-display font-bold text-base text-[#1c1c1e] truncate">{title}</h3>
+        <h3 className="font-display font-bold text-[17px] text-[#1c1c1e] truncate">{title}</h3>
       </div>
       {extra}
     </div>
@@ -377,90 +377,36 @@ export const AdminView: React.FC = () => {
 
       {/* TAB: EQUIPO Y MOVIMIENTOS */}
       {activeAdminTab === 'operaciones' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {isAdminUser && (
-          <div className="lg:col-span-4 lg:order-2 flex flex-col gap-6">
-            {/* Backup (admins only) */}
-            <section className={`${card} p-5 flex flex-col gap-4`}>
-              {cardTitle('save', 'Copia de seguridad', 'bg-[#a6dcd4]/40 text-[#2f7d7d]')}
-              <p className="text-sm text-gray-500 leading-relaxed">
-                Guarda todo en un archivo .zip: productos con sus fotos, ventas, clientes, fiados, citas y equipo.
-              </p>
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={handleBackupExport}
-                  className="w-full py-2.5 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] text-[#1c1c1e] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                >
-                  <span className="material-symbols-outlined text-lg">download</span>
-                  Guardar copia
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBackupImport}
-                  className="w-full py-2.5 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] text-[#1c1c1e] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                >
-                  <span className="material-symbols-outlined text-lg">upload_file</span>
-                  Recuperar desde una copia
-                </button>
-              </div>
-            </section>
-
-            <CopiasAutomaticas />
-            <ReciboImpresora />
-            <CajonMonedero />
-
-            {/* Fiados PIN for cashiers */}
-            <section className={`${card} p-5 flex flex-col gap-4`}>
-              {cardTitle('lock', 'PIN de fiados', 'bg-[#f6d066]/50 text-[#6b5a00]')}
-              <p className="text-sm text-gray-500 leading-relaxed">
-                Los cajeros lo escriben para entrar a Fiados.
-                {!configuracion?.pin_fiados && ' Ahora es 1234: cámbialo.'}
-              </p>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (nuevoPin.length < 4) return;
-                  updateConfiguracion({ pin_fiados: nuevoPin });
-                  setNuevoPin('');
-                  setBackupStatus({ tipo: 'success', texto: 'PIN de fiados cambiado.' });
-                  setTimeout(() => setBackupStatus(null), 4000);
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="new-password"
-                  minLength={4}
-                  maxLength={8}
-                  required
-                  value={nuevoPin}
-                  onChange={(e) => setNuevoPin(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Nuevo PIN"
-                  title="De 4 a 8 números"
-                  className={`${field} flex-1 tracking-widest`}
-                />
-                <button
-                  type="submit"
-                  className="px-4 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white text-sm font-semibold cursor-pointer shrink-0"
-                >
-                  Guardar
-                </button>
-              </form>
-            </section>
-
-            <AjustesCuadre />
+        <div className="flex flex-col gap-6">
+          {/* Resumen de colores */}
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+            <Destacado fondo="#b8b5e1" chip="#ffffff" icono="badge" titulo="Equipo" valor={String(activeEmployees.length)} nota={activeEmployees.length === 1 ? 'persona activa' : 'personas activas'} />
+            <Destacado fondo="#a6dcd4" chip="#ffffff" icono="history" titulo="Movimientos" valor={String(auditoria.length)} nota="Lo que ha pasado en la tienda" />
+            {isAdminUser && (
+              <button type="button" onClick={() => setActiveAdminTab('cajas')} className="text-left rounded-[30px] cursor-pointer transition-transform hover:-translate-y-0.5">
+                <Destacado fondo="#1c1c1e" tinta="#ffffff" chip="#a6dcd4" icono="account_balance_wallet" titulo="Cierres de caja" valor={String(visibleTurnos.length)} nota="Toca para verlos" />
+              </button>
+            )}
+            <button type="button" onClick={() => setActiveAdminTab('alertas')} className="text-left rounded-[30px] cursor-pointer transition-transform hover:-translate-y-0.5">
+              <Destacado
+                fondo={stockAlerts.length ? '#fadadd' : '#d8f5ef'}
+                chip="#ffffff"
+                icono={stockAlerts.length ? 'notifications_active' : 'verified'}
+                titulo="Avisos de stock"
+                valor={String(stockAlerts.length)}
+                nota={stockAlerts.length ? 'Productos por revisar · toca para verlos' : 'Todo con unidades'}
+              />
+            </button>
           </div>
-          )}
 
-          <div className={`${isAdminUser ? 'lg:col-span-8' : 'lg:col-span-12'} lg:order-1 flex flex-col gap-6`}>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className={`${isAdminUser ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col gap-6`}>
             {/* Team */}
             <section className={`${card} p-5 flex flex-col gap-4`}>
               {cardTitle(
                 'badge',
                 'Equipo',
-                'bg-[#a6dcd4]/40 text-[#2f7d7d]',
+                'bg-[#b8b5e1] text-[#1c1c1e]',
                 <span className="rounded-full bg-[#f5f6fa] px-3 py-1 text-xs font-semibold text-gray-600">
                   {activeEmployees.length} activos
                 </span>
@@ -532,7 +478,7 @@ export const AdminView: React.FC = () => {
               {cardTitle(
                 'receipt_long',
                 'Movimientos',
-                'bg-[#dcdaf2]/60 text-[#1c1c1e]',
+                'bg-[#fadadd] text-[#1c1c1e]',
                 <span className="rounded-full bg-[#f5f6fa] px-3 py-1 text-xs font-semibold text-gray-600">
                   {auditoria.length}
                 </span>
@@ -543,7 +489,7 @@ export const AdminView: React.FC = () => {
                   <p className="text-sm text-gray-500">Aún no hay movimientos</p>
                 </div>
               ) : (
-                <div className="flex flex-col divide-y divide-[#e8e9ef]">
+                <div className="flex flex-col divide-y divide-[#eef0f4] max-h-[560px] overflow-y-auto -mr-2 pr-2 [scrollbar-width:thin]">
                   {auditoria.map((aud) => {
                     const isNegative = aud.monto !== undefined && aud.monto < 0;
                     return (
@@ -572,7 +518,98 @@ export const AdminView: React.FC = () => {
                 </div>
               )}
             </section>
+            </div>
+            {isAdminUser && (
+              <div className="lg:col-span-4 flex flex-col gap-6">
+            {/* Backup (admins only) */}
+            <section className={`${card} p-5 flex flex-col gap-4`}>
+              {cardTitle('save', 'Copia de seguridad', 'bg-[#a6dcd4] text-[#1c1c1e]')}
+              <p className="text-sm text-gray-500 leading-relaxed">
+                Guarda todo en un archivo .zip: productos con sus fotos, ventas, clientes, fiados, citas y equipo.
+              </p>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={handleBackupExport}
+                  className="w-full py-2.5 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] text-[#1c1c1e] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <span className="material-symbols-outlined text-lg">download</span>
+                  Guardar copia
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBackupImport}
+                  className="w-full py-2.5 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] text-[#1c1c1e] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <span className="material-symbols-outlined text-lg">upload_file</span>
+                  Recuperar desde una copia
+                </button>
+              </div>
+            </section>
+
+            <CopiasAutomaticas />
+              </div>
+            )}
           </div>
+
+          {isAdminUser && (
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center gap-3 px-1">
+                <span className="w-10 h-10 rounded-full bg-[#1c1c1e] text-white flex items-center justify-center">
+                  <span className="material-symbols-outlined text-xl">tune</span>
+                </span>
+                <div>
+                  <h2 className="font-display font-bold text-xl text-[#1c1c1e] leading-tight">Ajustes del programa</h2>
+                  <p className="text-xs text-gray-500">Impresora, cajón, PIN, base de la caja y Nuno-Baños</p>
+                </div>
+              </div>
+              <div className="columns-1 md:columns-2 2xl:columns-3 gap-6 [&>*]:break-inside-avoid [&>*]:mb-6">
+                <ReciboImpresora />
+                <CajonMonedero />
+            {/* Fiados PIN for cashiers */}
+            <section className={`${card} p-5 flex flex-col gap-4`}>
+              {cardTitle('lock', 'PIN de fiados', 'bg-[#f6d066] text-[#1c1c1e]')}
+              <p className="text-sm text-gray-500 leading-relaxed">
+                Los cajeros lo escriben para entrar a Fiados.
+                {!configuracion?.pin_fiados && ' Ahora es 1234: cámbialo.'}
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (nuevoPin.length < 4) return;
+                  updateConfiguracion({ pin_fiados: nuevoPin });
+                  setNuevoPin('');
+                  setBackupStatus({ tipo: 'success', texto: 'PIN de fiados cambiado.' });
+                  setTimeout(() => setBackupStatus(null), 4000);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  minLength={4}
+                  maxLength={8}
+                  required
+                  value={nuevoPin}
+                  onChange={(e) => setNuevoPin(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Nuevo PIN"
+                  title="De 4 a 8 números"
+                  className={`${field} flex-1 tracking-widest`}
+                />
+                <button
+                  type="submit"
+                  className="px-4 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white text-sm font-semibold cursor-pointer shrink-0"
+                >
+                  Guardar
+                </button>
+              </form>
+            </section>
+
+                <AjustesCuadre />
+              </div>
+            </div>
+          )}
         </div>
       )}
 

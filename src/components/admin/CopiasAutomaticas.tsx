@@ -35,7 +35,7 @@ export const CopiasAutomaticas: React.FC = () => {
 
   return (
     <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
-      <TituloTarjeta icono="cloud_sync" texto="Copias automáticas" tinte="bg-[#dbeafe] text-[#1e40af]" />
+      <TituloTarjeta icono="cloud_sync" texto="Copias automáticas" tinte="bg-[#bae6fd] text-[#1c1c1e]" />
       <p className="text-sm text-gray-500 leading-relaxed">
         Se hace una copia cada día y otra al cerrar la caja. Si eliges una carpeta de Google Drive (la de "Google Drive para escritorio"), quedan en la nube solas. Se
         guardan las {guardar} más nuevas y la más vieja se borra.

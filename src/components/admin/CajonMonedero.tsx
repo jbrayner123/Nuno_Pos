@@ -34,7 +34,7 @@ export const CajonMonedero: React.FC = () => {
 
   return (
     <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
-      <TituloTarjeta icono="inbox" texto="Cajón de la plata" tinte="bg-[#fef08a]/60 text-[#713f12]" />
+      <TituloTarjeta icono="inbox" texto="Cajón de la plata" tinte="bg-[#f6d066] text-[#1c1c1e]" />
       <p className="text-sm text-gray-500 leading-relaxed">El cajón va conectado a la impresora de recibos con su cable (RJ11). La impresora le da la orden de abrirse.</p>
       {programa === 'falta' && (
         <Aviso tipo="cruce" icono="info">

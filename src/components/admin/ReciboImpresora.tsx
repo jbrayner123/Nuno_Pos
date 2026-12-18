@@ -42,7 +42,7 @@ export const ReciboImpresora: React.FC = () => {
 
   return (
     <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
-      <TituloTarjeta icono="print" texto="Recibo e impresora" tinte="bg-[#fadadd]/60 text-[#765469]" />
+      <TituloTarjeta icono="print" texto="Recibo e impresora" tinte="bg-[#fadadd] text-[#1c1c1e]" />
       <div>
         <label htmlFor="cfg-impresora" className={etiqueta}>
           Impresora

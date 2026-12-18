@@ -6,16 +6,15 @@ import { BASE_CAJA_POR_DEFECTO } from '../../utils/billetes';
 import { formatCOP } from '../../utils/formatters';
 import { confirmar } from '../../utils/dialogos';
 
-const card =
-  'bg-white rounded-[32px]';
+import { tarjeta as card } from '../cuadre/piezasVisuales';
 const field =
   'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
-const titulo = (icono: string, texto: string) => (
-  <div className="flex items-center gap-2.5">
-    <span className="w-9 h-9 rounded-2xl bg-[#dcdaf2]/60 text-[#1c1c1e] flex items-center justify-center">
-      <span className="material-symbols-outlined text-lg">{icono}</span>
+const titulo = (icono: string, texto: string, color = '#b8b5e1') => (
+  <div className="flex items-center gap-3">
+    <span className="w-10 h-10 rounded-full text-[#1c1c1e] flex items-center justify-center shrink-0" style={{ backgroundColor: color }}>
+      <span className="material-symbols-outlined text-xl">{icono}</span>
     </span>
-    <h3 className="font-display font-bold text-base text-[#1c1c1e]">{texto}</h3>
+    <h3 className="font-display font-bold text-[17px] text-[#1c1c1e]">{texto}</h3>
   </div>
 );
 
@@ -33,7 +32,7 @@ export const AjustesCuadre: React.FC = () => {
   return (
     <>
       <section className={`${card} p-5 flex flex-col gap-4`}>
-        {titulo('account_balance_wallet', 'Base de la caja')}
+        {titulo('account_balance_wallet', 'Base de la caja', '#a6dcd4')}
         <p className="text-sm text-gray-500 leading-relaxed">
           Con cuánto se abre la caja cada día. Ahora es <strong className="text-[#1c1c1e]">{formatCOP(base)}</strong>.
         </p>
