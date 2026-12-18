@@ -221,6 +221,50 @@ function pedirLista() {
 // =============================================================
 // CONEXIÓN CON LA CAJA
 // =============================================================
+// =============================================================
+// MENSAJES GRANDES EN TROZOS
+// El relay de Internet bota todo mensaje de más de 8 KB: lo grande va en partes
+// {type: 'TROZO', id, i, n, d} y del otro lado se vuelve a juntar.
+// =============================================================
+function partirEnTrozos(msg) {
+  const texto = JSON.stringify(msg);
+  if (texto.length <= 7000) return [msg];
+  const id = nuevoId();
+  const partes = [];
+  for (let i = 0; i < texto.length; ) {
+    let largo = 6000;
+    while (largo > 500 && JSON.stringify(texto.slice(i, i + largo)).length > 7000) largo = Math.floor(largo / 2);
+    partes.push(texto.slice(i, i + largo));
+    i += largo;
+  }
+  return partes.map((d, i) => ({ type: 'TROZO', id, i, n: partes.length, d }));
+}
+
+const trozosLlegando = new Map();
+function juntarTrozo(t) {
+  const n = Number(t.n);
+  const i = Number(t.i);
+  if (typeof t.id !== 'string' || !Number.isInteger(n) || n < 1 || n > 60 || !Number.isInteger(i) || i < 0 || i >= n || typeof t.d !== 'string') return null;
+  const ahora = Date.now();
+  trozosLlegando.forEach((v, k) => { if (ahora - v.hora > 60000) trozosLlegando.delete(k); });
+  let x = trozosLlegando.get(t.id);
+  if (!x) {
+    x = { n, partes: new Array(n), hora: ahora };
+    trozosLlegando.set(t.id, x);
+  }
+  if (x.n !== n) return null;
+  x.partes[i] = t.d;
+  x.hora = ahora;
+  for (let k = 0; k < n; k++) if (x.partes[k] === undefined) return null;
+  trozosLlegando.delete(t.id);
+  try {
+    const junto = JSON.parse(x.partes.join(''));
+    return junto && typeof junto === 'object' && junto.type !== 'TROZO' ? junto : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 class ScannerEngine {
   constructor(wsUrl) {
     this.wsUrl = wsUrl;
@@ -368,7 +412,8 @@ class ScannerEngine {
   send(payload) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN && this.pcOnline !== false) {
       try {
-        this.ws.send(JSON.stringify(payload));
+        // Lo grande (p. ej. un producto con foto) va en partes: el relay de Internet bota lo de más de 8 KB
+        for (const parte of partirEnTrozos(payload)) this.ws.send(JSON.stringify(parte));
         return true;
       } catch (e) {}
     }
@@ -432,6 +477,10 @@ class ScannerEngine {
         let data;
         try { data = JSON.parse(event.data); } catch (e) { return; }
         if (!data || typeof data !== 'object') return;
+        if (data.type === 'TROZO') {
+          data = juntarTrozo(data);
+          if (!data) return;
+        }
         if (data.type === 'PONG') {
           this.latency = Math.round(performance.now() - data.client_time);
           this.vistoConectado = Date.now();
@@ -1796,8 +1845,9 @@ try {
 let cajaRecibeProductos = false;
 
 function recibirFormulario(d) {
-  cajaRecibeProductos = true;
-  setTimeout(pasarProductos, 200);
+  // Una caja que no junta trozos no puede recibir productos con foto por Internet: se trata como versión vieja
+  cajaRecibeProductos = d.trozos === true;
+  if (cajaRecibeProductos) setTimeout(pasarProductos, 200);
   const lista = (l) => (Array.isArray(l) ? l.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 40) : []);
   formularioCaja = { categorias: lista(d.categorias), unidades: lista(d.unidades) };
   try { localStorage.setItem(CLAVE_FORMULARIO, JSON.stringify(formularioCaja)); } catch (e) {}

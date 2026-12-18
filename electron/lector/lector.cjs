@@ -322,8 +322,65 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
         );
     });
 
-  const recibir = (data, origen, responder) => {
+  // ---------------- Mensajes grandes en trozos ----------------
+  // El relay de Internet bota todo mensaje de más de 8 KB (un producto con foto pesa más):
+  // los grandes van en partes {type: 'TROZO', id, i, n, d} y se vuelven a juntar al llegar.
+  const TROZO_MAX = 6000;
+  const partirEnTrozos = (msg) => {
+    const texto = JSON.stringify(msg);
+    if (texto.length <= 7000) return [msg];
+    const id = crypto.randomBytes(8).toString('hex');
+    const partes = [];
+    for (let i = 0; i < texto.length; ) {
+      let largo = TROZO_MAX;
+      // Comillas o tildes ocupan más al ir dentro de otro JSON: se achica la parte si hace falta
+      while (largo > 500 && JSON.stringify(texto.slice(i, i + largo)).length > 7000) largo = Math.floor(largo / 2);
+      partes.push(texto.slice(i, i + largo));
+      i += largo;
+    }
+    return partes.map((d, i) => ({ type: 'TROZO', id, i, n: partes.length, d }));
+  };
+  const enTrozos = (responder) => (msg) => partirEnTrozos(msg).forEach((m) => responder(m));
+  const trozos = new Map(); // id -> {n, partes, largo, hora}
+  const juntarTrozo = (data) => {
+    const id = typeof data.id === 'string' ? data.id.slice(0, 40) : '';
+    const n = Number(data.n);
+    const i = Number(data.i);
+    if (!id || !Number.isInteger(n) || n < 1 || n > 60 || !Number.isInteger(i) || i < 0 || i >= n || typeof data.d !== 'string' || data.d.length > 8000) return null;
+    const ahora = Date.now();
+    for (const [k, v] of trozos) if (ahora - v.hora > 60000) trozos.delete(k);
+    let t = trozos.get(id);
+    if (!t) {
+      if (trozos.size >= 20) return null;
+      t = { n, partes: Array.from({ length: n }, () => undefined), largo: 0, hora: ahora };
+      trozos.set(id, t);
+    }
+    if (t.n !== n || t.partes[i] !== undefined) return null;
+    t.partes[i] = data.d;
+    t.largo += data.d.length;
+    t.hora = ahora;
+    if (t.largo > 200 * 1024) {
+      trozos.delete(id);
+      return null;
+    }
+    for (let k = 0; k < n; k++) if (t.partes[k] === undefined) return null;
+    trozos.delete(id);
+    try {
+      const junto = JSON.parse(t.partes.join(''));
+      return junto && typeof junto === 'object' && junto.type !== 'TROZO' ? junto : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const recibir = (data, origen, responderDirecto) => {
     if (!data || typeof data !== 'object') return;
+    const responder = enTrozos(responderDirecto);
+    if (data.type === 'TROZO') {
+      const junto = juntarTrozo(data);
+      if (junto) recibir(junto, origen, responderDirecto);
+      return;
+    }
     if (data.type === 'PING') {
       responder({ type: 'PONG', client_time: data.client_time || 0, server_time: Date.now() });
     } else if (data.type === 'SCAN') {
@@ -360,7 +417,8 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
       pasarProductos(lista).then((resultados) => responder({ type: 'PRODUCTOS_ACK', resultados: [...resultados, ...malos] }));
     } else if (data.type === 'FORM_REQUEST') {
       formulario().then((f) => {
-        if (f) responder({ type: 'FORM_DATA', ...f });
+        // trozos: esta caja junta mensajes grandes (el celular puede mandarle productos con foto)
+        if (f) responder({ type: 'FORM_DATA', ...f, trozos: true });
       });
     } else if (data.type === 'CATALOG_REQUEST') {
       mandarCatalogo(typeof data.version === 'string' ? data.version.slice(0, 40) : '', responder);
