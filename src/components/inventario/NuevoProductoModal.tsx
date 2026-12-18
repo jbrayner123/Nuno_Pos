@@ -12,10 +12,10 @@ interface NuevoProductoModalProps {
 
 // 12 Curated Pastel Swatches matching NUNO brand & Neobrutalism
 const PASTEL_PALETTE = [
-  { name: 'Rosa Nuno', hex: '#fbcfe8' },
-  { name: 'Turquesa Menta', hex: '#86f2e4' },
-  { name: 'Amarillo Canario', hex: '#f8db42' },
-  { name: 'Lavanda Azul', hex: '#cddbf4' },
+  { name: 'Rosa Nuno', hex: '#fadadd' },
+  { name: 'Turquesa Menta', hex: '#a6dcd4' },
+  { name: 'Amarillo Canario', hex: '#f6d066' },
+  { name: 'Lavanda Azul', hex: '#dcdaf2' },
   { name: 'Durazno Suave', hex: '#fed7aa' },
   { name: 'Pistacho Menta', hex: '#d9f99d' },
   { name: 'Matcha Verde', hex: '#bbf7d0' },
@@ -262,7 +262,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
       setNewCatInput('');
       return;
     }
-    const nueva = addCategoria(clean, colorEtiqueta || '#fbcfe8');
+    const nueva = addCategoria(clean, colorEtiqueta || '#fadadd');
     setCategoriaId(nueva.id);
     setNewCatInput('');
     setIsAddingNewCat(false);
@@ -295,7 +295,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
       if (existing) {
         finalCatId = existing.id;
       } else {
-        const nueva = addCategoria(cleanCat, colorEtiqueta || '#fbcfe8');
+        const nueva = addCategoria(cleanCat, colorEtiqueta || '#fadadd');
         finalCatId = nueva.id;
       }
     }
@@ -349,11 +349,11 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
   };
 
   const selectedCategory = categorias.find((c) => c.id === categoriaId);
-  const currentTagColor = colorEtiqueta || selectedCategory?.color_etiqueta || '#fbcfe8';
+  const currentTagColor = colorEtiqueta || selectedCategory?.color_etiqueta || '#fadadd';
 
 
   const fieldClass =
-    'w-full h-11 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] px-4 text-sm font-semibold text-[#0e1c2e] placeholder:text-gray-400 placeholder:font-normal focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4] transition-colors';
+    'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm font-semibold text-[#1c1c1e] placeholder:text-gray-400 placeholder:font-normal focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
   const labelClass = 'text-xs font-semibold text-gray-500';
   const linkBtnClass =
     'h-6 px-2 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors';
@@ -362,7 +362,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
       <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${tint}`}>
         <span className="material-symbols-outlined text-[18px]">{icon}</span>
       </span>
-      <span className="font-display font-bold text-sm text-[#0e1c2e]">{title}</span>
+      <span className="font-display font-bold text-sm text-[#1c1c1e]">{title}</span>
     </div>
   );
   const hasPrices = pVentaNum > 0 && pCompraNum > 0;
@@ -372,19 +372,19 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/55 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto font-body cursor-pointer"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/55 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto font-body cursor-pointer"
     >
       <div className="w-full max-w-4xl bg-white rounded-[28px] neo-shadow-xl overflow-hidden flex flex-col my-auto max-h-[94vh] cursor-default">
         {/* Header */}
         <div
           className={`px-6 pt-6 pb-4 flex justify-between items-start gap-3 shrink-0 ${
-            isEditing ? 'bg-[#cddbf4]/45' : 'bg-[#86f2e4]/25'
+            isEditing ? 'bg-[#dcdaf2]/45' : 'bg-[#a6dcd4]/25'
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
             <div
               className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                isEditing ? 'bg-[#cddbf4] text-[#0e1c2e]' : 'bg-[#86f2e4] text-[#00201d]'
+                isEditing ? 'bg-[#dcdaf2] text-[#1c1c1e]' : 'bg-[#a6dcd4] text-[#1c1c1e]'
               }`}
             >
               <span className="material-symbols-outlined text-2xl">
@@ -392,10 +392,10 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
               </span>
             </div>
             <div className="min-w-0">
-              <h3 className="font-display font-bold text-lg text-[#0e1c2e]">
+              <h3 className="font-display font-bold text-lg text-[#1c1c1e]">
                 {isEditing ? 'Editar producto' : 'Nuevo producto'}
               </h3>
-              <p className="text-xs text-[#0e1c2e]/60 truncate">
+              <p className="text-xs text-[#1c1c1e]/60 truncate">
                 {isEditing ? productToEdit?.nombre : 'Llena los datos y listo'}
               </p>
             </div>
@@ -403,7 +403,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center shadow-sm cursor-pointer shrink-0 transition-colors"
+            className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#1c1c1e] flex items-center justify-center shadow-sm cursor-pointer shrink-0 transition-colors"
             title="Cerrar ventana (Esc)"
           >
             <span className="material-symbols-outlined text-base">close</span>
@@ -433,27 +433,27 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                   onClick={() => fileInputRef.current?.click()}
                   className={`relative aspect-square rounded-3xl overflow-hidden flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors border-2 border-dashed group ${
                     isDragging
-                      ? 'border-[#006a61] bg-[#86f2e4]/30'
+                      ? 'border-[#489898] bg-[#a6dcd4]/30'
                       : imagenUrl
-                        ? 'border-transparent bg-[#f5f7fb]'
-                        : 'border-[#cddbf4] bg-[#f5f7fb] hover:bg-[#f0f3ff]'
+                        ? 'border-transparent bg-[#f5f6fa]'
+                        : 'border-[#dcdaf2] bg-[#f5f6fa] hover:bg-[#f2f3f8]'
                   }`}
                   title={imagenUrl ? 'Clic para cambiar foto' : 'Subir foto'}
                 >
                   {imagenUrl ? (
                     <>
                       <img src={imagenUrl} alt="Preview" className="w-full h-full object-cover" />
-                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#0e1c2e] shadow-sm opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#1c1c1e] shadow-sm opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
                         <span className="material-symbols-outlined text-sm">photo_camera</span>
                         Cambiar foto
                       </span>
                     </>
                   ) : (
                     <>
-                      <span className="w-14 h-14 rounded-full bg-white text-[#006a61] flex items-center justify-center shadow-sm">
+                      <span className="w-14 h-14 rounded-full bg-white text-[#2f7d7d] flex items-center justify-center shadow-sm">
                         <span className="material-symbols-outlined text-3xl">add_photo_alternate</span>
                       </span>
-                      <span className="text-sm font-semibold text-[#0e1c2e]">Subir foto</span>
+                      <span className="text-sm font-semibold text-[#1c1c1e]">Subir foto</span>
                       <span className="text-[11px] text-gray-500 text-center px-6">
                         Arrástrala aquí o haz clic
                       </span>
@@ -465,7 +465,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setInputMode(inputMode === 'upload' ? 'url' : 'upload')}
-                    className={`${linkBtnClass} text-[#006a61] hover:bg-[#86f2e4]/30`}
+                    className={`${linkBtnClass} text-[#2f7d7d] hover:bg-[#a6dcd4]/30`}
                   >
                     <span className="material-symbols-outlined text-sm">
                       {inputMode === 'upload' ? 'link' : 'upload_file'}
@@ -476,7 +476,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setImagenUrl('')}
-                      className={`${linkBtnClass} text-[#ba1a1a] hover:bg-[#ffdad6]`}
+                      className={`${linkBtnClass} text-[#d9534f] hover:bg-[#ffdad6]`}
                     >
                       <span className="material-symbols-outlined text-sm">delete</span>
                       <span>Quitar</span>
@@ -493,21 +493,21 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                   />
                 )}
                 {uploadError && (
-                  <p className="rounded-2xl bg-[#ffdad6] text-[#ba1a1a] text-xs font-semibold px-3 py-2">
+                  <p className="rounded-2xl bg-[#ffdad6] text-[#d9534f] text-xs font-semibold px-3 py-2">
                     {uploadError}
                   </p>
                 )}
               </div>
 
               {/* Tag color */}
-              <div className="rounded-3xl bg-[#f5f7fb] p-4 flex flex-col gap-3">
+              <div className="rounded-3xl bg-[#f5f6fa] p-4 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className={labelClass}>Color de la etiqueta</span>
                   {colorEtiqueta && (
                     <button
                       type="button"
                       onClick={() => setColorEtiqueta('')}
-                      className={`${linkBtnClass} text-[#ba1a1a] hover:bg-[#ffdad6]`}
+                      className={`${linkBtnClass} text-[#d9534f] hover:bg-[#ffdad6]`}
                       title="Volver al color del tipo"
                     >
                       Restablecer
@@ -523,9 +523,9 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                         type="button"
                         onClick={() => setColorEtiqueta(swatch.hex)}
                         style={{ backgroundColor: swatch.hex }}
-                        className={`aspect-square rounded-full flex items-center justify-center text-[#0e1c2e] cursor-pointer transition-all ${
+                        className={`aspect-square rounded-full flex items-center justify-center text-[#1c1c1e] cursor-pointer transition-all ${
                           isSelected
-                            ? 'ring-2 ring-offset-2 ring-offset-[#f5f7fb] ring-[#006a61] scale-105'
+                            ? 'ring-2 ring-offset-2 ring-offset-[#f5f6fa] ring-[#489898] scale-105'
                             : 'hover:scale-110'
                         }`}
                         title={swatch.name}
@@ -538,23 +538,23 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
               </div>
 
               {/* Live preview */}
-              <div className="rounded-3xl border border-[#e6e9f0] p-4 flex flex-col gap-2">
+              <div className="rounded-3xl border border-[#ecedf2] p-4 flex flex-col gap-2">
                 <span className={labelClass}>Así se verá</span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span
                     style={{ backgroundColor: currentTagColor }}
-                    className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#0e1c2e] transition-colors"
+                    className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#1c1c1e] transition-colors"
                   >
                     {selectedCategory?.nombre || 'Alimento'}
                   </span>
-                  <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#f0f3ff] text-[#0e1c2e] capitalize">
+                  <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#f2f3f8] text-[#1c1c1e] capitalize">
                     {unidadMedida}
                   </span>
                 </div>
-                <span className="font-semibold text-[#0e1c2e] leading-snug break-words">
+                <span className="font-semibold text-[#1c1c1e] leading-snug break-words">
                   {nombre.trim() || 'Nombre del producto'}
                 </span>
-                <span className="font-display font-bold text-lg text-[#006a61]">
+                <span className="font-display font-bold text-lg text-[#1c1c1e]">
                   {formatCOP(pVentaNum)}
                 </span>
               </div>
@@ -563,8 +563,8 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
             {/* RIGHT: data */}
             <div className="flex flex-col gap-4 min-w-0">
               {/* 1. Basic info */}
-              <section className="rounded-3xl border border-[#e6e9f0] p-5 flex flex-col gap-4">
-                {sectionTitle('info', '¿Qué producto es?', 'bg-[#86f2e4]/40 text-[#006a61]')}
+              <section className="rounded-3xl border border-[#ecedf2] p-5 flex flex-col gap-4">
+                {sectionTitle('info', '¿Qué producto es?', 'bg-[#a6dcd4]/40 text-[#2f7d7d]')}
 
                 <div className="flex flex-col gap-1.5">
                   <label className={labelClass}>Nombre *</label>
@@ -590,7 +590,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                             setIsAddingNewCat(true);
                             setIsCatDropdownOpen(false);
                           }}
-                          className={`${linkBtnClass} text-[#006a61] hover:bg-[#86f2e4]/30`}
+                          className={`${linkBtnClass} text-[#2f7d7d] hover:bg-[#a6dcd4]/30`}
                         >
                           <span className="material-symbols-outlined text-sm leading-none">add</span>
                           <span>Nuevo tipo</span>
@@ -599,7 +599,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsAddingNewCat(false)}
-                          className={`${linkBtnClass} text-gray-500 hover:bg-[#f5f7fb]`}
+                          className={`${linkBtnClass} text-gray-500 hover:bg-[#f5f6fa]`}
                         >
                           <span className="material-symbols-outlined text-sm leading-none">arrow_back</span>
                           <span>Volver</span>
@@ -616,14 +616,14 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                             setIsUnitDropdownOpen(false);
                           }}
                           className={`${fieldClass} flex items-center justify-between gap-2 cursor-pointer ${
-                            isCatDropdownOpen ? 'bg-white ring-2 ring-[#86f2e4]' : 'hover:bg-white'
+                            isCatDropdownOpen ? 'bg-white ring-2 ring-[#a6dcd4]' : 'hover:bg-white'
                           }`}
                         >
                           {categoriaId ? (
                             <span className="flex items-center gap-2 truncate">
                               <span
                                 className="w-3.5 h-3.5 rounded-full flex-shrink-0"
-                                style={{ backgroundColor: selectedCategory?.color_etiqueta || '#fbcfe8' }}
+                                style={{ backgroundColor: selectedCategory?.color_etiqueta || '#fadadd' }}
                               />
                               <span className="truncate">{selectedCategory?.nombre || 'Seleccionado'}</span>
                             </span>
@@ -640,7 +640,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                         </button>
 
                         {isCatDropdownOpen && (
-                          <div className="absolute z-30 top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-[#e6e9f0] neo-shadow-md p-1.5 max-h-56 overflow-y-auto text-sm">
+                          <div className="absolute z-30 top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-[#ecedf2] neo-shadow-md p-1.5 max-h-56 overflow-y-auto text-sm">
                             {categorias.map((c) => (
                               <div
                                 key={c.id}
@@ -649,7 +649,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                   setIsCatDropdownOpen(false);
                                 }}
                                 className={`px-3 py-2 rounded-xl flex items-center gap-2 cursor-pointer transition-colors ${
-                                  categoriaId === c.id ? 'bg-[#86f2e4]/30 font-semibold' : 'hover:bg-[#f5f7fb]'
+                                  categoriaId === c.id ? 'bg-[#a6dcd4]/30 font-semibold' : 'hover:bg-[#f5f6fa]'
                                 }`}
                               >
                                 <span
@@ -658,7 +658,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                 />
                                 <span className="truncate">{c.nombre}</span>
                                 {categoriaId === c.id && (
-                                  <span className="material-symbols-outlined text-sm text-[#006a61] ml-auto">check</span>
+                                  <span className="material-symbols-outlined text-sm text-[#2f7d7d] ml-auto">check</span>
                                 )}
                               </div>
                             ))}
@@ -667,7 +667,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                 setIsAddingNewCat(true);
                                 setIsCatDropdownOpen(false);
                               }}
-                              className="mt-1 px-3 py-2 rounded-xl flex items-center gap-2 cursor-pointer hover:bg-[#86f2e4]/30 font-semibold text-[#006a61]"
+                              className="mt-1 px-3 py-2 rounded-xl flex items-center gap-2 cursor-pointer hover:bg-[#a6dcd4]/30 font-semibold text-[#2f7d7d]"
                             >
                               <span className="material-symbols-outlined text-sm">add</span>
                               <span>Crear otro tipo...</span>
@@ -695,7 +695,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                           type="button"
                           onClick={handleSaveCustomCat}
                           disabled={!newCatInput.trim()}
-                          className="h-11 px-4 rounded-full bg-[#fbcfe8] hover:bg-[#f9a8d4] font-semibold text-xs text-[#2c1325] disabled:opacity-40 cursor-pointer transition-colors shrink-0"
+                          className="h-11 px-4 rounded-full bg-[#fadadd] hover:bg-[#f9a8d4] font-semibold text-xs text-[#2c1325] disabled:opacity-40 cursor-pointer transition-colors shrink-0"
                         >
                           Guardar
                         </button>
@@ -714,7 +714,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                             setIsAddingNewUnit(true);
                             setIsUnitDropdownOpen(false);
                           }}
-                          className={`${linkBtnClass} text-[#006a61] hover:bg-[#86f2e4]/30`}
+                          className={`${linkBtnClass} text-[#2f7d7d] hover:bg-[#a6dcd4]/30`}
                         >
                           <span className="material-symbols-outlined text-sm leading-none">add</span>
                           <span>Nueva unidad</span>
@@ -723,7 +723,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsAddingNewUnit(false)}
-                          className={`${linkBtnClass} text-gray-500 hover:bg-[#f5f7fb]`}
+                          className={`${linkBtnClass} text-gray-500 hover:bg-[#f5f6fa]`}
                         >
                           <span className="material-symbols-outlined text-sm leading-none">arrow_back</span>
                           <span>Volver</span>
@@ -740,7 +740,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                             setIsCatDropdownOpen(false);
                           }}
                           className={`${fieldClass} flex items-center justify-between gap-2 cursor-pointer ${
-                            isUnitDropdownOpen ? 'bg-white ring-2 ring-[#86f2e4]' : 'hover:bg-white'
+                            isUnitDropdownOpen ? 'bg-white ring-2 ring-[#a6dcd4]' : 'hover:bg-white'
                           }`}
                         >
                           <span className="capitalize">{unidadMedida}</span>
@@ -754,7 +754,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                         </button>
 
                         {isUnitDropdownOpen && (
-                          <div className="absolute z-30 top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-[#e6e9f0] neo-shadow-md p-1.5 max-h-56 overflow-y-auto text-sm">
+                          <div className="absolute z-30 top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-[#ecedf2] neo-shadow-md p-1.5 max-h-56 overflow-y-auto text-sm">
                             {unidadesMedida.map((u) => (
                               <div
                                 key={u}
@@ -763,12 +763,12 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                   setIsUnitDropdownOpen(false);
                                 }}
                                 className={`px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer capitalize transition-colors ${
-                                  unidadMedida === u ? 'bg-[#86f2e4]/30 font-semibold' : 'hover:bg-[#f5f7fb]'
+                                  unidadMedida === u ? 'bg-[#a6dcd4]/30 font-semibold' : 'hover:bg-[#f5f6fa]'
                                 }`}
                               >
                                 <span>{u}</span>
                                 {unidadMedida === u && (
-                                  <span className="material-symbols-outlined text-sm text-[#006a61]">check</span>
+                                  <span className="material-symbols-outlined text-sm text-[#2f7d7d]">check</span>
                                 )}
                               </div>
                             ))}
@@ -777,7 +777,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                                 setIsAddingNewUnit(true);
                                 setIsUnitDropdownOpen(false);
                               }}
-                              className="mt-1 px-3 py-2 rounded-xl flex items-center gap-2 cursor-pointer hover:bg-[#86f2e4]/30 font-semibold text-[#006a61]"
+                              className="mt-1 px-3 py-2 rounded-xl flex items-center gap-2 cursor-pointer hover:bg-[#a6dcd4]/30 font-semibold text-[#2f7d7d]"
                             >
                               <span className="material-symbols-outlined text-sm">add</span>
                               <span>Crear otra unidad...</span>
@@ -805,7 +805,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                           type="button"
                           onClick={handleSaveCustomUnit}
                           disabled={!newUnitInput.trim()}
-                          className="h-11 px-4 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] font-semibold text-xs text-[#00201d] disabled:opacity-40 cursor-pointer transition-colors shrink-0"
+                          className="h-11 px-4 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] font-semibold text-xs text-[#1c1c1e] disabled:opacity-40 cursor-pointer transition-colors shrink-0"
                         >
                           Guardar
                         </button>
@@ -816,8 +816,8 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
               </section>
 
               {/* 2. Prices */}
-              <section className="rounded-3xl bg-[#f0f3ff]/70 p-5 flex flex-col gap-4">
-                {sectionTitle('payments', 'Precios', 'bg-white text-[#006a61]')}
+              <section className="rounded-3xl bg-[#f2f3f8]/70 p-5 flex flex-col gap-4">
+                {sectionTitle('payments', 'Precios', 'bg-white text-[#2f7d7d]')}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
@@ -841,7 +841,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
 
                   <div className="flex flex-col gap-1.5">
                     <label className={`${labelClass} flex items-center gap-1.5`}>
-                      <span className="material-symbols-outlined text-sm text-[#006a61]">point_of_sale</span>
+                      <span className="material-symbols-outlined text-sm text-[#2f7d7d]">point_of_sale</span>
                       Lo vendes a *
                     </label>
                     <div className="relative">
@@ -862,7 +862,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                 {hasPrices && (
                   <div
                     className={`rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap ${
-                      gananciaUnitaria >= 0 ? 'bg-[#dcfce7] text-[#166534]' : 'bg-[#ffdad6] text-[#ba1a1a]'
+                      gananciaUnitaria >= 0 ? 'bg-[#dcfce7] text-[#166534]' : 'bg-[#ffdad6] text-[#d9534f]'
                     }`}
                   >
                     <span className="flex items-center gap-1.5 text-xs font-semibold">
@@ -880,8 +880,8 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
               </section>
 
               {/* 3. Units */}
-              <section className="rounded-3xl border border-[#e6e9f0] p-5 flex flex-col gap-4">
-                {sectionTitle('inventory_2', 'Unidades', 'bg-[#f8db42]/40 text-[#6b5a00]')}
+              <section className="rounded-3xl border border-[#ecedf2] p-5 flex flex-col gap-4">
+                {sectionTitle('inventory_2', 'Unidades', 'bg-[#f6d066]/40 text-[#6b5a00]')}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
@@ -920,9 +920,9 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
               </section>
 
               {/* 4. Barcode */}
-              <section className="rounded-3xl border border-[#e6e9f0] p-5 flex flex-col gap-4">
+              <section className="rounded-3xl border border-[#ecedf2] p-5 flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  {sectionTitle('barcode_scanner', 'Código de barras', 'bg-[#fbcfe8]/60 text-[#765469]')}
+                  {sectionTitle('barcode_scanner', 'Código de barras', 'bg-[#fadadd]/60 text-[#765469]')}
                   <span className="text-[11px] text-gray-400">Escáner o a mano</span>
                 </div>
                 <div className="relative">
@@ -938,7 +938,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setCodigoBarras('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-gray-400 hover:text-[#ba1a1a] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-gray-400 hover:text-[#d9534f] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer"
                       title="Borrar código"
                     >
                       <span className="material-symbols-outlined text-base">close</span>
@@ -952,9 +952,9 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
               </section>
 
               {/* 5. Optional details */}
-              <details className="rounded-3xl border border-[#e6e9f0] px-5 py-4 group">
+              <details className="rounded-3xl border border-[#ecedf2] px-5 py-4 group">
                 <summary className="cursor-pointer list-none flex items-center justify-between gap-2 select-none">
-                  {sectionTitle('tune', 'Más detalles', 'bg-[#f5f7fb] text-gray-500')}
+                  {sectionTitle('tune', 'Más detalles', 'bg-[#f5f6fa] text-gray-500')}
                   <span className="flex items-center gap-1 text-[11px] text-gray-400">
                     Proveedor y notas · opcional
                     <span className="material-symbols-outlined text-base transition-transform group-open:rotate-180">
@@ -981,7 +981,7 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
                       value={descripcion}
                       onChange={(e) => setDescripcion(e.target.value)}
                       placeholder="Ingredientes, receta o instrucciones..."
-                      className="w-full rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] p-3 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4]"
+                      className="w-full rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] p-3 text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4]"
                     />
                   </div>
                 </div>
@@ -990,17 +990,17 @@ export const NuevoProductoModal: React.FC<NuevoProductoModalProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="shrink-0 flex justify-end gap-2 px-5 sm:px-6 py-4 border-t border-[#e6e9f0] bg-white">
+          <div className="shrink-0 flex justify-end gap-2 px-5 sm:px-6 py-4 border-t border-[#ecedf2] bg-white">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-3 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] font-semibold cursor-pointer transition-colors"
+              className="px-5 py-3 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] font-semibold cursor-pointer transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-6 py-3 rounded-full bg-[#006a61] hover:bg-[#005049] text-white font-semibold shadow-md flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-6 py-3 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white font-semibold shadow-md flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <span className="material-symbols-outlined text-base">{isEditing ? 'save' : 'add_circle'}</span>
               <span>{isEditing ? 'Guardar cambios' : 'Guardar producto'}</span>

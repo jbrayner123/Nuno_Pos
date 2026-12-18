@@ -42,7 +42,7 @@ export const ReciboImpresora: React.FC = () => {
 
   return (
     <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
-      <TituloTarjeta icono="print" texto="Recibo e impresora" tinte="bg-[#fbcfe8]/60 text-[#765469]" />
+      <TituloTarjeta icono="print" texto="Recibo e impresora" tinte="bg-[#fadadd]/60 text-[#765469]" />
       <div>
         <label htmlFor="cfg-impresora" className={etiqueta}>
           Impresora
@@ -67,8 +67,8 @@ export const ReciboImpresora: React.FC = () => {
         <span className={etiqueta}>Ancho del papel</span>
         <Segmentos etiquetaAria="Ancho del papel" opciones={['80 mm (grande)', '58 mm (pequeño)']} elegida={cfg.papel_mm === 58 ? 1 : 0} onCambiar={(i) => updateConfiguracion({ papel_mm: i ? 58 : 80 })} />
       </div>
-      <label className="flex items-center gap-2 text-sm text-[#0e1c2e] cursor-pointer">
-        <input type="checkbox" checked={!!cfg.imprimir_siempre} onChange={(e) => updateConfiguracion({ imprimir_siempre: e.target.checked })} className="w-4 h-4 accent-[#006a61]" />
+      <label className="flex items-center gap-2 text-sm text-[#1c1c1e] cursor-pointer">
+        <input type="checkbox" checked={!!cfg.imprimir_siempre} onChange={(e) => updateConfiguracion({ imprimir_siempre: e.target.checked })} className="w-4 h-4 accent-[#1c1c1e]" />
         Imprimir solo al terminar cada venta
       </label>
       <div className="grid grid-cols-1 gap-3">

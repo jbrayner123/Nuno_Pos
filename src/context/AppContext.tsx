@@ -1417,7 +1417,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const nueva: Categoria = {
       id: nuevoId('cat'),
       nombre,
-      color_etiqueta: color || '#86f2e4',
+      color_etiqueta: color || '#a6dcd4',
       activa: true,
     };
     if (!persistir([up('categorias', nueva)])) {

@@ -139,7 +139,7 @@ export const AdminView: React.FC = () => {
   const getCategory = (catId: string) =>
     categorias.find((c) => c.id === catId) || {
       nombre: 'General',
-      color_etiqueta: '#f0f3ff',
+      color_etiqueta: '#f2f3f8',
     };
 
   const activeEmployees = empleados.filter((e) => e.activo);
@@ -188,9 +188,9 @@ export const AdminView: React.FC = () => {
   };
 
   const card =
-    'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
+    'bg-white rounded-[32px]';
   const field =
-    'w-full h-11 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] px-4 text-sm text-[#0e1c2e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4] transition-colors';
+    'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
   const label = 'text-xs font-semibold text-gray-500 mb-1.5 block';
   const cardTitle = (icon: string, title: string, tint: string, extra?: React.ReactNode) => (
     <div className="flex items-center justify-between gap-3">
@@ -198,7 +198,7 @@ export const AdminView: React.FC = () => {
         <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${tint}`}>
           <span className="material-symbols-outlined text-xl">{icon}</span>
         </span>
-        <h3 className="font-display font-bold text-base text-[#0e1c2e] truncate">{title}</h3>
+        <h3 className="font-display font-bold text-base text-[#1c1c1e] truncate">{title}</h3>
       </div>
       {extra}
     </div>
@@ -223,7 +223,7 @@ export const AdminView: React.FC = () => {
         <span className="w-14 h-14 rounded-full bg-[#dcfce7] text-[#15803d] flex items-center justify-center">
           <span className="material-symbols-outlined text-3xl">check_circle</span>
         </span>
-        <p className="font-semibold text-[#0e1c2e]">{agotado ? 'No hay nada agotado' : 'Todo tiene buen stock'}</p>
+        <p className="font-semibold text-[#1c1c1e]">{agotado ? 'No hay nada agotado' : 'Todo tiene buen stock'}</p>
       </div>
     ) : (
       <div className="flex flex-col gap-2">
@@ -235,7 +235,7 @@ export const AdminView: React.FC = () => {
             <div
               key={prod.id}
               className={`rounded-2xl border transition-colors ${
-                isExpanded ? 'border-[#cddbf4] bg-[#f9fafe]' : 'border-[#e6e9f0] bg-white hover:bg-[#f9fafe]'
+                isExpanded ? 'border-[#dcdaf2] bg-[#f5f6fa]' : 'border-[#ecedf2] bg-white hover:bg-[#f5f6fa]'
               }`}
             >
               <button
@@ -243,7 +243,7 @@ export const AdminView: React.FC = () => {
                 onClick={() => setExpandedProdId(isExpanded ? null : prod.id)}
                 className="w-full p-3 flex items-center gap-3 text-left cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-xl bg-[#f5f7fb] overflow-hidden shrink-0 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-xl bg-[#f5f6fa] overflow-hidden shrink-0 flex items-center justify-center">
                   {prod.imagen_url ? (
                     <img src={prod.imagen_url} alt={prod.nombre} className="w-full h-full object-cover" />
                   ) : (
@@ -252,18 +252,18 @@ export const AdminView: React.FC = () => {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="font-semibold text-sm text-[#0e1c2e] truncate">{prod.nombre}</h4>
+                    <h4 className="font-semibold text-sm text-[#1c1c1e] truncate">{prod.nombre}</h4>
                     <span
                       style={{ backgroundColor: cat.color_etiqueta }}
-                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-[#0e1c2e]"
+                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-[#1c1c1e]"
                     >
                       {cat.nombre}
                     </span>
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <div className="h-1.5 w-28 rounded-full bg-[#eef0f5] overflow-hidden">
+                    <div className="h-1.5 w-28 rounded-full bg-[#e8e9ef] overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${agotado ? 'bg-[#ef4444]' : 'bg-[#f8db42]'}`}
+                        className={`h-full rounded-full ${agotado ? 'bg-[#ef4444]' : 'bg-[#f6d066]'}`}
                         style={{ width: `${agotado ? 100 : percent}%` }}
                       />
                     </div>
@@ -272,7 +272,7 @@ export const AdminView: React.FC = () => {
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                    agotado ? 'bg-[#ffdad6] text-[#ba1a1a]' : 'bg-[#fef9c3] text-[#854d0e]'
+                    agotado ? 'bg-[#ffdad6] text-[#d9534f]' : 'bg-[#fef9c3] text-[#854d0e]'
                   }`}
                 >
                   {agotado ? 'Agotado' : `Quedan ${prod.stock_actual}`}
@@ -294,12 +294,12 @@ export const AdminView: React.FC = () => {
                   <div className="flex-1 flex flex-col gap-3 min-w-0">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
-                        { k: 'Precio', v: formatCOP(prod.precio_venta), c: 'text-[#006a61]' },
-                        { k: 'Te costó', v: formatCOP(prod.costo || prod.precio_compra || 0), c: 'text-[#0e1c2e]' },
-                        { k: 'Proveedor', v: prod.proveedor || 'Sin proveedor', c: 'text-[#0e1c2e]' },
-                        { k: 'Código', v: prod.codigo_barras || 'Sin código', c: 'text-[#0e1c2e]' },
+                        { k: 'Precio', v: formatCOP(prod.precio_venta), c: 'text-[#2f7d7d]' },
+                        { k: 'Te costó', v: formatCOP(prod.costo || prod.precio_compra || 0), c: 'text-[#1c1c1e]' },
+                        { k: 'Proveedor', v: prod.proveedor || 'Sin proveedor', c: 'text-[#1c1c1e]' },
+                        { k: 'Código', v: prod.codigo_barras || 'Sin código', c: 'text-[#1c1c1e]' },
                       ].map((d) => (
-                        <div key={d.k} className="rounded-xl bg-white border border-[#e6e9f0] px-3 py-2 min-w-0">
+                        <div key={d.k} className="rounded-xl bg-white border border-[#ecedf2] px-3 py-2 min-w-0">
                           <span className="text-[11px] text-gray-500 block">{d.k}</span>
                           <strong className={`text-sm truncate block ${d.c}`}>{d.v}</strong>
                         </div>
@@ -310,7 +310,7 @@ export const AdminView: React.FC = () => {
                         type="button"
                         onClick={() => setActiveTab('inventario')}
                         className={`px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                          agotado ? 'bg-[#ba1a1a] hover:bg-[#93000a] text-white' : 'bg-[#006a61] hover:bg-[#005049] text-white'
+                          agotado ? 'bg-[#d9534f] hover:bg-[#93000a] text-white' : 'bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white'
                         }`}
                       >
                         <span className="material-symbols-outlined text-base">inventory_2</span>
@@ -329,7 +329,7 @@ export const AdminView: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 font-body">
       {/* Section tabs */}
-      <div className="flex flex-wrap gap-1 p-1 rounded-full bg-white border border-[#e6e9f0] shadow-sm self-start max-w-full overflow-x-auto">
+      <div className="flex flex-wrap gap-1 p-1 rounded-full bg-white border border-[#ecedf2] shadow-sm self-start max-w-full overflow-x-auto">
         {tabs.filter((t) => t.id !== 'cajas' || isAdminUser).map((t) => {
           const isActive = activeAdminTab === t.id;
           return (
@@ -337,7 +337,7 @@ export const AdminView: React.FC = () => {
               key={t.id}
               onClick={() => setActiveAdminTab(t.id)}
               className={`px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
-                isActive ? 'bg-[#86f2e4] text-[#00201d]' : 'text-gray-500 hover:text-[#0e1c2e] hover:bg-[#f5f7fb]'
+                isActive ? 'bg-[#a6dcd4] text-[#1c1c1e]' : 'text-gray-500 hover:text-[#1c1c1e] hover:bg-[#f5f6fa]'
               }`}
             >
               <span className="material-symbols-outlined text-lg">{t.icon}</span>
@@ -345,7 +345,7 @@ export const AdminView: React.FC = () => {
               {t.count !== undefined && (
                 <span
                   className={`min-w-5 h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                    t.alert ? 'bg-[#ba1a1a] text-white' : isActive ? 'bg-white/70 text-[#00201d]' : 'bg-[#eef0f5] text-gray-600'
+                    t.alert ? 'bg-[#d9534f] text-white' : isActive ? 'bg-white/70 text-[#1c1c1e]' : 'bg-[#e8e9ef] text-gray-600'
                   }`}
                 >
                   {t.count}
@@ -360,7 +360,7 @@ export const AdminView: React.FC = () => {
       {backupStatus && (
         <div
           className={`rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-sm font-semibold ${
-            backupStatus.tipo === 'success' ? 'bg-[#dcfce7] text-[#166534]' : 'bg-[#ffdad6] text-[#ba1a1a]'
+            backupStatus.tipo === 'success' ? 'bg-[#dcfce7] text-[#166534]' : 'bg-[#ffdad6] text-[#d9534f]'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -382,7 +382,7 @@ export const AdminView: React.FC = () => {
           <div className="lg:col-span-4 lg:order-2 flex flex-col gap-6">
             {/* Backup (admins only) */}
             <section className={`${card} p-5 flex flex-col gap-4`}>
-              {cardTitle('save', 'Copia de seguridad', 'bg-[#86f2e4]/40 text-[#006a61]')}
+              {cardTitle('save', 'Copia de seguridad', 'bg-[#a6dcd4]/40 text-[#2f7d7d]')}
               <p className="text-sm text-gray-500 leading-relaxed">
                 Guarda todo en un archivo .zip: productos con sus fotos, ventas, clientes, fiados, citas y equipo.
               </p>
@@ -390,7 +390,7 @@ export const AdminView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleBackupExport}
-                  className="w-full py-2.5 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] text-[#00201d] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full py-2.5 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] text-[#1c1c1e] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   <span className="material-symbols-outlined text-lg">download</span>
                   Guardar copia
@@ -398,7 +398,7 @@ export const AdminView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleBackupImport}
-                  className="w-full py-2.5 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] text-[#0e1c2e] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full py-2.5 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] text-[#1c1c1e] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   <span className="material-symbols-outlined text-lg">upload_file</span>
                   Recuperar desde una copia
@@ -412,7 +412,7 @@ export const AdminView: React.FC = () => {
 
             {/* Fiados PIN for cashiers */}
             <section className={`${card} p-5 flex flex-col gap-4`}>
-              {cardTitle('lock', 'PIN de fiados', 'bg-[#f8db42]/50 text-[#6b5a00]')}
+              {cardTitle('lock', 'PIN de fiados', 'bg-[#f6d066]/50 text-[#6b5a00]')}
               <p className="text-sm text-gray-500 leading-relaxed">
                 Los cajeros lo escriben para entrar a Fiados.
                 {!configuracion?.pin_fiados && ' Ahora es 1234: cámbialo.'}
@@ -443,7 +443,7 @@ export const AdminView: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  className="px-4 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-semibold cursor-pointer shrink-0"
+                  className="px-4 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white text-sm font-semibold cursor-pointer shrink-0"
                 >
                   Guardar
                 </button>
@@ -460,8 +460,8 @@ export const AdminView: React.FC = () => {
               {cardTitle(
                 'badge',
                 'Equipo',
-                'bg-[#86f2e4]/40 text-[#006a61]',
-                <span className="rounded-full bg-[#f5f7fb] px-3 py-1 text-xs font-semibold text-gray-600">
+                'bg-[#a6dcd4]/40 text-[#2f7d7d]',
+                <span className="rounded-full bg-[#f5f6fa] px-3 py-1 text-xs font-semibold text-gray-600">
                   {activeEmployees.length} activos
                 </span>
               )}
@@ -469,14 +469,14 @@ export const AdminView: React.FC = () => {
                 {empleados.map((emp) => (
                   <div
                     key={emp.id}
-                    className={`rounded-2xl border border-[#e6e9f0] p-3 flex items-center gap-3 ${
-                      emp.activo ? 'bg-[#fbfcfe]' : 'bg-[#f5f7fb] opacity-60'
+                    className={`rounded-2xl border border-[#ecedf2] p-3 flex items-center gap-3 ${
+                      emp.activo ? 'bg-[#fbfcfe]' : 'bg-[#f5f6fa] opacity-60'
                     }`}
                   >
                     <div
                       onClick={() => (isOwner || emp.id === currentUser?.id) && setSelectedAvatarEmp(emp)}
                       className={`w-12 h-12 rounded-full flex items-center justify-center font-display font-bold text-sm shrink-0 overflow-hidden relative group/avatar ${(isOwner || emp.id === currentUser?.id) ? 'cursor-pointer' : ''} ${
-                        emp.rol === 'administrador' ? 'bg-[#86f2e4]' : 'bg-[#fbcfe8]'
+                        emp.rol === 'administrador' ? 'bg-[#a6dcd4]' : 'bg-[#fadadd]'
                       }`}
                       title={isOwner || emp.id === currentUser?.id ? 'Ver o cambiar foto' : emp.nombre_completo}
                     >
@@ -490,17 +490,17 @@ export const AdminView: React.FC = () => {
                         initialsOf(emp.nombre_completo)
                       )}
                       {(isOwner || emp.id === currentUser?.id) && (
-                      <div className="absolute inset-0 bg-[#0e1c2e]/55 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center text-white">
+                      <div className="absolute inset-0 bg-[#1c1c1e]/55 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center text-white">
                         <span className="material-symbols-outlined text-sm">edit</span>
                       </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="font-semibold text-sm text-[#0e1c2e] truncate">{emp.nombre_completo}</h4>
+                      <h4 className="font-semibold text-sm text-[#1c1c1e] truncate">{emp.nombre_completo}</h4>
                       <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            emp.rol === 'administrador' ? 'bg-[#86f2e4]/50 text-[#00201d]' : 'bg-[#fbcfe8]/70 text-[#765469]'
+                            emp.rol === 'administrador' ? 'bg-[#a6dcd4]/50 text-[#1c1c1e]' : 'bg-[#fadadd]/70 text-[#765469]'
                           }`}
                         >
                           {emp.rol === 'administrador' ? 'Administrador' : 'Cajero'}
@@ -515,7 +515,7 @@ export const AdminView: React.FC = () => {
                         title={emp.activo ? 'Desactivar' : 'Reactivar'}
                         className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                           emp.activo
-                            ? 'text-gray-400 hover:bg-[#ffdad6] hover:text-[#ba1a1a]'
+                            ? 'text-gray-400 hover:bg-[#ffdad6] hover:text-[#d9534f]'
                             : 'bg-[#dcfce7] text-[#15803d] hover:bg-[#bbf7d0]'
                         }`}
                       >
@@ -532,8 +532,8 @@ export const AdminView: React.FC = () => {
               {cardTitle(
                 'receipt_long',
                 'Movimientos',
-                'bg-[#cddbf4]/60 text-[#0e1c2e]',
-                <span className="rounded-full bg-[#f5f7fb] px-3 py-1 text-xs font-semibold text-gray-600">
+                'bg-[#dcdaf2]/60 text-[#1c1c1e]',
+                <span className="rounded-full bg-[#f5f6fa] px-3 py-1 text-xs font-semibold text-gray-600">
                   {auditoria.length}
                 </span>
               )}
@@ -543,16 +543,16 @@ export const AdminView: React.FC = () => {
                   <p className="text-sm text-gray-500">Aún no hay movimientos</p>
                 </div>
               ) : (
-                <div className="flex flex-col divide-y divide-[#eef0f5]">
+                <div className="flex flex-col divide-y divide-[#e8e9ef]">
                   {auditoria.map((aud) => {
                     const isNegative = aud.monto !== undefined && aud.monto < 0;
                     return (
                       <div key={aud.id} className="py-3 flex items-center gap-3">
-                        <span className="w-9 h-9 rounded-full bg-[#f0f3ff] text-[#0e1c2e] text-xs font-bold flex items-center justify-center shrink-0">
+                        <span className="w-9 h-9 rounded-full bg-[#f2f3f8] text-[#1c1c1e] text-xs font-bold flex items-center justify-center shrink-0">
                           {initialsOf(aud.empleado_nombre || '?')}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-[#0e1c2e] leading-snug">{textoMovimiento(aud.detalle)}</p>
+                          <p className="text-sm font-semibold text-[#1c1c1e] leading-snug">{textoMovimiento(aud.detalle)}</p>
                           <p className="text-xs text-gray-500 mt-0.5">
                             {aud.empleado_nombre} · {formatDateConHora(aud.creado_en)}
                           </p>
@@ -560,7 +560,7 @@ export const AdminView: React.FC = () => {
                         {aud.monto !== undefined && (
                           <span
                             className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
-                              isNegative ? 'bg-[#ffdad6] text-[#ba1a1a]' : 'bg-[#dcfce7] text-[#166534]'
+                              isNegative ? 'bg-[#ffdad6] text-[#d9534f]' : 'bg-[#dcfce7] text-[#166534]'
                             }`}
                           >
                             {formatCOP(aud.monto)}
@@ -581,8 +581,8 @@ export const AdminView: React.FC = () => {
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {([
-              { id: 'stock_bajo', label: 'Quedan pocos', value: lowStockProds.length, icon: 'warning', tint: 'bg-[#fef9c3] text-[#854d0e]', ring: 'ring-[#f8db42]' },
-              { id: 'agotados', label: 'Agotados', value: outOfStockProds.length, icon: 'error', tint: 'bg-[#ffdad6] text-[#ba1a1a]', ring: 'ring-[#fca5a5]' },
+              { id: 'stock_bajo', label: 'Quedan pocos', value: lowStockProds.length, icon: 'warning', tint: 'bg-[#fef9c3] text-[#854d0e]', ring: 'ring-[#f6d066]' },
+              { id: 'agotados', label: 'Agotados', value: outOfStockProds.length, icon: 'error', tint: 'bg-[#ffdad6] text-[#d9534f]', ring: 'ring-[#fca5a5]' },
               { id: 'plantillas', label: 'Avisos por Telegram', value: Object.values(avisosPrendidos(configuracion.telegram_avisos)).filter(Boolean).length, icon: 'send', tint: 'bg-[#229ED9]/15 text-[#1c7fb3]', ring: 'ring-[#229ED9]' },
             ] as const).map((s) => {
               const isActive = alertSubTab === s.id;
@@ -603,7 +603,7 @@ export const AdminView: React.FC = () => {
                   </span>
                   <span>
                     <span className="block text-xs font-semibold text-gray-500">{s.label}</span>
-                    <span className="block font-display font-bold text-2xl text-[#0e1c2e]">{s.value}</span>
+                    <span className="block font-display font-bold text-2xl text-[#1c1c1e]">{s.value}</span>
                   </span>
                 </button>
               );
@@ -616,11 +616,11 @@ export const AdminView: React.FC = () => {
                 {cardTitle(
                   alertSubTab === 'agotados' ? 'error' : 'warning',
                   alertSubTab === 'agotados' ? 'Agotados' : 'Quedan pocos',
-                  alertSubTab === 'agotados' ? 'bg-[#ffdad6] text-[#ba1a1a]' : 'bg-[#fef9c3] text-[#854d0e]',
+                  alertSubTab === 'agotados' ? 'bg-[#ffdad6] text-[#d9534f]' : 'bg-[#fef9c3] text-[#854d0e]',
                   <button
                     type="button"
                     onClick={() => setActiveTab('inventario')}
-                    className="px-4 py-2 rounded-full bg-[#f5f7fb] hover:bg-[#86f2e4]/50 text-sm font-semibold text-[#0e1c2e] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="px-4 py-2 rounded-full bg-[#f5f6fa] hover:bg-[#a6dcd4]/50 text-sm font-semibold text-[#1c1c1e] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
                     Ir a Inventario
                     <span className="material-symbols-outlined text-base">arrow_forward</span>
@@ -649,8 +649,8 @@ export const AdminView: React.FC = () => {
             value: String(visibleTurnos.length),
             sub: `${visibleTurnos.filter((t) => t.estado === 'abierto').length} abierta · ${visibleTurnos.filter((t) => t.estado === 'cerrado').length} cerradas`,
             icon: 'history',
-            tint: 'bg-[#cddbf4]/60 text-[#0e1c2e]',
-            color: 'text-[#0e1c2e]',
+            tint: 'bg-[#dcdaf2]/60 text-[#1c1c1e]',
+            color: 'text-[#1c1c1e]',
           },
           {
             label: 'Cuadraron exacto',
@@ -666,15 +666,15 @@ export const AdminView: React.FC = () => {
             sub: 'Sumando todos los cierres',
             icon: 'payments',
             tint: 'bg-[#fef9c3] text-[#854d0e]',
-            color: 'text-[#006a61]',
+            color: 'text-[#2f7d7d]',
           },
           {
             label: 'Diferencia total',
             value: difTotal === 0 ? '$0' : difTotal > 0 ? `+${formatCOP(difTotal)}` : formatCOP(difTotal),
             sub: difTotal === 0 ? 'Todo cuadra' : difTotal > 0 ? 'Sobró plata' : 'Faltó plata',
             icon: difTotal === 0 ? 'check_circle' : difTotal > 0 ? 'arrow_upward' : 'arrow_downward',
-            tint: difTotal === 0 ? 'bg-[#dcfce7] text-[#15803d]' : difTotal > 0 ? 'bg-[#fef9c3] text-[#854d0e]' : 'bg-[#ffdad6] text-[#ba1a1a]',
-            color: difTotal === 0 ? 'text-[#15803d]' : difTotal > 0 ? 'text-[#854d0e]' : 'text-[#ba1a1a]',
+            tint: difTotal === 0 ? 'bg-[#dcfce7] text-[#15803d]' : difTotal > 0 ? 'bg-[#fef9c3] text-[#854d0e]' : 'bg-[#ffdad6] text-[#d9534f]',
+            color: difTotal === 0 ? 'text-[#15803d]' : difTotal > 0 ? 'text-[#854d0e]' : 'text-[#d9534f]',
           },
         ];
 
@@ -696,8 +696,8 @@ export const AdminView: React.FC = () => {
             </div>
 
             <section className={`${card} flex flex-col overflow-hidden`}>
-              <div className="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#eef0f5]">
-                <div className="flex gap-1 p-1 rounded-full bg-[#f5f7fb]">
+              <div className="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#e8e9ef]">
+                <div className="flex gap-1 p-1 rounded-full bg-[#f5f6fa]">
                   {[
                     { id: 'todos', label: 'Todas' },
                     { id: 'hoy', label: 'Hoy' },
@@ -709,7 +709,7 @@ export const AdminView: React.FC = () => {
                       type="button"
                       onClick={() => setFiltroPeriodoCajas(f.id as any)}
                       className={`px-3.5 py-1.5 rounded-full text-sm font-semibold cursor-pointer transition-all ${
-                        filtroPeriodoCajas === f.id ? 'bg-white text-[#006a61] shadow-sm' : 'text-gray-500 hover:text-[#0e1c2e]'
+                        filtroPeriodoCajas === f.id ? 'bg-white text-[#2f7d7d] shadow-sm' : 'text-gray-500 hover:text-[#1c1c1e]'
                       }`}
                     >
                       {f.label}
@@ -731,7 +731,7 @@ export const AdminView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setCajaSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full hover:bg-[#eef0f5] text-gray-400 flex items-center justify-center"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full hover:bg-[#e8e9ef] text-gray-400 flex items-center justify-center"
                     >
                       <span className="material-symbols-outlined text-sm">close</span>
                     </button>
@@ -742,7 +742,7 @@ export const AdminView: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm min-w-[860px]">
                   <thead>
-                    <tr className="bg-[#f9fafe] text-xs font-semibold text-gray-500 whitespace-nowrap">
+                    <tr className="bg-[#f5f6fa] text-xs font-semibold text-gray-500 whitespace-nowrap">
                       <th className="px-4 py-3">Caja</th>
                       <th className="px-4 py-3">Horario</th>
                       <th className="px-4 py-3">Quién</th>
@@ -765,17 +765,17 @@ export const AdminView: React.FC = () => {
                         const emp = empleados.find((e) => e.id === t.empleado_id);
                         const cajeroNombre = emp ? emp.nombre_completo : 'Cajero';
                         return (
-                          <tr key={t.id} className="border-t border-[#eef0f5] hover:bg-[#f9fafe] transition-colors">
+                          <tr key={t.id} className="border-t border-[#e8e9ef] hover:bg-[#f5f6fa] transition-colors">
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => setSelectedTurnoDetail(t)}
                                   title="Ver el cierre completo"
-                                  className="font-semibold text-[#0e1c2e] hover:text-[#006a61] flex items-center gap-1 cursor-pointer group whitespace-nowrap"
+                                  className="font-semibold text-[#1c1c1e] hover:text-[#2f7d7d] flex items-center gap-1 cursor-pointer group whitespace-nowrap"
                                 >
                                   Caja del {formatDateCorto(t.abierto_en)}
-                                  <span className="material-symbols-outlined text-sm text-gray-400 group-hover:text-[#006a61]">open_in_new</span>
+                                  <span className="material-symbols-outlined text-sm text-gray-400 group-hover:text-[#2f7d7d]">open_in_new</span>
                                 </button>
                                 {t.estado === 'abierto' ? (
                                   <span className="rounded-full bg-[#dcfce7] text-[#15803d] px-2 py-0.5 text-[11px] font-semibold flex items-center gap-1">
@@ -783,12 +783,12 @@ export const AdminView: React.FC = () => {
                                     Abierta
                                   </span>
                                 ) : (
-                                  <span className="rounded-full bg-[#f5f7fb] text-gray-500 px-2 py-0.5 text-[11px] font-semibold">Cerrada</span>
+                                  <span className="rounded-full bg-[#f5f6fa] text-gray-500 px-2 py-0.5 text-[11px] font-semibold">Cerrada</span>
                                 )}
                               </div>
                             </td>
                             <td className="px-4 py-3">
-                              <span className="block font-semibold text-[#0e1c2e]">{formatFechaLegible(t.abierto_en)}</span>
+                              <span className="block font-semibold text-[#1c1c1e]">{formatFechaLegible(t.abierto_en)}</span>
                               <span className="block text-xs text-gray-500 whitespace-nowrap">
                                 {formatHoraSolo(t.abierto_en)} → {t.cerrado_en ? formatHoraSolo(t.cerrado_en) : 'ahora'}
                                 {' · '}
@@ -797,17 +797,17 @@ export const AdminView: React.FC = () => {
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2">
-                                <span className="w-8 h-8 rounded-full bg-[#86f2e4]/50 text-[#00201d] text-[11px] font-bold flex items-center justify-center shrink-0">
+                                <span className="w-8 h-8 rounded-full bg-[#a6dcd4]/50 text-[#1c1c1e] text-[11px] font-bold flex items-center justify-center shrink-0">
                                   {initialsOf(cajeroNombre)}
                                 </span>
-                                <span className="font-semibold text-[#0e1c2e]">{cajeroNombre}</span>
+                                <span className="font-semibold text-[#1c1c1e]">{cajeroNombre}</span>
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right text-gray-600">{formatCOP(t.monto_inicial)}</td>
                             <td className="px-4 py-3 text-right text-gray-600">
                               {t.efectivo_esperado !== undefined ? formatCOP(t.efectivo_esperado) : '—'}
                             </td>
-                            <td className="px-4 py-3 text-right font-semibold text-[#006a61]">
+                            <td className="px-4 py-3 text-right font-semibold text-[#2f7d7d]">
                               {t.efectivo_contado !== undefined ? formatCOP(t.efectivo_contado) : '—'}
                             </td>
                             <td className="px-4 py-3 text-center whitespace-nowrap">
@@ -822,7 +822,7 @@ export const AdminView: React.FC = () => {
                                     ? 'bg-[#dcfce7] text-[#166534] hover:bg-[#bbf7d0]'
                                     : dif > 0
                                     ? 'bg-[#fef9c3] text-[#854d0e] hover:bg-[#fef08a]'
-                                    : 'bg-[#ffdad6] text-[#ba1a1a] hover:bg-[#fecaca]'
+                                    : 'bg-[#ffdad6] text-[#d9534f] hover:bg-[#fecaca]'
                                 }`}
                               >
                                 <span className="material-symbols-outlined text-sm">
@@ -856,17 +856,17 @@ export const AdminView: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsEmpModalOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/55 backdrop-blur-sm p-4 cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/55 backdrop-blur-sm p-4 cursor-pointer"
         >
           <div className="w-full max-w-md bg-white rounded-[28px] neo-shadow-xl p-6 flex flex-col gap-4 cursor-default">
             {cardTitle(
               'person_add',
               'Agregar al equipo',
-              'bg-[#fbcfe8]/60 text-[#765469]',
+              'bg-[#fadadd]/60 text-[#765469]',
               <button
                 type="button"
                 onClick={() => setIsEmpModalOpen(false)}
-                className="w-9 h-9 rounded-full bg-[#f5f7fb] hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[#f5f6fa] hover:bg-[#ffdad6] text-[#1c1c1e] flex items-center justify-center cursor-pointer"
                 title="Cerrar"
               >
                 <span className="material-symbols-outlined text-base">close</span>
@@ -929,7 +929,7 @@ export const AdminView: React.FC = () => {
               </div>
               <div>
                 <label className={label}>Rol *</label>
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#f5f7fb]">
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#f5f6fa]">
                   {([
                     { v: 'cajero', l: 'Cajero' },
                     { v: 'administrador', l: 'Administrador' },
@@ -939,7 +939,7 @@ export const AdminView: React.FC = () => {
                       type="button"
                       onClick={() => setEmpRol(r.v)}
                       className={`rounded-full py-2 text-sm font-semibold cursor-pointer transition-all ${
-                        empRol === r.v ? 'bg-white text-[#006a61] shadow-sm' : 'text-gray-500 hover:text-[#0e1c2e]'
+                        empRol === r.v ? 'bg-white text-[#2f7d7d] shadow-sm' : 'text-gray-500 hover:text-[#1c1c1e]'
                       }`}
                     >
                       {r.l}
@@ -954,7 +954,7 @@ export const AdminView: React.FC = () => {
               </div>
               <button
                 type="submit"
-                className="mt-1 w-full py-3 rounded-full bg-[#006a61] hover:bg-[#005049] text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="mt-1 w-full py-3 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span className="material-symbols-outlined text-lg">person_add</span>
                 Agregar
@@ -970,16 +970,16 @@ export const AdminView: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedTurnoObs(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/70 backdrop-blur-sm p-4 font-body cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/70 backdrop-blur-sm p-4 font-body cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white border-[3px] border-[#0e1c2e] neo-shadow-xl max-w-lg w-full cursor-default flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            className="bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl max-w-lg w-full cursor-default flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           >
             {/* Modal Header */}
-            <div className="bg-[#0e1c2e] text-white p-4 border-b-[3px] border-[#0e1c2e] flex items-center justify-between">
+            <div className="bg-[#1c1c1e] text-white p-4 border-b-[3px] border-[#1c1c1e] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 bg-[#fbcfe8] border-2 border-white text-[#0e1c2e] flex items-center justify-center">
+                <div className="w-9 h-9 bg-[#fadadd] border-2 border-white text-[#1c1c1e] flex items-center justify-center">
                   <span className="material-symbols-outlined text-xl">speaker_notes</span>
                 </div>
                 <div>
@@ -994,7 +994,7 @@ export const AdminView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedTurnoObs(null)}
-                className="w-8 h-8 bg-white text-[#0e1c2e] border-2 border-white font-black text-sm hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer transition-colors"
+                className="w-8 h-8 bg-white text-[#1c1c1e] border-2 border-white font-black text-sm hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer transition-colors"
               >
                 ✕
               </button>
@@ -1003,9 +1003,9 @@ export const AdminView: React.FC = () => {
             {/* Modal Content */}
             <div className="p-5 flex flex-col gap-4">
               {/* Cajero & Horario Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-[#f0f3ff] border-2 border-[#0e1c2e]">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-[#f2f3f8] border-2 border-[#1c1c1e]">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 bg-[#86f2e4] border border-[#0e1c2e] rounded-full flex items-center justify-center font-display font-black text-[11px] text-[#0e1c2e]">
+                  <div className="w-7 h-7 bg-[#a6dcd4] border border-[#1c1c1e] rounded-full flex items-center justify-center font-display font-black text-[11px] text-[#1c1c1e]">
                     {(empleados.find((e) => e.id === selectedTurnoObs.empleado_id)?.nombre_completo || 'Cajero')
                       .split(' ')
                       .map((n) => n[0])
@@ -1015,7 +1015,7 @@ export const AdminView: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-[10px] text-gray-500 font-bold block uppercase">Quién cerró</span>
-                    <strong className="text-xs text-[#0e1c2e]">
+                    <strong className="text-xs text-[#1c1c1e]">
                       {empleados.find((e) => e.id === selectedTurnoObs.empleado_id)?.nombre_completo || 'Cajero'}
                     </strong>
                   </div>
@@ -1023,7 +1023,7 @@ export const AdminView: React.FC = () => {
 
                 <div className="text-right font-mono text-[11px]">
                   <span className="text-[10px] text-gray-500 font-bold block uppercase">Horario</span>
-                  <span className="font-bold text-[#0e1c2e]">
+                  <span className="font-bold text-[#1c1c1e]">
                     {formatHoraSolo(selectedTurnoObs.abierto_en)} → {selectedTurnoObs.cerrado_en ? formatHoraSolo(selectedTurnoObs.cerrado_en) : 'En curso'}
                   </span>
                 </div>
@@ -1031,9 +1031,9 @@ export const AdminView: React.FC = () => {
 
               {/* Resumen del Cuadre */}
               <div className="grid grid-cols-3 gap-2 font-mono text-center">
-                <div className="p-2.5 bg-[#f9f9ff] border-2 border-[#0e1c2e]">
+                <div className="p-2.5 bg-[#f5f6fa] border-2 border-[#1c1c1e]">
                   <span className="text-[10px] text-gray-500 uppercase font-bold block">Esperado</span>
-                  <strong className="text-xs text-[#0e1c2e]">
+                  <strong className="text-xs text-[#1c1c1e]">
                     {selectedTurnoObs.efectivo_esperado !== undefined ? formatCOP(selectedTurnoObs.efectivo_esperado) : '—'}
                   </strong>
                 </div>
@@ -1066,7 +1066,7 @@ export const AdminView: React.FC = () => {
               </div>
 
               {/* Observaciones del Cajero */}
-              <div className="bg-[#fffbeb] border-[3px] border-[#0e1c2e] p-3.5 neo-shadow-sm">
+              <div className="bg-[#fffbeb] border-[3px] border-[#1c1c1e] p-3.5 neo-shadow-sm">
                 <div className="flex items-center gap-1.5 mb-2 text-[#92400e]">
                   <span className="material-symbols-outlined text-base">chat_bubble</span>
                   <h4 className="font-headline font-black text-xs uppercase tracking-wider">
@@ -1075,18 +1075,18 @@ export const AdminView: React.FC = () => {
                 </div>
 
                 {selectedTurnoObs.notas_cierre ? (
-                  <div className="bg-white p-3 border-2 border-[#0e1c2e] font-body text-xs text-[#0e1c2e] font-medium leading-relaxed">
+                  <div className="bg-white p-3 border-2 border-[#1c1c1e] font-body text-xs text-[#1c1c1e] font-medium leading-relaxed">
                     "{selectedTurnoObs.notas_cierre}"
                   </div>
                 ) : (
-                  <div className="bg-white/80 p-3 border border-[#0e1c2e]/30 text-gray-500 font-mono text-xs italic text-center">
+                  <div className="bg-white/80 p-3 border border-[#1c1c1e]/30 text-gray-500 font-mono text-xs italic text-center">
                     No dejaron notas.
                   </div>
                 )}
               </div>
 
               {/* Footer Actions */}
-              <div className="flex items-center justify-between gap-2 pt-2 border-t-2 border-[#0e1c2e]">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t-2 border-[#1c1c1e]">
                 <button
                   type="button"
                   onClick={() => {
@@ -1094,7 +1094,7 @@ export const AdminView: React.FC = () => {
                     setSelectedTurnoObs(null);
                     setSelectedTurnoDetail(t);
                   }}
-                  className="px-3.5 py-2 bg-[#86f2e4] hover:bg-[#6be8d8] text-[#00201d] border-2 border-[#0e1c2e] neo-shadow-xs font-headline font-black text-xs uppercase cursor-pointer flex items-center gap-1.5 transition-transform active:translate-x-0.5 active:translate-y-0.5"
+                  className="px-3.5 py-2 bg-[#a6dcd4] hover:bg-[#6be8d8] text-[#1c1c1e] border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-black text-xs uppercase cursor-pointer flex items-center gap-1.5 transition-transform active:translate-x-0.5 active:translate-y-0.5"
                 >
                   <span className="material-symbols-outlined text-base">receipt_long</span>
                   <span>Ver el cierre completo</span>
@@ -1103,7 +1103,7 @@ export const AdminView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedTurnoObs(null)}
-                  className="px-4 py-2 bg-[#f0f3ff] hover:bg-gray-200 text-[#0e1c2e] border-2 border-[#0e1c2e] neo-shadow-xs font-headline font-bold text-xs uppercase cursor-pointer"
+                  className="px-4 py-2 bg-[#f2f3f8] hover:bg-gray-200 text-[#1c1c1e] border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-bold text-xs uppercase cursor-pointer"
                 >
                   Cerrar
                 </button>

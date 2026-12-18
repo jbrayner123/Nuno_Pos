@@ -45,12 +45,12 @@ export const Recibo: React.FC<{
       ancho="max-w-md"
     >
       {vuelto > 0 && (
-        <div className="rounded-3xl bg-[#86f2e4]/40 px-5 py-4 flex items-center justify-between text-[#00433d]">
+        <div className="rounded-3xl bg-[#a6dcd4]/40 px-5 py-4 flex items-center justify-between text-[#00433d]">
           <span className="text-sm font-semibold">Vuelto para el cliente</span>
           <span className="font-display font-bold text-3xl">{formatCOP(vuelto)}</span>
         </div>
       )}
-      <div className="rounded-2xl bg-[#eef1f7] p-3 flex justify-center max-h-[46vh] overflow-y-auto">
+      <div className="rounded-2xl bg-[#e8e9ef] p-3 flex justify-center max-h-[46vh] overflow-y-auto">
         <iframe title="Vista del recibo" srcDoc={html} sandbox="" className="bg-white shadow-sm rounded-md" style={{ width: configuracion.papel_mm === 58 ? 236 : 316, height: 560, border: 0 }} />
       </div>
       {estado && <Aviso tipo={estado.tipo}>{estado.texto}</Aviso>}

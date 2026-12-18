@@ -41,7 +41,7 @@ export interface Libro {
 }
 
 // Paleta categórica (orden fijo) validada para daltonismo
-export const COLORES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+export const COLORES = ['#0c8f86', '#f47230', '#257de0', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 
 export interface DetalleDia {
   gastos: { detalle: string; valor: number }[];

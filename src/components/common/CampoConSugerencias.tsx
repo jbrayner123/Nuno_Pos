@@ -111,7 +111,7 @@ export const CampoConSugerencias: React.FC<Props> = ({
               onMouseEnter={() => setMarcada(i)}
               onClick={() => elegir(s)}
               className={`px-3 py-2.5 rounded-xl text-sm flex items-center justify-between gap-3 cursor-pointer transition-colors ${
-                i === marcada ? 'bg-[#86f2e4]/35 text-[#00201d]' : 'text-[#0e1c2e]'
+                i === marcada ? 'bg-[#a6dcd4]/35 text-[#1c1c1e]' : 'text-[#1c1c1e]'
               }`}
             >
               <span className="truncate font-medium">{s.valor}</span>

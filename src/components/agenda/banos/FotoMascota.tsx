@@ -28,7 +28,7 @@ export const AvatarMascota: React.FC<{
 
   const circulo = (
     <span
-      className={`relative shrink-0 rounded-full overflow-hidden flex items-center justify-center font-display font-bold text-[#0e1c2e] select-none ${className}`}
+      className={`relative shrink-0 rounded-full overflow-hidden flex items-center justify-center font-display font-bold text-[#1c1c1e] select-none ${className}`}
       style={{ width: tam, height: tam, backgroundColor: color, fontSize: tam * 0.42 }}
       aria-hidden={!ampliar}
     >
@@ -246,21 +246,21 @@ export const ElegirFoto: React.FC<{
   };
 
   const boton =
-    'h-24 rounded-3xl bg-[#f5f7fb] border border-[#e6e9f0] hover:bg-[#eef1f7] flex flex-col items-center justify-center gap-1.5 text-sm font-semibold text-[#0e1c2e] cursor-pointer transition-colors';
+    'h-24 rounded-3xl bg-[#f5f6fa] border border-[#ecedf2] hover:bg-[#e8e9ef] flex flex-col items-center justify-center gap-1.5 text-sm font-semibold text-[#1c1c1e] cursor-pointer transition-colors';
 
   return createPortal(
     <div
-      className="nuno-dialogo anim-fondo fixed inset-0 z-[1100] bg-[#0e1c2e]/60 backdrop-blur-sm flex items-center justify-center p-4"
+      className="nuno-dialogo anim-fondo fixed inset-0 z-[1100] bg-[#1c1c1e]/60 backdrop-blur-sm flex items-center justify-center p-4"
       onMouseDown={(e) => e.target === e.currentTarget && !guardando && onCerrar()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`Foto de ${nombre}`}
-        className="anim-ventana relative w-full max-w-sm bg-white border-[3px] border-[#0e1c2e] neo-shadow-xl p-6 flex flex-col gap-4"
+        className="anim-ventana relative w-full max-w-sm bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl p-6 flex flex-col gap-4"
       >
         <div className="flex items-center justify-between">
-          <h3 className="font-display font-bold text-lg text-[#0e1c2e]">
+          <h3 className="font-display font-bold text-lg text-[#1c1c1e]">
             {paso === 'acomodar' ? 'Acomodar foto' : `Foto de ${nombre}`}
           </h3>
           <button type="button" title="Cerrar" onClick={onCerrar} disabled={guardando} className="cursor-pointer">
@@ -277,18 +277,18 @@ export const ElegirFoto: React.FC<{
             )}
             <div className="grid grid-cols-2 gap-3">
               <button type="button" className={boton} onClick={() => archivo.current?.click()}>
-                <span className="material-symbols-outlined text-3xl text-[#006a61]">photo_library</span>
+                <span className="material-symbols-outlined text-3xl text-[#2f7d7d]">photo_library</span>
                 Subir foto
               </button>
               <button type="button" className={boton} onClick={abrirCamara}>
-                <span className="material-symbols-outlined text-3xl text-[#006a61]">photo_camera</span>
+                <span className="material-symbols-outlined text-3xl text-[#2f7d7d]">photo_camera</span>
                 Tomar foto
               </button>
             </div>
             {fotoActual && (
               <button
                 type="button"
-                className="text-sm font-semibold text-[#006a61] hover:underline cursor-pointer self-center"
+                className="text-sm font-semibold text-[#2f7d7d] hover:underline cursor-pointer self-center"
                 onClick={() => {
                   setFuente(fotoActual);
                   setPaso('acomodar');
@@ -316,7 +316,7 @@ export const ElegirFoto: React.FC<{
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                className="py-3 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] font-semibold cursor-pointer"
+                className="py-3 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] font-semibold cursor-pointer"
                 onClick={() => {
                   apagarCamara();
                   setPaso('elegir');
@@ -324,7 +324,7 @@ export const ElegirFoto: React.FC<{
               >
                 Volver
               </button>
-              <button type="button" className="py-3 rounded-full bg-[#006a61] hover:bg-[#005049] text-white font-semibold cursor-pointer flex items-center justify-center gap-2" onClick={tomar}>
+              <button type="button" className="py-3 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white font-semibold cursor-pointer flex items-center justify-center gap-2" onClick={tomar}>
                 <span className="material-symbols-outlined text-lg">photo_camera</span>
                 Tomar
               </button>

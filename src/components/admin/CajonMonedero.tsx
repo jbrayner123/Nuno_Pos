@@ -41,8 +41,8 @@ export const CajonMonedero: React.FC = () => {
           Falta el programa del cajón en este computador. La caja sigue funcionando igual, solo sin abrir el cajón.
         </Aviso>
       )}
-      <label className="flex items-center gap-2 text-sm text-[#0e1c2e] cursor-pointer">
-        <input type="checkbox" checked={c.activo} onChange={(e) => cambiar({ activo: e.target.checked })} className="w-4 h-4 accent-[#006a61]" />
+      <label className="flex items-center gap-2 text-sm text-[#1c1c1e] cursor-pointer">
+        <input type="checkbox" checked={c.activo} onChange={(e) => cambiar({ activo: e.target.checked })} className="w-4 h-4 accent-[#1c1c1e]" />
         Tengo cajón conectado a la impresora
       </label>
       {c.activo && (
@@ -86,8 +86,8 @@ export const CajonMonedero: React.FC = () => {
             <span className={etiqueta}>Pin del cajón</span>
             <Segmentos etiquetaAria="Pin del cajón" opciones={['Pin 2 (casi todos)', 'Pin 5']} elegida={c.pin === 1 ? 1 : 0} onCambiar={(i) => cambiar({ pin: i ? 1 : 0 })} />
           </div>
-          <label className="flex items-center gap-2 text-sm text-[#0e1c2e] cursor-pointer">
-            <input type="checkbox" checked={c.al_cobrar_efectivo} onChange={(e) => cambiar({ al_cobrar_efectivo: e.target.checked })} className="w-4 h-4 accent-[#006a61]" />
+          <label className="flex items-center gap-2 text-sm text-[#1c1c1e] cursor-pointer">
+            <input type="checkbox" checked={c.al_cobrar_efectivo} onChange={(e) => cambiar({ al_cobrar_efectivo: e.target.checked })} className="w-4 h-4 accent-[#1c1c1e]" />
             Abrir solo al cobrar en efectivo
           </label>
           <div className="flex flex-wrap gap-2">

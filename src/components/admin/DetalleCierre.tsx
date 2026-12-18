@@ -11,16 +11,16 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
       onClick={(e) => {
         if (e.target === e.currentTarget) onCerrar();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/75 backdrop-blur-sm p-3 md:p-6 font-body cursor-pointer overflow-y-auto animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/75 backdrop-blur-sm p-3 md:p-6 font-body cursor-pointer overflow-y-auto animate-in fade-in duration-200"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white border-[3px] border-[#0e1c2e] neo-shadow-2xl max-w-5xl xl:max-w-6xl w-full my-auto max-h-[92vh] overflow-y-auto cursor-default flex flex-col"
+        className="bg-white border-[3px] border-[#1c1c1e] neo-shadow-2xl max-w-5xl xl:max-w-6xl w-full my-auto max-h-[92vh] overflow-y-auto cursor-default flex flex-col"
       >
         {/* Header - Limpio, profesional y sobrio (sin texto robótico) */}
-        <div className="bg-[#0e1c2e] text-white px-5 py-4 border-b-[3px] border-[#0e1c2e] flex items-center justify-between gap-3 sticky top-0 z-20">
+        <div className="bg-[#1c1c1e] text-white px-5 py-4 border-b-[3px] border-[#1c1c1e] flex items-center justify-between gap-3 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 bg-[#86f2e4] border-2 border-white text-[#0e1c2e] flex items-center justify-center flex-shrink-0 font-bold">
+            <div className="w-9 h-9 bg-[#a6dcd4] border-2 border-white text-[#1c1c1e] flex items-center justify-center flex-shrink-0 font-bold">
               <span className="material-symbols-outlined text-xl">point_of_sale</span>
             </div>
             <div className="min-w-0">
@@ -47,7 +47,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
             <button
               type="button"
               onClick={() => window.print()}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#0e1c2e] hover:bg-gray-100 border-2 border-white font-headline font-bold text-xs uppercase cursor-pointer transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#1c1c1e] hover:bg-gray-100 border-2 border-white font-headline font-bold text-xs uppercase cursor-pointer transition-colors"
               title="Imprimir comprobante"
             >
               <span className="material-symbols-outlined text-base">print</span>
@@ -56,7 +56,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
             <button
               type="button"
               onClick={() => onCerrar()}
-              className="w-8 h-8 bg-white text-[#0e1c2e] border-2 border-white font-black text-sm hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer transition-colors"
+              className="w-8 h-8 bg-white text-[#1c1c1e] border-2 border-white font-black text-sm hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer transition-colors"
               title="Cerrar ventana"
             >
               ✕
@@ -108,12 +108,12 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                 {/* 1. Resumen de Recaudo por Medios de Pago (Las 3 formas de ingreso + Total) */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   {/* Efectivo */}
-                  <div className="p-3.5 bg-white border-2 border-[#0e1c2e] neo-shadow-xs">
+                  <div className="p-3.5 bg-white border-2 border-[#1c1c1e] neo-shadow-xs">
                     <div className="flex items-center justify-between text-gray-500 mb-1">
                       <span className="font-headline font-bold text-[11px] uppercase tracking-wider">En efectivo</span>
                       <span className="material-symbols-outlined text-base text-[#15803d]">payments</span>
                     </div>
-                    <div className="font-mono font-black text-lg text-[#0e1c2e]">
+                    <div className="font-mono font-black text-lg text-[#1c1c1e]">
                       {formatCOP(cobrosEfectivo)}
                     </div>
                     <span className="text-[10px] text-gray-500 font-mono">
@@ -122,7 +122,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                   </div>
 
                   {/* Transferencias */}
-                  <div className="p-3.5 bg-white border-2 border-[#0e1c2e] neo-shadow-xs">
+                  <div className="p-3.5 bg-white border-2 border-[#1c1c1e] neo-shadow-xs">
                     <div className="flex items-center justify-between text-gray-500 mb-1">
                       <span className="font-headline font-bold text-[11px] uppercase tracking-wider">Transferencias y datáfono</span>
                       <span className="material-symbols-outlined text-base text-[#0284c7]">account_balance</span>
@@ -136,7 +136,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                   </div>
 
                   {/* Fiados */}
-                  <div className="p-3.5 bg-white border-2 border-[#0e1c2e] neo-shadow-xs">
+                  <div className="p-3.5 bg-white border-2 border-[#1c1c1e] neo-shadow-xs">
                     <div className="flex items-center justify-between text-gray-500 mb-1">
                       <span className="font-headline font-bold text-[11px] uppercase tracking-wider">Fiado</span>
                       <span className="material-symbols-outlined text-base text-[#b45309]">assignment_late</span>
@@ -150,12 +150,12 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                   </div>
 
                   {/* Gran Total */}
-                  <div className="p-3.5 bg-[#f0f3ff] border-2 border-[#0e1c2e] neo-shadow-xs">
-                    <div className="flex items-center justify-between text-[#006a61] mb-1">
+                  <div className="p-3.5 bg-[#f2f3f8] border-2 border-[#1c1c1e] neo-shadow-xs">
+                    <div className="flex items-center justify-between text-[#2f7d7d] mb-1">
                       <span className="font-headline font-bold text-[11px] uppercase tracking-wider">Total vendido</span>
                       <span className="material-symbols-outlined text-base">receipt_long</span>
                     </div>
-                    <div className="font-mono font-black text-lg text-[#006a61]">
+                    <div className="font-mono font-black text-lg text-[#2f7d7d]">
                       {formatCOP(totalVentasTurno)}
                     </div>
                     <span className="text-[10px] text-gray-600 font-mono">
@@ -167,10 +167,10 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                 {/* 2. Cuadre de Gaveta de Efectivo + Datos del Cajero y Observaciones */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                   {/* Cuadre de Efectivo Físico (2 columnas) */}
-                  <div className="lg:col-span-2 bg-white border-2 border-[#0e1c2e] p-4 neo-shadow-xs">
-                    <div className="flex items-center justify-between border-b-2 border-[#0e1c2e] pb-2 mb-3">
-                      <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#0e1c2e]">
-                        <span className="material-symbols-outlined text-base text-[#006a61]">point_of_sale</span>
+                  <div className="lg:col-span-2 bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs">
+                    <div className="flex items-center justify-between border-b-2 border-[#1c1c1e] pb-2 mb-3">
+                      <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#1c1c1e]">
+                        <span className="material-symbols-outlined text-base text-[#2f7d7d]">point_of_sale</span>
                         <span>¿Cuadró el efectivo?</span>
                       </div>
                       <span className="text-[10px] font-mono text-gray-500 font-bold">
@@ -179,9 +179,9 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs">
-                      <div className="p-2.5 bg-[#f9f9ff] border border-[#0e1c2e]">
+                      <div className="p-2.5 bg-[#f5f6fa] border border-[#1c1c1e]">
                         <span className="text-[10px] text-gray-500 uppercase font-bold block">Empezó con</span>
-                        <strong className="text-sm text-[#0e1c2e] block mt-0.5">{formatCOP(baseInicial)}</strong>
+                        <strong className="text-sm text-[#1c1c1e] block mt-0.5">{formatCOP(baseInicial)}</strong>
                       </div>
 
                       <div className="p-2.5 bg-[#f0fdf4] border border-[#16a34a]">
@@ -203,8 +203,8 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                     </div>
 
                     {/* Resultado del Cuadre */}
-                    <div className="mt-3 p-2.5 bg-[#f8fafc] border border-[#0e1c2e] flex items-center justify-between flex-wrap gap-2">
-                      <span className="font-headline font-bold text-xs uppercase text-[#0e1c2e]">
+                    <div className="mt-3 p-2.5 bg-[#f5f6fa] border border-[#1c1c1e] flex items-center justify-between flex-wrap gap-2">
+                      <span className="font-headline font-bold text-xs uppercase text-[#1c1c1e]">
                         Resultado:
                       </span>
                       {turno.estado === 'abierto' ? (
@@ -232,15 +232,15 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                   </div>
 
                   {/* Cajero y Observaciones (1 columna) */}
-                  <div className="bg-white border-2 border-[#0e1c2e] p-4 neo-shadow-xs flex flex-col justify-between">
+                  <div className="bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center gap-2.5 border-b-2 border-[#0e1c2e] pb-2 mb-3">
-                        <div className="w-8 h-8 bg-[#86f2e4] border border-[#0e1c2e] rounded-full flex items-center justify-center font-display font-black text-xs text-[#0e1c2e]">
+                      <div className="flex items-center gap-2.5 border-b-2 border-[#1c1c1e] pb-2 mb-3">
+                        <div className="w-8 h-8 bg-[#a6dcd4] border border-[#1c1c1e] rounded-full flex items-center justify-center font-display font-black text-xs text-[#1c1c1e]">
                           {cajeroNombre.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase()}
                         </div>
                         <div>
                           <span className="text-[10px] text-gray-500 font-bold block uppercase leading-none">Quién cerró</span>
-                          <strong className="text-xs text-[#0e1c2e]">{cajeroNombre}</strong>
+                          <strong className="text-xs text-[#1c1c1e]">{cajeroNombre}</strong>
                         </div>
                       </div>
 
@@ -262,7 +262,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
 
                     <div className="mt-3 pt-2 border-t border-gray-200 font-mono text-[11px] text-gray-500 flex justify-between">
                       <span>Estuvo abierta:</span>
-                      <strong className="text-[#0e1c2e]">
+                      <strong className="text-[#1c1c1e]">
                         {formatDuracionTurno(turno.abierto_en, turno.cerrado_en)}
                       </strong>
                     </div>
@@ -272,8 +272,8 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                 {/* 3. SECCIÓN DEDICADA: Transferencias y Fiados de ese día */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {/* Panel 1: Transferencias Bancarias (Nequi / Daviplata / Bancos) */}
-                  <div className="bg-white border-2 border-[#0e1c2e] p-4 neo-shadow-xs">
-                    <div className="flex items-center justify-between border-b-2 border-[#0e1c2e] pb-2 mb-3">
+                  <div className="bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs">
+                    <div className="flex items-center justify-between border-b-2 border-[#1c1c1e] pb-2 mb-3">
                       <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#0284c7]">
                         <span className="material-symbols-outlined text-base">account_balance</span>
                         <span>Transferencias ({pagosTransferencia.length})</span>
@@ -288,13 +288,13 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                         No se recibieron pagos por transferencia en este turno.
                       </div>
                     ) : (
-                      <div className="overflow-x-auto border border-[#0e1c2e]">
+                      <div className="overflow-x-auto border border-[#1c1c1e]">
                         <table className="w-full text-left text-xs border-collapse">
                           <thead>
-                            <tr className="bg-[#f0f3ff] font-headline uppercase text-[10px] border-b border-[#0e1c2e]">
-                              <th className="p-2 border-r border-[#0e1c2e]">Factura</th>
-                              <th className="p-2 border-r border-[#0e1c2e]">Cliente</th>
-                              <th className="p-2 border-r border-[#0e1c2e]">Comprobante / Ref</th>
+                            <tr className="bg-[#f2f3f8] font-headline uppercase text-[10px] border-b border-[#1c1c1e]">
+                              <th className="p-2 border-r border-[#1c1c1e]">Factura</th>
+                              <th className="p-2 border-r border-[#1c1c1e]">Cliente</th>
+                              <th className="p-2 border-r border-[#1c1c1e]">Comprobante / Ref</th>
                               <th className="p-2 text-right">Monto</th>
                             </tr>
                           </thead>
@@ -303,7 +303,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                               const cli = clientes.find((c) => c.id === p.clienteId);
                               return (
                                 <tr key={p.id} className="border-b border-gray-200 hover:bg-gray-50">
-                                  <td className="p-2 border-r border-gray-200 font-mono font-bold text-[#0e1c2e]">
+                                  <td className="p-2 border-r border-gray-200 font-mono font-bold text-[#1c1c1e]">
                                     {p.ventaNumero}
                                   </td>
                                   <td className="p-2 border-r border-gray-200">
@@ -325,8 +325,8 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                   </div>
 
                   {/* Panel 2: Fiados / Créditos Otorgados en el Turno */}
-                  <div className="bg-white border-2 border-[#0e1c2e] p-4 neo-shadow-xs">
-                    <div className="flex items-center justify-between border-b-2 border-[#0e1c2e] pb-2 mb-3">
+                  <div className="bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs">
+                    <div className="flex items-center justify-between border-b-2 border-[#1c1c1e] pb-2 mb-3">
                       <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#b45309]">
                         <span className="material-symbols-outlined text-base">assignment_late</span>
                         <span>Fiados ({pagosFiado.length})</span>
@@ -341,13 +341,13 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                         No se registraron ventas fiadas en este turno.
                       </div>
                     ) : (
-                      <div className="overflow-x-auto border border-[#0e1c2e]">
+                      <div className="overflow-x-auto border border-[#1c1c1e]">
                         <table className="w-full text-left text-xs border-collapse">
                           <thead>
-                            <tr className="bg-[#fef9c3] font-headline uppercase text-[10px] border-b border-[#0e1c2e]">
-                              <th className="p-2 border-r border-[#0e1c2e]">Factura</th>
-                              <th className="p-2 border-r border-[#0e1c2e]">Cliente con Deuda</th>
-                              <th className="p-2 border-r border-[#0e1c2e]">Teléfono</th>
+                            <tr className="bg-[#fef9c3] font-headline uppercase text-[10px] border-b border-[#1c1c1e]">
+                              <th className="p-2 border-r border-[#1c1c1e]">Factura</th>
+                              <th className="p-2 border-r border-[#1c1c1e]">Cliente con Deuda</th>
+                              <th className="p-2 border-r border-[#1c1c1e]">Teléfono</th>
                               <th className="p-2 text-right">Saldo Fiado</th>
                             </tr>
                           </thead>
@@ -356,10 +356,10 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                               const cli = clientes.find((c) => c.id === p.clienteId);
                               return (
                                 <tr key={p.id} className="border-b border-gray-200 hover:bg-gray-50">
-                                  <td className="p-2 border-r border-gray-200 font-mono font-bold text-[#0e1c2e]">
+                                  <td className="p-2 border-r border-gray-200 font-mono font-bold text-[#1c1c1e]">
                                     {p.ventaNumero}
                                   </td>
-                                  <td className="p-2 border-r border-gray-200 font-semibold text-[#0e1c2e]">
+                                  <td className="p-2 border-r border-gray-200 font-semibold text-[#1c1c1e]">
                                     {cli?.nombre_completo || 'Cliente'}
                                   </td>
                                   <td className="p-2 border-r border-gray-200 font-mono text-[11px] text-gray-600">
@@ -379,10 +379,10 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                 </div>
 
                 {/* 4. Tabla Detallada de Facturación del Turno */}
-                <div className="bg-white border-2 border-[#0e1c2e] p-4 neo-shadow-xs flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between border-b-2 border-[#0e1c2e] pb-2 flex-wrap gap-2">
-                    <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#0e1c2e]">
-                      <span className="material-symbols-outlined text-base text-[#006a61]">receipt</span>
+                <div className="bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between border-b-2 border-[#1c1c1e] pb-2 flex-wrap gap-2">
+                    <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#1c1c1e]">
+                      <span className="material-symbols-outlined text-base text-[#2f7d7d]">receipt</span>
                       <span>Ventas de esta caja ({completedSales.length})</span>
                     </div>
                     <span className="font-mono text-xs font-bold text-gray-600">
@@ -395,10 +395,10 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                       No se registraron ventas durante este turno.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto border border-[#0e1c2e]">
+                    <div className="overflow-x-auto border border-[#1c1c1e]">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
-                          <tr className="bg-[#0e1c2e] text-white font-headline uppercase text-[10px] tracking-wider border-b border-[#0e1c2e]">
+                          <tr className="bg-[#1c1c1e] text-white font-headline uppercase text-[10px] tracking-wider border-b border-[#1c1c1e]">
                             <th className="p-2.5 border-r border-white/20">Factura</th>
                             <th className="p-2.5 border-r border-white/20">Hora</th>
                             <th className="p-2.5 border-r border-white/20">Cliente</th>
@@ -422,7 +422,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                             const totalItems = s.items.reduce((sum, item) => sum + item.cantidad, 0);
 
                             return (
-                              <tr key={s.id} className="border-b border-gray-200 hover:bg-[#f0f3ff]/40 transition-colors">
+                              <tr key={s.id} className="border-b border-gray-200 hover:bg-[#f2f3f8]/40 transition-colors">
                                 <td className="p-2 border-r border-gray-200 font-mono font-bold">
                                   {s.numero}
                                   {s.estado === 'anulada' && (
@@ -434,7 +434,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                                 <td className="p-2 border-r border-gray-200 font-mono whitespace-nowrap text-gray-600">
                                   {horaDisplay}
                                 </td>
-                                <td className="p-2 border-r border-gray-200 font-semibold text-[#0e1c2e]">
+                                <td className="p-2 border-r border-gray-200 font-semibold text-[#1c1c1e]">
                                   {cli ? cli.nombre_completo : 'Venta Mostrador'}
                                 </td>
                                 <td className="p-2 border-r border-gray-200 text-center font-mono">
@@ -460,7 +460,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                                     ))}
                                   </div>
                                 </td>
-                                <td className="p-2 text-right font-mono font-bold text-[#006a61]">
+                                <td className="p-2 text-right font-mono font-bold text-[#2f7d7d]">
                                   {formatCOP(s.total)}
                                 </td>
                               </tr>
@@ -468,17 +468,17 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                           })}
                         </tbody>
                         <tfoot>
-                          <tr className="bg-[#f0f3ff] font-headline font-bold border-t-2 border-[#0e1c2e]">
-                            <td colSpan={3} className="p-2.5 border-r border-[#0e1c2e] uppercase text-[11px]">
+                          <tr className="bg-[#f2f3f8] font-headline font-bold border-t-2 border-[#1c1c1e]">
+                            <td colSpan={3} className="p-2.5 border-r border-[#1c1c1e] uppercase text-[11px]">
                               Total
                             </td>
-                            <td className="p-2.5 border-r border-[#0e1c2e] text-center font-mono font-bold">
+                            <td className="p-2.5 border-r border-[#1c1c1e] text-center font-mono font-bold">
                               {totalItemsVendidos} ítems
                             </td>
-                            <td className="p-2.5 border-r border-[#0e1c2e] font-mono text-[11px] text-gray-600">
+                            <td className="p-2.5 border-r border-[#1c1c1e] font-mono text-[11px] text-gray-600">
                               {completedSales.length} facturas
                             </td>
-                            <td className="p-2.5 text-right font-mono font-black text-sm text-[#006a61]">
+                            <td className="p-2.5 text-right font-mono font-black text-sm text-[#2f7d7d]">
                               {formatCOP(totalVentasTurno)}
                             </td>
                           </tr>
@@ -489,11 +489,11 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                 </div>
 
                 {/* Footer Actions */}
-                <div className="flex items-center justify-end gap-2 pt-2 border-t-2 border-[#0e1c2e]">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t-2 border-[#1c1c1e]">
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="px-4 py-2 bg-white hover:bg-gray-100 text-[#0e1c2e] border-2 border-[#0e1c2e] neo-shadow-xs font-headline font-bold text-xs uppercase flex items-center gap-1.5 cursor-pointer transition-transform active:translate-x-0.5 active:translate-y-0.5"
+                    className="px-4 py-2 bg-white hover:bg-gray-100 text-[#1c1c1e] border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-bold text-xs uppercase flex items-center gap-1.5 cursor-pointer transition-transform active:translate-x-0.5 active:translate-y-0.5"
                   >
                     <span className="material-symbols-outlined text-base">print</span>
                     <span>Imprimir</span>
@@ -501,7 +501,7 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
                   <button
                     type="button"
                     onClick={() => onCerrar()}
-                    className="px-5 py-2 bg-[#006a61] hover:bg-[#005049] text-white border-2 border-[#0e1c2e] neo-shadow-xs font-headline font-bold text-xs uppercase cursor-pointer transition-transform active:translate-x-0.5 active:translate-y-0.5"
+                    className="px-5 py-2 bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-bold text-xs uppercase cursor-pointer transition-transform active:translate-x-0.5 active:translate-y-0.5"
                   >
                     Cerrar
                   </button>

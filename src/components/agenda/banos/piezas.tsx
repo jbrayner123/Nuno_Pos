@@ -69,7 +69,7 @@ export const Servicios: React.FC<{ opciones: string[]; elegidos: string[]; onCam
             aria-pressed={si}
             onClick={() => onCambiar(si ? elegidos.filter((x) => x !== s) : [...elegidos, s])}
             className={`h-9 px-3.5 rounded-full text-[13px] font-medium flex items-center gap-1.5 cursor-pointer transition-all duration-200 active:scale-95 ${
-              si ? 'bg-[#0e1c2e] text-white' : 'bg-[#f5f7fb] border border-[#e6e9f0] text-[#0e1c2e] hover:bg-[#eef1f7]'
+              si ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
             }`}
           >
             {si && <span className="material-symbols-outlined text-base anim-pop">check</span>}
@@ -96,14 +96,14 @@ export const Servicios: React.FC<{ opciones: string[]; elegidos: string[]; onCam
             onBlur={agregar}
             placeholder="Otro servicio"
             aria-label="Otro servicio"
-            className="h-9 w-40 px-3 rounded-full bg-white border border-[#0e1c2e] text-[13px] focus:outline-none"
+            className="h-9 w-40 px-3 rounded-full bg-white border border-[#1c1c1e] text-[13px] focus:outline-none"
           />
         </span>
       ) : (
         <button
           type="button"
           onClick={() => setEscribiendo(true)}
-          className="h-9 px-3.5 rounded-full border border-dashed border-[#9aa3b5] text-[13px] font-medium text-[#5b6577] hover:bg-[#f5f7fb] cursor-pointer flex items-center gap-1"
+          className="h-9 px-3.5 rounded-full border border-dashed border-[#9aa3b5] text-[13px] font-medium text-[#5b6577] hover:bg-[#f5f6fa] cursor-pointer flex items-center gap-1"
         >
           <span className="material-symbols-outlined text-base">add</span>
           Agregar
@@ -135,10 +135,10 @@ export const EditorAdicionales: React.FC<{
   const total = totalAdicionales(lista);
   const cambiar = (i: number, cambio: Partial<Adicional>) => onCambiar(lista.map((x, k) => (k === i ? { ...x, ...cambio } : x)));
   return (
-    <div className="rounded-2xl border border-[#eef0f5] bg-white p-3.5 flex flex-col gap-2.5">
+    <div className="rounded-2xl border border-[#e8e9ef] bg-white p-3.5 flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-bold text-[#0e1c2e]">{titulo}</span>
-        {total > 0 && <span className="text-sm font-bold font-mono text-[#006a61] anim-pop">+ {formatCOP(total)}</span>}
+        <span className="text-sm font-bold text-[#1c1c1e]">{titulo}</span>
+        {total > 0 && <span className="text-sm font-bold font-mono text-[#2f7d7d] anim-pop">+ {formatCOP(total)}</span>}
       </div>
       {lista.map((x, i) => (
         <div key={i} className="anim-subir flex flex-col gap-2 rounded-xl bg-[#f8f9fc] p-2.5">
@@ -148,7 +148,7 @@ export const EditorAdicionales: React.FC<{
               type="button"
               title="Quitar adicional"
               onClick={() => onCambiar(lista.filter((_, k) => k !== i))}
-              className="w-7 h-7 rounded-full hover:bg-white text-gray-400 hover:text-[#ba1a1a] flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 rounded-full hover:bg-white text-gray-400 hover:text-[#d9534f] flex items-center justify-center cursor-pointer"
             >
               <span className="material-symbols-outlined text-base">close</span>
             </button>
@@ -161,7 +161,7 @@ export const EditorAdicionales: React.FC<{
                 aria-pressed={x.nombre === c}
                 onClick={() => cambiar(i, { nombre: c })}
                 className={`h-7 px-2.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
-                  x.nombre === c ? 'bg-[#0e1c2e] text-white' : 'bg-white border border-[#e6e9f0] text-[#0e1c2e] hover:bg-[#eef1f7]'
+                  x.nombre === c ? 'bg-[#1c1c1e] text-white' : 'bg-white border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
                 }`}
               >
                 {c}
@@ -193,7 +193,7 @@ export const EditorAdicionales: React.FC<{
       <button
         type="button"
         onClick={() => onCambiar([...lista, { nombre: '', valor: 0 }])}
-        className="h-9 self-start px-3.5 rounded-full border border-dashed border-[#9aa3b5] text-[13px] font-semibold text-[#0e1c2e] hover:bg-[#f5f7fb] cursor-pointer flex items-center gap-1"
+        className="h-9 self-start px-3.5 rounded-full border border-dashed border-[#9aa3b5] text-[13px] font-semibold text-[#1c1c1e] hover:bg-[#f5f6fa] cursor-pointer flex items-center gap-1"
       >
         <span className="material-symbols-outlined text-base">add</span>
         {lista.length === 0 ? 'Agregar adicional' : 'Otro adicional'}
@@ -218,7 +218,7 @@ export const ChipDuracion: React.FC<{ minutos: number; onCambiar: (m: number) =>
       aria-label={texto}
       disabled={a < 30 || a > 240}
       onClick={() => onCambiar(a)}
-      className="w-9 h-9 rounded-full bg-white hover:bg-[#eef1f7] flex items-center justify-center cursor-pointer disabled:opacity-30 active:scale-90 transition-transform"
+      className="w-9 h-9 rounded-full bg-white hover:bg-[#e8e9ef] flex items-center justify-center cursor-pointer disabled:opacity-30 active:scale-90 transition-transform"
     >
       <span className="material-symbols-outlined text-lg">{icono}</span>
     </button>
@@ -226,7 +226,7 @@ export const ChipDuracion: React.FC<{ minutos: number; onCambiar: (m: number) =>
   return (
     <div className="inline-flex items-center gap-1 rounded-full bg-[#f0f2f7] p-1">
       {paso('remove', 'Menos tiempo', minutos - 15)}
-      <span className="px-2 text-sm font-bold text-[#0e1c2e] min-w-[96px] text-center" aria-live="polite">
+      <span className="px-2 text-sm font-bold text-[#1c1c1e] min-w-[96px] text-center" aria-live="polite">
         Dura {textoDuracion(minutos)}
       </span>
       {paso('add', 'Más tiempo', minutos + 15)}
@@ -286,7 +286,7 @@ export const TiraDias: React.FC<{
           const pasado = f < hoy;
           const n = carga(f);
           const cerro = cerrado(f);
-          const punto = n === 0 ? (si ? '#8a94a6' : '#dde1ea') : n <= 2 ? '#2ec4b6' : n === 3 ? '#b8a4ff' : si ? '#ffffff' : '#0e1c2e';
+          const punto = n === 0 ? (si ? '#8a94a6' : '#dde1ea') : n <= 2 ? '#2ec4b6' : n === 3 ? '#b8a4ff' : si ? '#ffffff' : '#1c1c1e';
           return (
             <button
               key={f}
@@ -296,7 +296,7 @@ export const TiraDias: React.FC<{
               title={cerro ?? `${n} baño${n === 1 ? '' : 's'}`}
               aria-pressed={si}
               className={`shrink-0 w-[54px] h-[78px] rounded-full flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-300 active:scale-90 ${
-                si ? 'bg-[#0e1c2e] text-white shadow-lg' : pasado ? 'bg-[#eef0f5] text-[#5b6577]' : 'bg-white border border-[#e6e9f0] text-[#0e1c2e] hover:bg-[#f5f7fb]'
+                si ? 'bg-[#1c1c1e] text-white shadow-lg' : pasado ? 'bg-[#e8e9ef] text-[#5b6577]' : 'bg-white border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#f5f6fa]'
               } ${cerro && !si ? 'opacity-50' : ''}`}
             >
               <span className="text-[11px] font-semibold">{f === hoy ? 'Hoy' : LETRAS[d.getDay()]}</span>
@@ -334,7 +334,7 @@ export const GrillaHoras: React.FC<{
       {(ocultas > 0 || ahoraSirve) && (
         <div className="flex flex-wrap items-center gap-2">
           {ahoraSirve && (
-            <button type="button" onClick={() => onElegir(ahora!)} className="h-9 px-3.5 rounded-full border-[1.5px] border-[#0e1c2e] bg-white text-[13px] font-bold flex items-center gap-1 cursor-pointer hover:bg-[#f5f7fb] active:scale-95 transition-transform">
+            <button type="button" onClick={() => onElegir(ahora!)} className="h-9 px-3.5 rounded-full border-[1.5px] border-[#1c1c1e] bg-white text-[13px] font-bold flex items-center gap-1 cursor-pointer hover:bg-[#f5f6fa] active:scale-95 transition-transform">
               <span className="material-symbols-outlined text-base">bolt</span>
               Ahora ({textoHora(ahora!)})
             </button>
@@ -369,11 +369,11 @@ export const GrillaHoras: React.FC<{
                     className={`anim-subir h-10 rounded-full text-[13.5px] cursor-pointer transition-all duration-200 active:scale-90 ${
                       si
                         ? ocupada
-                          ? 'bg-[#ffd9e0] border-[1.5px] border-[#0e1c2e] font-bold text-[#5b6577] line-through'
-                          : 'bg-[#0e1c2e] text-white font-bold shadow-md'
+                          ? 'bg-[#ffd9e0] border-[1.5px] border-[#1c1c1e] font-bold text-[#5b6577] line-through'
+                          : 'bg-[#1c1c1e] text-white font-bold shadow-md'
                         : ocupada
-                          ? 'bg-[#eef0f5] text-[#8a94a6] line-through font-medium'
-                          : `bg-white border border-[#e6e9f0] hover:border-[#0e1c2e] font-semibold ${paso ? 'text-[#8a94a6]' : 'text-[#0e1c2e]'}`
+                          ? 'bg-[#e8e9ef] text-[#8a94a6] line-through font-medium'
+                          : `bg-white border border-[#ecedf2] hover:border-[#1c1c1e] font-semibold ${paso ? 'text-[#8a94a6]' : 'text-[#1c1c1e]'}`
                     }`}
                   >
                     {textoHora(m, false)}
@@ -428,7 +428,7 @@ export const ElegirRaza: React.FC<{
       aria-pressed={si}
       onClick={onClick}
       className={`h-9 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-all active:scale-95 ${
-        si ? 'bg-[#0e1c2e] text-white' : 'bg-[#f5f7fb] border border-[#e6e9f0] text-[#0e1c2e] hover:bg-[#eef1f7]'
+        si ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
       }`}
     >
       {texto}
@@ -436,8 +436,8 @@ export const ElegirRaza: React.FC<{
   );
 
   return createPortal(
-    <div className="nuno-dialogo anim-fondo fixed inset-0 z-[1100] bg-[#0e1c2e]/60 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
-      <div role="dialog" aria-modal="true" aria-label="Raza" className="anim-ventana w-full max-w-md max-h-[90vh] overflow-y-auto bg-white border-[3px] border-[#0e1c2e] neo-shadow-xl p-6 flex flex-col gap-4">
+    <div className="nuno-dialogo anim-fondo fixed inset-0 z-[1100] bg-[#1c1c1e]/60 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
+      <div role="dialog" aria-modal="true" aria-label="Raza" className="anim-ventana w-full max-w-md max-h-[90vh] overflow-y-auto bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl p-6 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h3 className="font-display font-bold text-xl">Raza</h3>
           <button type="button" title="Cerrar" onClick={onCerrar} className="cursor-pointer">
@@ -504,7 +504,7 @@ export const CampoRaza: React.FC<{ razas: RazaBanos[]; valor: EleccionRaza | nul
     <>
       <button type="button" onClick={() => setAbierta(true)} className={`${campo} flex items-center gap-2 text-left cursor-pointer bg-white`}>
         <span className="material-symbols-outlined text-lg text-gray-400">category</span>
-        <span className={`flex-1 truncate ${tiene ? 'text-[#0e1c2e]' : 'text-gray-400'}`}>{tiene ? valor!.raza : 'Raza'}</span>
+        <span className={`flex-1 truncate ${tiene ? 'text-[#1c1c1e]' : 'text-gray-400'}`}>{tiene ? valor!.raza : 'Raza'}</span>
         {tiene && <span className="text-xs text-gray-500">{textoDuracion(minutosSugeridos(valor, razas))}</span>}
         <span className="material-symbols-outlined text-lg">expand_more</span>
       </button>

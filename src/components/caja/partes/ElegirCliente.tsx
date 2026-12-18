@@ -62,13 +62,13 @@ export const ElegirCliente: React.FC<{
           setAbierto(!abierto);
           setFiltro('');
         }}
-        className={`w-full ${grande ? 'h-12' : 'h-10'} px-3.5 rounded-full bg-white border border-[#e6e9f0] text-sm flex items-center justify-between gap-2 cursor-pointer hover:bg-[#f8fafc] transition-colors text-left ${
-          abierto ? 'ring-2 ring-[#86f2e4]' : ''
+        className={`w-full ${grande ? 'h-12' : 'h-10'} px-3.5 rounded-full bg-white border border-[#ecedf2] text-sm flex items-center justify-between gap-2 cursor-pointer hover:bg-[#f5f6fa] transition-colors text-left ${
+          abierto ? 'ring-2 ring-[#a6dcd4]' : ''
         }`}
       >
         <span className="flex items-center gap-2 min-w-0">
-          <span className={`material-symbols-outlined text-lg shrink-0 ${actual ? 'text-[#006a61]' : 'text-gray-400'}`}>{actual ? 'person' : obligatorio ? 'search' : 'storefront'}</span>
-          <span className="truncate font-semibold text-[#0e1c2e]">
+          <span className={`material-symbols-outlined text-lg shrink-0 ${actual ? 'text-[#2f7d7d]' : 'text-gray-400'}`}>{actual ? 'person' : obligatorio ? 'search' : 'storefront'}</span>
+          <span className="truncate font-semibold text-[#1c1c1e]">
             {actual ? (
               <>
                 {actual.nombre_completo}
@@ -93,7 +93,7 @@ export const ElegirCliente: React.FC<{
                 e.stopPropagation();
                 onElegir('');
               }}
-              className="material-symbols-outlined text-base text-gray-400 hover:text-[#ba1a1a] rounded-full p-0.5"
+              className="material-symbols-outlined text-base text-gray-400 hover:text-[#d9534f] rounded-full p-0.5"
             >
               close
             </span>
@@ -103,8 +103,8 @@ export const ElegirCliente: React.FC<{
       </button>
 
       {abierto && (
-        <div className="anim-subir absolute left-0 right-0 top-full mt-1.5 z-50 bg-white rounded-3xl border border-[#e6e9f0] shadow-xl overflow-hidden flex flex-col max-h-80">
-          <div className="p-2 border-b border-[#eef0f5]">
+        <div className="anim-subir absolute left-0 right-0 top-full mt-1.5 z-50 bg-white rounded-3xl border border-[#ecedf2] shadow-xl overflow-hidden flex flex-col max-h-80">
+          <div className="p-2 border-b border-[#e8e9ef]">
             <input
               autoFocus
               value={filtro}
@@ -112,7 +112,7 @@ export const ElegirCliente: React.FC<{
               placeholder="Nombre, teléfono o mascota…"
               aria-label="Buscar cliente"
               data-scanner-ignore="true"
-              className="w-full h-9 px-3.5 rounded-full bg-[#f5f7fb] text-sm focus:outline-none focus:ring-2 focus:ring-[#86f2e4]"
+              className="w-full h-9 px-3.5 rounded-full bg-[#f5f6fa] text-sm focus:outline-none focus:ring-2 focus:ring-[#a6dcd4]"
             />
           </div>
           <div className="overflow-y-auto p-1.5 flex flex-col">
@@ -148,7 +148,7 @@ export const ElegirCliente: React.FC<{
             })}
             {lista.length === 0 && <p className="p-4 text-center text-sm text-gray-500">No hay clientes con "{filtro}"</p>}
           </div>
-          <div className="p-2 border-t border-[#eef0f5] flex items-center justify-between">
+          <div className="p-2 border-t border-[#e8e9ef] flex items-center justify-between">
             <span className="text-[11px] text-gray-500 pl-2">{plural(clientes.length, 'cliente')}</span>
             <button
               type="button"
@@ -156,7 +156,7 @@ export const ElegirCliente: React.FC<{
                 setAbierto(false);
                 onNuevo();
               }}
-              className="h-8 px-3 rounded-full text-[13px] font-semibold text-[#006a61] hover:bg-[#86f2e4]/30 flex items-center gap-1 cursor-pointer"
+              className="h-8 px-3 rounded-full text-[13px] font-semibold text-[#2f7d7d] hover:bg-[#a6dcd4]/30 flex items-center gap-1 cursor-pointer"
             >
               <span className="material-symbols-outlined text-base">person_add</span>
               Nuevo cliente
@@ -179,14 +179,14 @@ const Opcion: React.FC<{ activa: boolean; icono: string; titulo: string; detalle
   <button
     type="button"
     onClick={onClick}
-    className={`w-full px-3 py-2 rounded-2xl text-left flex items-center gap-2.5 cursor-pointer transition-colors ${activa ? 'bg-[#86f2e4]/30' : 'hover:bg-[#f5f7fb]'}`}
+    className={`w-full px-3 py-2 rounded-2xl text-left flex items-center gap-2.5 cursor-pointer transition-colors ${activa ? 'bg-[#a6dcd4]/30' : 'hover:bg-[#f5f6fa]'}`}
   >
     <span className="material-symbols-outlined text-lg text-[#765469] shrink-0">{icono}</span>
     <span className="flex-1 min-w-0">
-      <span className="block text-sm font-semibold text-[#0e1c2e] truncate">{titulo}</span>
+      <span className="block text-sm font-semibold text-[#1c1c1e] truncate">{titulo}</span>
       <span className="block text-[11px] text-gray-500 truncate">{detalle}</span>
     </span>
     {extra}
-    {activa && <span className="material-symbols-outlined text-base text-[#006a61]">check</span>}
+    {activa && <span className="material-symbols-outlined text-base text-[#2f7d7d]">check</span>}
   </button>
 );

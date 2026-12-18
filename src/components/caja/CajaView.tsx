@@ -190,6 +190,11 @@ export const CajaView: React.FC = () => {
   usarAtajosCaja({ pausado: ventana !== null || recibo !== null, hacer: atajo });
 
   const t = totalesDe(cuenta);
+  const resumen = {
+    ventasHoy: ventas.filter((v) => v.estado === 'completada' && new Date(v.fecha_hora).toDateString() === new Date().toDateString()).length,
+    enTicket: t.unidades,
+    tickets: c.cuentas.length,
+  };
 
   const cobrar = (pagos: { metodo: 'efectivo' | 'transferencia' | 'datafono' | 'fiado'; monto: number; referencia?: string }[], recibido: number) => {
     const r = registrarVenta({
@@ -287,7 +292,7 @@ export const CajaView: React.FC = () => {
         right={
           panel.visible ? (
             <div className="h-full min-h-[280px]">
-              <Rapidos productos={productos} ventas={ventas} categorias={categorias} enTicket={enTicket} onElegir={(p) => agregar(p)} onEsconder={panel.cambiar} />
+              <Rapidos productos={productos} ventas={ventas} categorias={categorias} enTicket={enTicket} onElegir={(p) => agregar(p)} onEsconder={panel.cambiar} resumen={resumen} />
             </div>
           ) : null
         }

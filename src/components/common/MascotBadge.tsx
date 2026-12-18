@@ -32,7 +32,7 @@ export const MascotBadge: React.FC<MascotBadgeProps> = ({
 
   return (
     <div
-      className={`relative inline-block border-[3px] border-[#0e1c2e] bg-white neo-shadow-sm overflow-hidden flex-shrink-0 ${sizeClasses} ${rotate} ${className}`}
+      className={`relative inline-block border-[3px] border-[#1c1c1e] bg-white neo-shadow-sm overflow-hidden flex-shrink-0 ${sizeClasses} ${rotate} ${className}`}
     >
       {!hasError ? (
         <img
@@ -45,7 +45,7 @@ export const MascotBadge: React.FC<MascotBadgeProps> = ({
       ) : (
         <div
           className={`w-full h-full flex items-center justify-center ${
-            type === 'dog' ? 'bg-[#f8db42] text-[#0e1c2e]' : 'bg-[#fbcfe8] text-[#765469]'
+            type === 'dog' ? 'bg-[#f6d066] text-[#1c1c1e]' : 'bg-[#fadadd] text-[#765469]'
           }`}
         >
           {type === 'dog' ? (

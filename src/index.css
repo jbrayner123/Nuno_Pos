@@ -75,23 +75,23 @@
 @layer base {
   :root {
     --color-surface: #FFFFFF;
-    --color-background: #FBFBF9;
-    --color-on-background: #0e1c2e;
+    --color-background: #f5f6fa;
+    --color-on-background: #1c1c1e;
     --color-primary: #765469;
-    --color-primary-container: #fbcfe8;
-    --color-secondary: #006a61;
-    --color-secondary-container: #86f2e4;
+    --color-primary-container: #fadadd;
+    --color-secondary: #489898;
+    --color-secondary-container: #a6dcd4;
     --color-tertiary: #6d5e00;
-    --color-tertiary-container: #f8db42;
+    --color-tertiary-container: #f6d066;
     --color-danger: #EF4444;
     --color-warning: #EAB308;
     --color-success: #22C55E;
 
     /* Soft / rounded theme tokens */
-    --nuno-frame: #006a61;
-    --nuno-line: #e6e9f0;
-    --nuno-line-strong: #d7dce6;
-    --nuno-soft: #f5f7fb;
+    --nuno-frame: #489898;
+    --nuno-line: #ecedf2;
+    --nuno-line-strong: #dfe0e8;
+    --nuno-soft: #f5f6fa;
     --nuno-radius-sm: 10px;
     --nuno-radius: 14px;
     --nuno-radius-lg: 20px;
@@ -189,7 +189,7 @@ h1, h2, h3, .font-display {
   transform: translateY(0);
 }
 
-/* Arbitrary hard shadows used inline (e.g. shadow-[2px_2px_0px_#0e1c2e]) */
+/* Arbitrary hard shadows used inline (e.g. shadow-[2px_2px_0px_#1c1c1e]) */
 [class*="shadow-["] {
   --tw-shadow: var(--nuno-shadow-sm) !important;
 }
@@ -218,11 +218,11 @@ h1, h2, h3, .font-display {
 .border-r-0 { border-right-width: 0; }
 .border-l-4 { border-left-width: 3px; }
 
-[class*="border-[#0e1c2e]"],
-[class*="border-[#0E1C2E]"] {
+[class*="border-[#1c1c1e]"],
+[class*="border-[#1c1c1e]"] {
   border-color: var(--nuno-line);
 }
-[class*="divide-[#0e1c2e]"] > * {
+[class*="divide-[#1c1c1e]"] > * {
   border-color: var(--nuno-line);
 }
 
@@ -317,12 +317,12 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: #9be3d9;
+  border-color: #489898;
 }
-[class*="ring-[#006a61]"] {
+[class*="ring-[#489898]"] {
   --tw-ring-color: rgb(0 106 97 / 0.22) !important;
 }
-[class*="ring-[#0e1c2e]"] {
+[class*="ring-[#1c1c1e]"] {
   --tw-ring-color: rgb(0 106 97 / 0.30) !important;
 }
 
@@ -333,7 +333,7 @@ button {
 }
 
 /* Calendar / list separators stay readable but light */
-.bg-\[\#0e1c2e\]\/10 {
+.bg-\[\#1c1c1e\]\/10 {
   background-color: rgb(14 28 46 / 0.06);
 }
 
@@ -401,7 +401,7 @@ button {
   border: 0;
   border-radius: 9999px;
   background: #fff;
-  color: #006a61;
+  color: #489898;
   box-shadow: 0 1px 3px rgba(28, 28, 30, 0.14);
   cursor: pointer;
   transition: color 0.15s ease, transform 0.15s ease;
@@ -414,7 +414,7 @@ button {
 .nuno-close:hover,
 .fixed.inset-0 button:is([title^='Cerrar'], [data-nuno-tip^='Cerrar']):has(> .material-symbols-outlined:only-child):hover {
   background: #fff;
-  color: #ba1a1a;
+  color: #d9534f;
   transform: scale(1.18);
 }
 
@@ -427,7 +427,7 @@ button {
   white-space: nowrap;
   padding: 4px 10px;
   border-radius: 9999px;
-  background: #0e1c2e;
+  background: #1c1c1e;
   color: #fff;
   font-size: 11px;
   font-weight: 600;
@@ -453,7 +453,7 @@ button {
   padding: 0.55rem 0.9rem 0.55rem 0.65rem;
   border-radius: 9999px;
   background: #fff;
-  color: #0e1c2e;
+  color: #1c1c1e;
   font-family: Inter, system-ui, sans-serif;
   font-size: 0.8rem;
   font-weight: 600;
@@ -470,7 +470,7 @@ button {
   align-items: center;
   justify-content: center;
   background: #ffdad6;
-  color: #ba1a1a;
+  color: #d9534f;
   font-size: 1.05rem;
 }
 @keyframes nuno-validation-in {
@@ -491,7 +491,7 @@ button {
   max-width: min(280px, calc(100vw - 16px));
   padding: 5px 11px;
   border-radius: 10px;
-  background: #0e1c2e;
+  background: #1c1c1e;
   color: #fff;
   font-family: Inter, system-ui, sans-serif;
   font-size: 12px;
@@ -518,7 +518,7 @@ input[type='range'] {
 input[type='range']::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 999px;
-  background: #e6e9f0;
+  background: #ecedf2;
 }
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -526,7 +526,7 @@ input[type='range']::-webkit-slider-thumb {
   height: 20px;
   margin-top: -7px;
   border-radius: 999px;
-  background: #006a61;
+  background: #489898;
   border: 3px solid #fff;
   box-shadow: 0 1px 4px rgba(14, 28, 46, 0.3);
   transition: transform 0.12s ease;
@@ -545,11 +545,11 @@ input[type='range']:focus-visible::-webkit-slider-runnable-track {
 /* Texto seleccionado y cursor de escritura con los colores de la app */
 ::selection {
   background: rgb(134 242 228 / 0.55);
-  color: #00201d;
+  color: #1c1c1e;
 }
 input,
 textarea {
-  caret-color: #006a61;
+  caret-color: #489898;
 }
 
 /* Custom thin scrollbars */
@@ -567,7 +567,7 @@ textarea {
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #86f2e4;
+  background: #a6dcd4;
   background-clip: padding-box;
 }
 

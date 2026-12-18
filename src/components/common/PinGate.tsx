@@ -50,15 +50,15 @@ export const PinGate: React.FC<PinGateProps> = ({ onUnlock, title = 'Fiados', co
 
   return (
     <div
-      className={`bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_10px_28px_-16px_rgba(14,28,46,0.18)] flex flex-col items-center text-center gap-4 mx-auto ${
+      className={`bg-white rounded-3xl border border-[#ecedf2] shadow-[0_10px_28px_-16px_rgba(14,28,46,0.18)] flex flex-col items-center text-center gap-4 mx-auto ${
         compact ? 'p-5 w-full' : 'p-8 w-full max-w-sm mt-6'
       }`}
     >
-      <span className="w-14 h-14 rounded-full bg-[#f8db42]/50 text-[#6b5a00] flex items-center justify-center">
+      <span className="w-14 h-14 rounded-full bg-[#f6d066]/50 text-[#6b5a00] flex items-center justify-center">
         <span className="material-symbols-outlined text-3xl">lock</span>
       </span>
       <div>
-        <h3 className="font-display font-bold text-lg text-[#0e1c2e]">{title}</h3>
+        <h3 className="font-display font-bold text-lg text-[#1c1c1e]">{title}</h3>
         <p className="text-sm text-gray-500 mt-0.5">Escribe el PIN para ver los fiados</p>
       </div>
       <form onSubmit={submit} className="w-full flex flex-col gap-3">
@@ -74,15 +74,15 @@ export const PinGate: React.FC<PinGateProps> = ({ onUnlock, title = 'Fiados', co
             setError(false);
           }}
           placeholder="••••"
-          className={`w-full h-14 rounded-2xl bg-[#f5f7fb] border text-center font-display font-bold text-2xl tracking-[0.5em] text-[#0e1c2e] focus:outline-none focus:bg-white focus:ring-2 ${
-            error ? 'border-[#ffb4ab] focus:ring-[#ffdad6]' : 'border-[#e6e9f0] focus:ring-[#86f2e4]'
+          className={`w-full h-14 rounded-2xl bg-[#f5f6fa] border text-center font-display font-bold text-2xl tracking-[0.5em] text-[#1c1c1e] focus:outline-none focus:bg-white focus:ring-2 ${
+            error ? 'border-[#ffb4ab] focus:ring-[#ffdad6]' : 'border-[#ecedf2] focus:ring-[#a6dcd4]'
           }`}
         />
         {espera > 0 ? (
-          <p className="text-xs font-semibold text-[#ba1a1a]">Muchos intentos equivocados. Espera {textoEspera(espera)} para intentar de nuevo.</p>
+          <p className="text-xs font-semibold text-[#d9534f]">Muchos intentos equivocados. Espera {textoEspera(espera)} para intentar de nuevo.</p>
         ) : (
           error && (
-            <p className="text-xs font-semibold text-[#ba1a1a]">
+            <p className="text-xs font-semibold text-[#d9534f]">
               Ese PIN no es. {restan === 1 ? 'Te queda 1 intento' : `Te quedan ${restan} intentos`} antes de una pausa.
             </p>
           )
@@ -90,7 +90,7 @@ export const PinGate: React.FC<PinGateProps> = ({ onUnlock, title = 'Fiados', co
         <button
           type="submit"
           disabled={!pin || espera > 0}
-          className="w-full py-3 rounded-full bg-[#006a61] hover:bg-[#005049] disabled:bg-gray-300 text-white font-semibold cursor-pointer transition-colors"
+          className="w-full py-3 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] disabled:bg-gray-300 text-white font-semibold cursor-pointer transition-colors"
         >
           Entrar
         </button>

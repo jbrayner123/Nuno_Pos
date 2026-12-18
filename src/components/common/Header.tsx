@@ -75,9 +75,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
   const currentTabInfo = tabTitles[activeTab] || tabTitles.inventario;
   const isShiftOpen = turnoActual && turnoActual.estado === 'abierto';
   const totalFiados = getTotalSaldoFiadoPendiente();
+  const hoy = (() => {
+    const t = new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+    return t.charAt(0).toUpperCase() + t.slice(1).replace(',', '');
+  })();
 
   return (
-    <header className="sticky top-0 z-30 bg-[#FBFBF9]/85 backdrop-blur-md pl-4 pr-32 sm:pr-36 md:pl-8 md:pr-40 py-4 md:py-5 flex items-center justify-between gap-3 font-body">
+    <header className="sticky top-0 z-30 bg-[#f5f6fa]/90 backdrop-blur-md border-b border-[#ecedf2] pl-4 pr-32 sm:pr-36 md:pl-7 md:pr-40 h-[76px] md:h-[86px] flex items-center justify-between gap-3 font-body">
       {/* Mobile toggle & Title */}
       <div className="flex items-center gap-3 min-w-0">
         <button
@@ -87,20 +91,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
           <span className="material-symbols-outlined text-xl">menu</span>
         </button>
 
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#86f2e4]/40 items-center justify-center flex-shrink-0">
-            <span className="material-symbols-outlined text-[#006a61] text-xl fill-1">
-              {currentTabInfo.icon}
-            </span>
-          </div>
-          <div className="min-w-0">
-            <h2 className="font-display font-bold text-lg sm:text-xl md:text-2xl text-[#006a61] tracking-tight leading-tight truncate">
-              {currentTabInfo.title}
-            </h2>
-            <p className="text-xs text-[#0e1c2e]/55 hidden md:block truncate mt-0.5">
-              {currentTabInfo.subtitle}
-            </p>
-          </div>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <h2 className="font-display font-semibold text-2xl md:text-[28px] text-[#1c1c1e] tracking-tight leading-tight truncate" title={currentTabInfo.subtitle}>
+            {currentTabInfo.title}
+          </h2>
+          <span className="hidden lg:inline-flex bg-white rounded-full px-4 py-2 text-sm font-medium text-[#1c1c1e] whitespace-nowrap">{hoy}</span>
         </div>
       </div>
 
@@ -110,20 +105,20 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
         {isShiftOpen ? (
           <button
             onClick={onOpenShiftModal}
-            className="bg-[#86f2e4]/60 hover:bg-[#86f2e4] text-[#00201d] rounded-full px-3 sm:px-4 py-2 font-mono text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="bg-[#a6dcd4] hover:bg-[#8fcfc6] text-[#1c1c1e] rounded-full px-4 sm:px-5 h-11 text-[15px] font-semibold flex items-center gap-2 cursor-pointer"
             title="Ver detalles o cerrar turno"
           >
-            <span className="w-2 h-2 rounded-full bg-[#006a61] inline-block" />
+            <span className="w-[9px] h-[9px] rounded-full bg-[#489898] inline-block" />
             <span className="hidden sm:inline">Caja abierta</span>
             <span className="sm:hidden">Turno</span>
           </button>
         ) : (
           <button
             onClick={onOpenShiftModal}
-            className="bg-[#ffdad6] hover:bg-[#ffb4ab] text-[#93000a] rounded-full px-3 sm:px-4 py-2 font-mono text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white rounded-full px-4 sm:px-5 h-11 text-[15px] font-semibold flex items-center gap-2 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-xs">lock_open</span>
-            <span>Abrir Caja</span>
+            <span className="material-symbols-outlined text-lg">lock_open</span>
+            <span>Abrir caja</span>
           </button>
         )}
 
@@ -136,13 +131,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
             setActiveAlertModal('stock_bajo');
             setActiveTab('administracion');
           }}
-          className="relative bg-white hover:bg-[#fbcfe8] rounded-full p-2 sm:px-3.5 sm:py-2 shadow-sm flex items-center gap-1.5 cursor-pointer transition-colors"
+          className="relative bg-white hover:bg-[#fadadd] rounded-full h-11 min-w-11 px-2.5 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           title="Ver productos con pocas unidades"
         >
           <motion.span
             animate={stockAlerts.length > 0 ? { rotate: [0, -10, 10, -10, 0] } : {}}
             transition={{ repeat: Infinity, repeatDelay: 3, duration: 0.6 }}
-            className="material-symbols-outlined text-[#765469] text-base fill-1"
+            className="material-symbols-outlined text-[#1c1c1e] text-[22px]"
           >
             notifications
           </motion.span>
@@ -152,7 +147,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', stiffness: 500, damping: 15 }}
-              className="bg-[#ba1a1a] text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full"
+              className="bg-[#d9534f] text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full"
             >
               {stockAlerts.length}
             </motion.span>
@@ -163,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
         {totalFiados > 0 && currentUser?.rol === 'administrador' && (
           <div
             onClick={() => {}}
-            className="hidden lg:flex items-center gap-1.5 bg-[#f8db42]/70 rounded-full px-4 py-2 font-mono text-xs font-semibold text-[#0e1c2e]"
+            className="hidden lg:flex items-center gap-1.5 bg-[#f6d066] rounded-full px-4 h-11 text-sm font-semibold text-[#1c1c1e]"
           >
             <span className="material-symbols-outlined text-sm">attach_money</span>
             <span>Fiados: {formatCOP(totalFiados)}</span>

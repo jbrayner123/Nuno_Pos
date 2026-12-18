@@ -753,19 +753,19 @@ export const NuevaCitaBanos: React.FC<{
               <div className="flex items-center gap-3 rounded-[28px] bg-[#d9f99d] p-3">
                 <button type="button" onClick={() => setFotoDe({ tipo: 'guardada', m: cliente })} title="Ponerle o cambiarle la foto" className="relative cursor-pointer levantar rounded-full">
                   <AvatarMascota nombre={cliente.pet_name} foto={cliente.pet_photo_url} color="#ffffff" tam={52} />
-                  <span className="absolute -right-1 -bottom-1 w-[22px] h-[22px] rounded-full bg-[#0e1c2e] border-2 border-[#d9f99d] flex items-center justify-center">
+                  <span className="absolute -right-1 -bottom-1 w-[22px] h-[22px] rounded-full bg-[#1c1c1e] border-2 border-[#d9f99d] flex items-center justify-center">
                     <span className="material-symbols-outlined text-[12px] text-[#d9f99d]">photo_camera</span>
                   </span>
                 </button>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-[#0e1c2e] truncate">{cliente.pet_name}</p>
-                  <p className="text-[13px] text-[#0e1c2e] truncate">
+                  <p className="font-bold text-[#1c1c1e] truncate">{cliente.pet_name}</p>
+                  <p className="text-[13px] text-[#1c1c1e] truncate">
                     {[cliente.client_name, cliente.client_phone].filter(Boolean).join(', ')}
                   </p>
                 </div>
                 <button
                   type="button"
-                  className="h-10 px-4 rounded-full bg-white text-sm font-semibold hover:bg-[#f5f7fb] cursor-pointer"
+                  className="h-10 px-4 rounded-full bg-white text-sm font-semibold hover:bg-[#f5f6fa] cursor-pointer"
                   onClick={() => {
                     setCliente(null);
                     setFamilia([]);
@@ -790,7 +790,7 @@ export const NuevaCitaBanos: React.FC<{
                             setElegidas((l) => (si ? (l.length > 1 ? l.filter((x) => x !== m.pet_id) : l) : [...l, m.pet_id]))
                           }
                           className={`h-11 pl-1 pr-3.5 rounded-full flex items-center gap-2 text-sm font-semibold cursor-pointer transition-all active:scale-95 ${
-                            si ? 'bg-[#0e1c2e] text-white' : 'bg-[#f5f7fb] border border-[#e6e9f0] text-[#0e1c2e] hover:bg-[#eef1f7]'
+                            si ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
                           }`}
                         >
                           <AvatarMascota nombre={m.pet_name} foto={m.pet_photo_url} color={colorDeMascota(m.pet_id)} tam={36} />
@@ -803,8 +803,8 @@ export const NuevaCitaBanos: React.FC<{
                 </div>
               )}
               {faltanRaza.length > 0 && (
-                <div className="anim-subir rounded-3xl bg-[#f0f3ff] p-4 flex flex-col gap-2">
-                  <p className="text-sm font-bold text-[#0e1c2e] flex items-center gap-2">
+                <div className="anim-subir rounded-3xl bg-[#f2f3f8] p-4 flex flex-col gap-2">
+                  <p className="text-sm font-bold text-[#1c1c1e] flex items-center gap-2">
                     <span className="material-symbols-outlined text-lg">category</span>
                     Falta la raza
                   </p>
@@ -834,17 +834,17 @@ export const NuevaCitaBanos: React.FC<{
                   className={`${campo} pl-10`}
                 />
                 {buscando && (
-                  <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-[#006a61] text-lg animate-spin">progress_activity</span>
+                  <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-[#2f7d7d] text-lg animate-spin">progress_activity</span>
                 )}
               </div>
               {resultados.length > 0 ? (
-                <ul className="rounded-2xl border border-[#eef0f5] p-1.5 max-h-64 overflow-y-auto">
+                <ul className="rounded-2xl border border-[#e8e9ef] p-1.5 max-h-64 overflow-y-auto">
                   {resultados.map((m, i) => (
                     <li key={m.pet_id} className="anim-subir" style={{ ['--i' as string]: Math.min(i, 10) }}>
-                      <button type="button" onClick={() => elegirCliente(m)} className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#f0f3ff] flex items-center gap-3 cursor-pointer">
+                      <button type="button" onClick={() => elegirCliente(m)} className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#f2f3f8] flex items-center gap-3 cursor-pointer">
                         <AvatarMascota nombre={m.pet_name} foto={m.pet_photo_url} color={colorDeMascota(m.pet_id)} tam={38} />
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-[#0e1c2e] truncate">{m.pet_name}</span>
+                          <span className="block text-sm font-semibold text-[#1c1c1e] truncate">{m.pet_name}</span>
                           <span className="block text-xs text-gray-500 truncate">
                             {[m.client_name, m.pet_breed, textoEdad(m.pet_age)].filter(Boolean).join(' · ')}
                           </span>
@@ -862,7 +862,7 @@ export const NuevaCitaBanos: React.FC<{
                       : 'No hay coincidencias. Elige "Cliente nuevo" para registrarlo.'}
                 </p>
               )}
-              {errorCliente && <p className="text-[13px] font-semibold text-[#ba1a1a] px-1">{errorCliente}</p>}
+              {errorCliente && <p className="text-[13px] font-semibold text-[#d9534f] px-1">{errorCliente}</p>}
             </div>
           )
         ) : (
@@ -887,7 +887,7 @@ export const NuevaCitaBanos: React.FC<{
                   onClick={() => setActual(i)}
                   aria-pressed={i === actual}
                   className={`h-10 pl-1 pr-3.5 rounded-full flex items-center gap-2 text-sm font-semibold cursor-pointer transition-all active:scale-95 ${
-                    i === actual ? 'bg-[#0e1c2e] text-white' : 'bg-[#f5f7fb] border border-[#e6e9f0] text-[#0e1c2e] hover:bg-[#eef1f7]'
+                    i === actual ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] border border-[#ecedf2] text-[#1c1c1e] hover:bg-[#e8e9ef]'
                   }`}
                 >
                   <AvatarMascota nombre={m.nombre || '?'} foto={m.foto} color={colorDeMascota(m.clave)} tam={32} />
@@ -900,7 +900,7 @@ export const NuevaCitaBanos: React.FC<{
                   setMascotas((l) => [...l, mascotaVacia()]);
                   setActual(mascotas.length);
                 }}
-                className="h-10 px-3.5 rounded-full border border-dashed border-[#9aa3b5] text-sm font-semibold text-[#0e1c2e] hover:bg-[#f5f7fb] cursor-pointer flex items-center gap-1"
+                className="h-10 px-3.5 rounded-full border border-dashed border-[#9aa3b5] text-sm font-semibold text-[#1c1c1e] hover:bg-[#f5f6fa] cursor-pointer flex items-center gap-1"
               >
                 <span className="material-symbols-outlined text-base">add</span>
                 Otra
@@ -923,7 +923,7 @@ export const NuevaCitaBanos: React.FC<{
 
             {(repetidos.porTelefono.length > 0 || repetidos.porNombre.length > 0) && (
               <div className="anim-subir rounded-3xl bg-[#fff4cc] p-4 flex flex-col gap-2">
-                <p className="text-[15px] font-bold text-[#0e1c2e] flex items-center gap-2">
+                <p className="text-[15px] font-bold text-[#1c1c1e] flex items-center gap-2">
                   <span className="material-symbols-outlined">person_search</span>
                   {repetidos.porTelefono.length ? `Ese teléfono ya es de ${repetidos.porTelefono[0].client_name}` : '¿Ya está guardado?'}
                 </p>
@@ -936,7 +936,7 @@ export const NuevaCitaBanos: React.FC<{
                     <span className="flex-1 text-sm font-bold truncate">
                       ¿Es {p.pet_name} de {p.client_name}?
                     </span>
-                    <button type="button" className="h-9 px-4 rounded-full bg-[#0e1c2e] text-white text-[13px] font-semibold cursor-pointer hover:bg-black" onClick={() => usarGuardado(p)}>
+                    <button type="button" className="h-9 px-4 rounded-full bg-[#1c1c1e] text-white text-[13px] font-semibold cursor-pointer hover:bg-black" onClick={() => usarGuardado(p)}>
                       Usar este
                     </button>
                   </div>
@@ -981,11 +981,11 @@ export const NuevaCitaBanos: React.FC<{
           ))
         )}
         {(base > 0 || extrasTotal > 0) && (
-          <p className="anim-subir text-sm font-bold text-[#0e1c2e] ml-1">
+          <p className="anim-subir text-sm font-bold text-[#1c1c1e] ml-1">
             {[cuantas > 1 ? `${cuantas} mascotas × ${formatCOP(base)}` : `Base ${formatCOP(base)}`, extrasTotal > 0 ? `adicionales ${formatCOP(extrasTotal)}` : '']
               .filter(Boolean)
               .join(' + ')}{' '}
-            = <span className="text-[#006a61]">{formatCOP(base * cuantas + extrasTotal)}</span>
+            = <span className="text-[#2f7d7d]">{formatCOP(base * cuantas + extrasTotal)}</span>
           </p>
         )}
       </section>
@@ -1031,7 +1031,7 @@ export const NuevaCitaBanos: React.FC<{
         />
         <div
           key={problema ?? 'ok'}
-          className={`anim-subir rounded-full px-4 py-2.5 flex items-center gap-2 text-[13.5px] font-bold ${problema ? 'bg-[#ffd9e0] text-[#0e1c2e]' : 'bg-[#d9f99d] text-[#0e1c2e]'}`}
+          className={`anim-subir rounded-full px-4 py-2.5 flex items-center gap-2 text-[13.5px] font-bold ${problema ? 'bg-[#ffd9e0] text-[#1c1c1e]' : 'bg-[#d9f99d] text-[#1c1c1e]'}`}
         >
           <span className="material-symbols-outlined text-lg">{problema ? 'schedule' : 'check_circle'}</span>
           {problema ?? `${fechaCorta(dia)}, ${textoHora(hora ?? ABRE)}`}
@@ -1039,7 +1039,7 @@ export const NuevaCitaBanos: React.FC<{
 
         {nombres.length >= 2 && (
           <div className="anim-subir flex flex-col gap-2 mt-2">
-            <p className="text-sm font-bold text-[#0e1c2e]">Horario de cada mascota</p>
+            <p className="text-sm font-bold text-[#1c1c1e]">Horario de cada mascota</p>
             <Segmentos
               etiquetaAria="Horario de cada mascota"
               opciones={['Seguidas', 'Juntas', '45 min', '1 hora']}
@@ -1050,7 +1050,7 @@ export const NuevaCitaBanos: React.FC<{
                 setForzar(false);
               }}
             />
-            <div className="rounded-3xl border border-[#eef0f5] px-4 py-1.5">
+            <div className="rounded-3xl border border-[#e8e9ef] px-4 py-1.5">
               {nombres.map((n, i) => (
                 <div key={n} className="flex items-center gap-3 py-1.5 border-b last:border-b-0 border-[#f0f2f7]">
                   <span className="flex-1 text-sm font-semibold truncate">{n}</span>
@@ -1148,7 +1148,7 @@ const TarjetaMascotaNueva: React.FC<{
   onFoto: () => void;
   onQuitar: () => void;
 }> = ({ m, razas, puedeQuitar, onCambiar, onFoto, onQuitar }) => (
-  <div className="anim-subir rounded-3xl bg-[#f5f7fb] p-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
+  <div className="anim-subir rounded-3xl bg-[#f5f6fa] p-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-3">
     <button type="button" onClick={onFoto} title="Ponerle foto" className="row-span-2 self-start relative cursor-pointer levantar rounded-full">
       {m.foto ? (
         <AvatarMascota nombre={m.nombre || '?'} foto={m.foto} tam={76} />
@@ -1159,7 +1159,7 @@ const TarjetaMascotaNueva: React.FC<{
         </span>
       )}
       {m.foto && (
-        <span className="absolute -right-0.5 -bottom-0.5 w-6 h-6 rounded-full bg-[#0e1c2e] border-2 border-[#f5f7fb] flex items-center justify-center">
+        <span className="absolute -right-0.5 -bottom-0.5 w-6 h-6 rounded-full bg-[#1c1c1e] border-2 border-[#f5f6fa] flex items-center justify-center">
           <span className="material-symbols-outlined text-[13px] text-white">photo_camera</span>
         </span>
       )}
@@ -1167,7 +1167,7 @@ const TarjetaMascotaNueva: React.FC<{
     <div className="flex items-center gap-2">
       <input value={m.nombre} onChange={(e) => onCambiar({ nombre: e.target.value })} placeholder="Nombre de la mascota" aria-label="Nombre de la mascota" className={`${campo} bg-white`} />
       {puedeQuitar && (
-        <button type="button" title="Quitar esta mascota" onClick={onQuitar} className="w-10 h-10 shrink-0 rounded-full hover:bg-white text-gray-500 hover:text-[#ba1a1a] flex items-center justify-center cursor-pointer">
+        <button type="button" title="Quitar esta mascota" onClick={onQuitar} className="w-10 h-10 shrink-0 rounded-full hover:bg-white text-gray-500 hover:text-[#d9534f] flex items-center justify-center cursor-pointer">
           <span className="material-symbols-outlined">delete</span>
         </button>
       )}

@@ -61,13 +61,13 @@ export const VentasDelDia: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =
           const cli = clientes.find((c) => c.id === v.cliente_id);
           const devuelto = devoluciones.filter((d) => d.venta_id === v.id).reduce((a, d) => a + d.total, 0);
           return (
-            <div key={v.id} className={`rounded-2xl border p-3 flex flex-wrap items-center gap-3 ${anulada ? 'bg-[#f8fafc] border-[#eef0f5] opacity-70' : 'bg-white border-[#e6e9f0]'}`}>
+            <div key={v.id} className={`rounded-2xl border p-3 flex flex-wrap items-center gap-3 ${anulada ? 'bg-[#f5f6fa] border-[#e8e9ef] opacity-70' : 'bg-white border-[#ecedf2]'}`}>
               <div className="w-[72px] text-center shrink-0 whitespace-nowrap">
-                <p className="font-mono font-bold text-sm text-[#0e1c2e]">{formatHoraSolo(v.fecha_hora)}</p>
+                <p className="font-mono font-bold text-sm text-[#1c1c1e]">{formatHoraSolo(v.fecha_hora)}</p>
                 <p className="text-[10px] text-gray-500">{v.numero}</p>
               </div>
               <div className="flex-1 min-w-[180px]">
-                <p className="text-sm font-semibold text-[#0e1c2e] truncate">
+                <p className="text-sm font-semibold text-[#1c1c1e] truncate">
                   {v.items.map((i) => `${i.cantidad > 1 ? `${i.cantidad} ` : ''}${i.nombre_producto}`).join(', ')}
                 </p>
                 <p className="text-xs text-gray-500">
@@ -76,7 +76,7 @@ export const VentasDelDia: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =
                   {devuelto > 0 && <span className="ml-1 rounded-full bg-[#fff4cc] text-[#5c4300] px-2 py-0.5 font-semibold">Devolvió {formatCOP(devuelto)}</span>}
                 </p>
               </div>
-              <p className={`font-mono font-bold text-base ${anulada ? 'line-through text-gray-400' : 'text-[#0e1c2e]'}`}>{formatCOP(v.total)}</p>
+              <p className={`font-mono font-bold text-base ${anulada ? 'line-through text-gray-400' : 'text-[#1c1c1e]'}`}>{formatCOP(v.total)}</p>
               <div className="flex gap-1.5">
                 <button type="button" className={botonChico} onClick={() => setViendo(v)} title="Ver y reimprimir el recibo">
                   <span className="material-symbols-outlined text-base">print</span>
@@ -89,7 +89,7 @@ export const VentasDelDia: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =
                       Devolver
                     </button>
                     {currentUser?.rol === 'administrador' && (
-                      <button type="button" className={`${botonChico} text-[#ba1a1a] hover:bg-[#ffdad6]`} onClick={() => setAnulando(v)} title="Anular toda la venta">
+                      <button type="button" className={`${botonChico} text-[#d9534f] hover:bg-[#ffdad6]`} onClick={() => setAnulando(v)} title="Anular toda la venta">
                         <span className="material-symbols-outlined text-base">block</span>
                         Anular
                       </button>
@@ -151,7 +151,7 @@ const Devolver: React.FC<{ venta: Venta; onCerrar: () => void }> = ({ venta, onC
             const max = it.cantidad - yaDevuelto(it.id);
             const n = cantidades[it.id] || 0;
             return (
-              <div key={it.id} className="rounded-2xl bg-[#f5f7fb] p-3 flex flex-col gap-2">
+              <div key={it.id} className="rounded-2xl bg-[#f5f6fa] p-3 flex flex-col gap-2">
                 <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold truncate">{it.nombre_producto}</p>
@@ -159,7 +159,7 @@ const Devolver: React.FC<{ venta: Venta; onCerrar: () => void }> = ({ venta, onC
                       Compró {it.cantidad} · {formatCOP(it.precio_unitario)} c/u{max < it.cantidad ? ` · ya devolvió ${it.cantidad - max}` : ''}
                     </p>
                   </div>
-                  <div className="flex items-center rounded-full bg-white border border-[#e6e9f0]">
+                  <div className="flex items-center rounded-full bg-white border border-[#ecedf2]">
                     <button type="button" aria-label="Uno menos" disabled={n <= 0} onClick={() => setCantidades({ ...cantidades, [it.id]: n - 1 })} className="w-9 h-9 rounded-full font-bold cursor-pointer disabled:opacity-30">
                       −
                     </button>
@@ -171,7 +171,7 @@ const Devolver: React.FC<{ venta: Venta; onCerrar: () => void }> = ({ venta, onC
                 </div>
                 {n > 0 && !it.producto_id.startsWith('comun-') && (
                   <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
-                    <input type="checkbox" checked={!!botar[it.id]} onChange={(e) => setBotar({ ...botar, [it.id]: e.target.checked })} className="accent-[#ba1a1a]" />
+                    <input type="checkbox" checked={!!botar[it.id]} onChange={(e) => setBotar({ ...botar, [it.id]: e.target.checked })} className="accent-[#d9534f]" />
                     Viene dañado: no vuelve al inventario
                   </label>
                 )}
@@ -225,7 +225,7 @@ const Anular: React.FC<{ venta: Venta; onCerrar: () => void }> = ({ venta, onCer
         <button type="button" className={botonSuave} onClick={onCerrar}>
           No, volver
         </button>
-        <button type="button" disabled={!motivo.trim()} onClick={guardar} className={`${botonPrincipal} flex-1 bg-[#ba1a1a] hover:bg-[#93000a]`}>
+        <button type="button" disabled={!motivo.trim()} onClick={guardar} className={`${botonPrincipal} flex-1 bg-[#d9534f] hover:bg-[#93000a]`}>
           Sí, anular la venta
         </button>
       </div>

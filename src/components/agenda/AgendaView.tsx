@@ -591,10 +591,10 @@ export const AgendaView: React.FC = () => {
                 onClick={() => setSelectedDate(d.dateStr)}
                 className={`rounded-2xl py-2 flex flex-col items-center cursor-pointer transition-all ${
                   d.isSelected
-                    ? 'bg-[#006a61] text-white shadow-md'
+                    ? 'bg-[#1c1c1e] text-white shadow-md'
                     : d.isToday
-                    ? 'bg-[#86f2e4]/40 text-[#00201d]'
-                    : 'bg-[#f5f7fb] text-[#0e1c2e] hover:bg-[#eef1f6]'
+                    ? 'bg-[#a6dcd4]/40 text-[#1c1c1e]'
+                    : 'bg-[#f5f6fa] text-[#1c1c1e] hover:bg-[#e8e9ef]'
                 }`}
               >
                 <span className={`text-[11px] font-medium ${d.isSelected ? 'text-white/80' : 'text-gray-500'}`}>
@@ -602,7 +602,7 @@ export const AgendaView: React.FC = () => {
                 </span>
                 <span className="font-display font-bold text-lg leading-tight">{d.dayNum}</span>
                 {festivo(d.dateStr) && (
-                  <span className={`text-[9px] font-semibold truncate max-w-full px-1 ${d.isSelected ? 'text-white/80' : 'text-[#ba1a1a]'}`}>
+                  <span className={`text-[9px] font-semibold truncate max-w-full px-1 ${d.isSelected ? 'text-white/80' : 'text-[#d9534f]'}`}>
                     Festivo
                   </span>
                 )}
@@ -649,10 +649,10 @@ export const AgendaView: React.FC = () => {
                     setSelectedDate(d.dateStr);
                     handleOpenAdd(d.dateStr, `${String(Math.min(23, Math.max(0, hour))).padStart(2, '0')}:00`);
                   }}
-                  className={`relative rounded-2xl cursor-pointer ${d.isSelected ? 'bg-[#86f2e4]/10' : ''}`}
+                  className={`relative rounded-2xl cursor-pointer ${d.isSelected ? 'bg-[#a6dcd4]/10' : ''}`}
                   style={{
                     height: gridHeight,
-                    backgroundImage: `repeating-linear-gradient(to bottom, #eef1f6 0, #eef1f6 1px, transparent 1px, transparent ${HOUR_ROW}px)`,
+                    backgroundImage: `repeating-linear-gradient(to bottom, #e8e9ef 0, #e8e9ef 1px, transparent 1px, transparent ${HOUR_ROW}px)`,
                   }}
                 >
                   {placed.map(({ c, start, end, lane }) => {
@@ -692,7 +692,7 @@ export const AgendaView: React.FC = () => {
                       >
                         <span
                           className="absolute left-0 top-0 bottom-0 w-1"
-                          style={{ backgroundColor: `color-mix(in srgb, ${c.color_etiqueta} 62%, #0e1c2e)` }}
+                          style={{ backgroundColor: `color-mix(in srgb, ${c.color_etiqueta} 62%, #1c1c1e)` }}
                         />
                         <span className={`flex flex-col gap-0.5 pl-2.5 pr-1.5 min-w-0 ${corta ? 'py-1' : 'py-1.5'}`}>
                           <span className="flex items-center gap-1 min-w-0">
@@ -706,7 +706,7 @@ export const AgendaView: React.FC = () => {
                               />
                             )}
                             <span
-                              className={`font-semibold text-[#0e1c2e] text-[11px] @min-[96px]:text-[12.5px] leading-tight truncate ${
+                              className={`font-semibold text-[#1c1c1e] text-[11px] @min-[96px]:text-[12.5px] leading-tight truncate ${
                                 apagada ? 'line-through' : ''
                               }`}
                             >
@@ -714,7 +714,7 @@ export const AgendaView: React.FC = () => {
                             </span>
                             {corta && <span className="text-[10.5px] text-[#3d4a5c] tabular-nums shrink-0">{c.hora}</span>}
                             {icono && (
-                              <span className="material-symbols-outlined hidden @min-[84px]:inline text-[15px] text-[#006a61] ml-auto shrink-0">
+                              <span className="material-symbols-outlined hidden @min-[84px]:inline text-[15px] text-[#2f7d7d] ml-auto shrink-0">
                                 {icono}
                               </span>
                             )}
@@ -726,7 +726,7 @@ export const AgendaView: React.FC = () => {
                             </span>
                           )}
                           {height >= 58 && (
-                            <span className="text-[10.5px] @min-[96px]:text-[11px] text-[#006a61] font-medium leading-tight truncate">
+                            <span className="text-[10.5px] @min-[96px]:text-[11px] text-[#2f7d7d] font-medium leading-tight truncate">
                               {c.servicio}
                             </span>
                           )}
@@ -789,33 +789,33 @@ export const AgendaView: React.FC = () => {
               title={nombreFestivo ? `Festivo: ${nombreFestivo}` : undefined}
               className={`rounded-2xl p-2 min-h-[88px] cursor-pointer flex flex-col gap-1 transition-colors ${
                 isSelected
-                  ? 'bg-[#86f2e4]/25 ring-1 ring-[#86f2e4]'
+                  ? 'bg-[#a6dcd4]/25 ring-1 ring-[#a6dcd4]'
                   : nombreFestivo
-                    ? 'bg-[#f5f7fb] hover:bg-[#eef1f6]'
-                    : 'hover:bg-[#f5f7fb]'
+                    ? 'bg-[#f5f6fa] hover:bg-[#e8e9ef]'
+                    : 'hover:bg-[#f5f6fa]'
               }`}
             >
               <span className="flex items-center gap-1.5 min-w-0">
                 <span
                   className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${
                     isToday
-                      ? 'bg-[#006a61] text-white'
+                      ? 'bg-[#1c1c1e] text-white'
                       : nombreFestivo
                         ? 'text-gray-400'
                         : isSelected
-                          ? 'text-[#006a61]'
-                          : 'text-[#0e1c2e]'
+                          ? 'text-[#2f7d7d]'
+                          : 'text-[#1c1c1e]'
                   }`}
                 >
                   {dayNum}
                 </span>
-                {nombreFestivo && <span className="text-[10px] font-semibold text-[#ba1a1a]/70 truncate">{nombreFestivo}</span>}
+                {nombreFestivo && <span className="text-[10px] font-semibold text-[#d9534f]/70 truncate">{nombreFestivo}</span>}
               </span>
               <div className="flex flex-col gap-1 overflow-hidden">
                 {dayCitas.slice(0, 2).map((c) => (
                   <span
                     key={c.id}
-                    className="rounded-full px-2 py-0.5 text-[10px] font-medium text-[#0e1c2e] truncate"
+                    className="rounded-full px-2 py-0.5 text-[10px] font-medium text-[#1c1c1e] truncate"
                     style={{ backgroundColor: `color-mix(in srgb, ${c.color_etiqueta} 60%, white)` }}
                   >
                     <span className="tabular-nums">{c.hora}</span> {nombreMascota(c)}
@@ -837,14 +837,14 @@ export const AgendaView: React.FC = () => {
             {/* Toolbar */}
             <header className="flex flex-wrap justify-between items-center gap-3 px-5 sm:px-6 pt-5 pb-4">
               <div className="flex items-center gap-1">
-                <h3 className="font-display font-bold text-lg sm:text-xl text-[#0e1c2e] tracking-tight mr-2">
+                <h3 className="font-display font-bold text-lg sm:text-xl text-[#1c1c1e] tracking-tight mr-2">
                   {getCalendarTitle()}
                 </h3>
                 <button
                   type="button"
                   onClick={handlePrev}
                   title="Anterior"
-                  className="w-9 h-9 rounded-full hover:bg-[#f5f7fb] flex items-center justify-center text-[#0e1c2e] cursor-pointer"
+                  className="w-9 h-9 rounded-full hover:bg-[#f5f6fa] flex items-center justify-center text-[#1c1c1e] cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-xl">chevron_left</span>
                 </button>
@@ -852,7 +852,7 @@ export const AgendaView: React.FC = () => {
                   type="button"
                   onClick={handleNext}
                   title="Siguiente"
-                  className="w-9 h-9 rounded-full hover:bg-[#f5f7fb] flex items-center justify-center text-[#0e1c2e] cursor-pointer"
+                  className="w-9 h-9 rounded-full hover:bg-[#f5f6fa] flex items-center justify-center text-[#1c1c1e] cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-xl">chevron_right</span>
                 </button>
@@ -876,10 +876,10 @@ export const AgendaView: React.FC = () => {
                     }
                     className={`h-8 px-3 rounded-full text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                       !banos.conectada
-                        ? 'bg-[#f5f7fb] text-gray-500 hover:bg-[#eef1f7]'
+                        ? 'bg-[#f5f6fa] text-gray-500 hover:bg-[#e8e9ef]'
                         : banos.error
                           ? 'bg-[#ffdad6] text-[#93000a] hover:bg-[#ffc9c3]'
-                          : 'bg-[#86f2e4]/30 text-[#006a61] hover:bg-[#86f2e4]/50'
+                          : 'bg-[#a6dcd4]/30 text-[#2f7d7d] hover:bg-[#a6dcd4]/50'
                     }`}
                   >
                     <span className={`material-symbols-outlined text-base ${banos.cargando ? 'animate-spin' : ''}`}>
@@ -891,11 +891,11 @@ export const AgendaView: React.FC = () => {
                 <button
                   type="button"
                   onClick={goToday}
-                  className="px-4 py-2 rounded-full bg-[#86f2e4]/40 hover:bg-[#86f2e4] text-[#00201d] text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-[#a6dcd4]/40 hover:bg-[#a6dcd4] text-[#1c1c1e] text-xs font-semibold cursor-pointer"
                 >
                   Hoy
                 </button>
-                <div className="flex p-1 rounded-full bg-[#f5f7fb]">
+                <div className="flex p-1 rounded-full bg-[#f5f6fa]">
                   {(['dia', 'semana', 'mes'] as const).map((m) => (
                     <button
                       key={m}
@@ -903,8 +903,8 @@ export const AgendaView: React.FC = () => {
                       onClick={() => setViewMode(m)}
                       className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-all ${
                         viewMode === m
-                          ? 'bg-[#006a61] text-white shadow-sm'
-                          : 'text-gray-500 hover:text-[#0e1c2e]'
+                          ? 'bg-[#1c1c1e] text-white shadow-sm'
+                          : 'text-gray-500 hover:text-[#1c1c1e]'
                       }`}
                     >
                       {m === 'mes' ? 'Mes' : m === 'semana' ? 'Semana' : 'Día'}
@@ -917,7 +917,7 @@ export const AgendaView: React.FC = () => {
                   aria-pressed={verCanceladas}
                   title={verCanceladas ? 'Esconder las citas canceladas' : 'Mostrar también las citas canceladas'}
                   className={`h-9 px-3 rounded-full text-xs font-headline font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                    verCanceladas ? 'bg-[#e2e6ee] text-[#0e1c2e]' : 'bg-[#f5f7fb] text-[#5b6577] hover:bg-[#eef1f7]'
+                    verCanceladas ? 'bg-[#e2e6ee] text-[#1c1c1e]' : 'bg-[#f5f6fa] text-[#5b6577] hover:bg-[#e8e9ef]'
                   }`}
                 >
                   <span className="material-symbols-outlined text-base">{verCanceladas ? 'visibility' : 'visibility_off'}</span>
@@ -928,7 +928,7 @@ export const AgendaView: React.FC = () => {
                   onClick={cambiarPanel}
                   title={panelVisible ? 'Esconder el panel de la derecha (ver el calendario más grande)' : 'Mostrar el panel de la derecha'}
                   aria-pressed={!panelVisible}
-                  className="w-9 h-9 rounded-full hover:bg-[#f5f7fb] flex items-center justify-center text-[#0e1c2e] cursor-pointer"
+                  className="w-9 h-9 rounded-full hover:bg-[#f5f6fa] flex items-center justify-center text-[#1c1c1e] cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-xl">{panelVisible ? 'right_panel_close' : 'right_panel_open'}</span>
                 </button>
@@ -946,7 +946,7 @@ export const AgendaView: React.FC = () => {
             {/* Mini calendar */}
             <div className="bg-white rounded-[26px] neo-shadow p-5">
               <div className="flex items-center justify-between mb-4">
-                <h4 className="font-display font-bold text-lg text-[#006a61]">
+                <h4 className="font-display font-bold text-lg text-[#1c1c1e]">
                   {monthNames[currentMonth]} {currentYear}
                 </h4>
                 <div className="flex items-center gap-1">
@@ -954,7 +954,7 @@ export const AgendaView: React.FC = () => {
                     type="button"
                     onClick={() => shiftMonth(-1)}
                     title="Mes anterior"
-                    className="w-8 h-8 rounded-full hover:bg-[#f5f7fb] flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-full hover:bg-[#f5f6fa] flex items-center justify-center cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-lg">chevron_left</span>
                   </button>
@@ -962,7 +962,7 @@ export const AgendaView: React.FC = () => {
                     type="button"
                     onClick={() => shiftMonth(1)}
                     title="Mes siguiente"
-                    className="w-8 h-8 rounded-full hover:bg-[#f5f7fb] flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-full hover:bg-[#f5f6fa] flex items-center justify-center cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-lg">chevron_right</span>
                   </button>
@@ -994,7 +994,7 @@ export const AgendaView: React.FC = () => {
                   return (
                     <div
                       key={dateStr}
-                      className={`flex justify-center ${inWeek ? 'bg-[#86f2e4]/25' : ''} ${
+                      className={`flex justify-center ${inWeek ? 'bg-[#a6dcd4]/25' : ''} ${
                         inWeek && weekday === 0 ? 'rounded-l-full' : ''
                       } ${inWeek && weekday === 5 ? 'rounded-r-full' : ''}`}
                     >
@@ -1004,12 +1004,12 @@ export const AgendaView: React.FC = () => {
                         title={nombreFestivo ? `Festivo: ${nombreFestivo}` : undefined}
                         className={`relative w-9 h-9 rounded-full text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-[#006a61] text-white shadow-md'
+                            ? 'bg-[#1c1c1e] text-white shadow-md'
                             : isToday
-                            ? 'ring-2 ring-[#86f2e4] text-[#006a61]'
+                            ? 'ring-2 ring-[#a6dcd4] text-[#2f7d7d]'
                             : nombreFestivo
-                            ? 'text-gray-300 line-through hover:bg-[#f5f7fb]'
-                            : 'text-[#0e1c2e] hover:bg-[#f5f7fb]'
+                            ? 'text-gray-300 line-through hover:bg-[#f5f6fa]'
+                            : 'text-[#1c1c1e] hover:bg-[#f5f6fa]'
                         }`}
                       >
                         {dayNum}
@@ -1026,7 +1026,7 @@ export const AgendaView: React.FC = () => {
             {/* Appointments of the selected day */}
             <div className="bg-white rounded-[26px] neo-shadow p-5 flex flex-col gap-4">
               <div>
-                <h4 className="font-display font-bold text-lg text-[#006a61] leading-tight">
+                <h4 className="font-display font-bold text-lg text-[#1c1c1e] leading-tight">
                   {formatSelectedDateHeader(selectedDate)}
                 </h4>
                 <p className="text-xs text-gray-500 mt-0.5">
@@ -1051,9 +1051,9 @@ export const AgendaView: React.FC = () => {
                     {/* Midday separator (AGE-02) */}
                     {citasManana.length > 0 && citasTarde.length > 0 && (
                       <div className="flex items-center gap-2 py-1">
-                        <div className="h-px bg-[#e6e9f0] flex-1" />
+                        <div className="h-px bg-[#ecedf2] flex-1" />
                         <span className="text-[10px] font-medium text-gray-400">Mediodía · 12:00</span>
-                        <div className="h-px bg-[#e6e9f0] flex-1" />
+                        <div className="h-px bg-[#ecedf2] flex-1" />
                       </div>
                     )}
 
@@ -1086,19 +1086,19 @@ export const AgendaView: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsModalOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/60 backdrop-blur-sm p-4 overflow-y-auto cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/60 backdrop-blur-sm p-4 overflow-y-auto cursor-pointer"
         >
-          <div className="relative w-full max-w-xl bg-white border-[3px] border-[#0e1c2e] neo-shadow-xl p-6 sm:p-7 flex flex-col gap-4 my-auto cursor-default">
+          <div className="relative w-full max-w-xl bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl p-6 sm:p-7 flex flex-col gap-4 my-auto cursor-default">
             {/* Title & Close */}
-            <div className="flex justify-between items-center border-b-2 border-[#0e1c2e] pb-3">
-              <h3 className="font-display font-black text-lg text-[#0e1c2e] uppercase flex items-center gap-2">
+            <div className="flex justify-between items-center border-b-2 border-[#1c1c1e] pb-3">
+              <h3 className="font-display font-black text-lg text-[#1c1c1e] uppercase flex items-center gap-2">
                 <MascotBadge type="dog" size="sm" className="-rotate-6" />
                 <span>Nueva cita</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="w-8 h-8 flex items-center justify-center bg-white hover:bg-[#ffdad6] text-[#ba1a1a] border-2 border-[#0e1c2e] neo-shadow-sm font-bold cursor-pointer transition-colors"
+                className="w-8 h-8 flex items-center justify-center bg-white hover:bg-[#ffdad6] text-[#d9534f] border-2 border-[#1c1c1e] neo-shadow-sm font-bold cursor-pointer transition-colors"
               >
                 <span className="material-symbols-outlined text-base">close</span>
               </button>
@@ -1106,7 +1106,7 @@ export const AgendaView: React.FC = () => {
 
             {/* Collision Alert */}
             {hasCollision && (
-              <div className="bg-[#ffdad6] border-2 border-[#ba1a1a] p-2 text-[#ba1a1a] font-mono text-xs flex items-center gap-2">
+              <div className="bg-[#ffdad6] border-2 border-[#d9534f] p-2 text-[#d9534f] font-mono text-xs flex items-center gap-2">
                 <span className="material-symbols-outlined text-sm">warning</span>
                 <span>
                   Ojo: ya hay una cita a las {citaHora} ese día. Se verán una al lado de la otra.
@@ -1118,12 +1118,12 @@ export const AgendaView: React.FC = () => {
               {/* 1. Servicio(s) de Spa o Peluquería (Multi-selección) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5 h-6">
-                  <label className="font-mono uppercase font-bold text-[#0e1c2e] text-xs flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-sm text-[#006a61]">content_cut</span>
+                  <label className="font-mono uppercase font-bold text-[#1c1c1e] text-xs flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-sm text-[#2f7d7d]">content_cut</span>
                     <span>¿Qué le vamos a hacer? *</span>
                   </label>
                   {serviciosSeleccionados.length > 1 && (
-                    <span className="font-mono text-[10px] font-bold text-[#006a61] bg-[#86f2e4]/30 border border-[#006a61] px-1.5 py-0.2">
+                    <span className="font-mono text-[10px] font-bold text-[#2f7d7d] bg-[#a6dcd4]/30 border border-[#489898] px-1.5 py-0.2">
                       {serviciosSeleccionados.length} seleccionados
                     </span>
                   )}
@@ -1145,18 +1145,18 @@ export const AgendaView: React.FC = () => {
                             }
                           });
                         }}
-                        className={`p-2.5 border-2 border-[#0e1c2e] font-mono text-xs text-left cursor-pointer transition-all flex items-center justify-between gap-1.5 ${
+                        className={`p-2.5 border-2 border-[#1c1c1e] font-mono text-xs text-left cursor-pointer transition-all flex items-center justify-between gap-1.5 ${
                           isSelected
-                            ? 'bg-[#006a61] text-white neo-shadow-sm font-black'
-                            : 'bg-[#FBFBF9] hover:bg-white text-[#0e1c2e]'
+                            ? 'bg-[#1c1c1e] text-white neo-shadow-sm font-black'
+                            : 'bg-[#f5f6fa] hover:bg-white text-[#1c1c1e]'
                         }`}
                       >
                         <span className="truncate">{s}</span>
                         <span
                           className={`w-4 h-4 border-2 flex items-center justify-center shrink-0 ${
                             isSelected
-                              ? 'border-white bg-[#86f2e4] text-[#00201d]'
-                              : 'border-[#0e1c2e] bg-white'
+                              ? 'border-white bg-[#a6dcd4] text-[#1c1c1e]'
+                              : 'border-[#1c1c1e] bg-white'
                           }`}
                         >
                           {isSelected && (
@@ -1173,7 +1173,7 @@ export const AgendaView: React.FC = () => {
               <div ref={cliDropdownRef} className="relative">
                 <div className="flex justify-between items-center mb-1">
                   <label className="font-mono font-bold flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-sm text-[#006a61]">person</span>
+                    <span className="material-symbols-outlined text-sm text-[#2f7d7d]">person</span>
                     <span>Dueño *</span>
                   </label>
                   <button
@@ -1182,7 +1182,7 @@ export const AgendaView: React.FC = () => {
                       setNuevoCliPets([{ nombre: '', especie: 'perro', raza: '' }]);
                       setNuevoClienteModal(true);
                     }}
-                    className="text-[#006a61] hover:underline font-mono text-[11px] font-bold cursor-pointer"
+                    className="text-[#2f7d7d] hover:underline font-mono text-[11px] font-bold cursor-pointer"
                   >
                     + Cliente nuevo
                   </button>
@@ -1191,11 +1191,11 @@ export const AgendaView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsCliDropdownOpen(!isCliDropdownOpen)}
-                  className={`w-full bg-[#FBFBF9] border-2 border-[#0e1c2e] p-2 font-mono text-xs flex items-center justify-between cursor-pointer transition-all ${
-                    isCliDropdownOpen ? 'ring-2 ring-[#006a61] bg-white' : 'hover:bg-white'
+                  className={`w-full bg-[#f5f6fa] border-2 border-[#1c1c1e] p-2 font-mono text-xs flex items-center justify-between cursor-pointer transition-all ${
+                    isCliDropdownOpen ? 'ring-2 ring-[#489898] bg-white' : 'hover:bg-white'
                   }`}
                 >
-                  <span className={selectedClienteId ? 'font-bold text-[#0e1c2e]' : 'text-gray-400 italic'}>
+                  <span className={selectedClienteId ? 'font-bold text-[#1c1c1e]' : 'text-gray-400 italic'}>
                     {selectedClienteId
                       ? telVisible(selectedClienteId)
                         ? `${getClientName(selectedClienteId)} (${clientes.find((c) => c.id === selectedClienteId)?.telefono || ''})`
@@ -1212,27 +1212,27 @@ export const AgendaView: React.FC = () => {
                 </button>
 
                 {isCliDropdownOpen && (
-                  <div className="absolute z-30 top-full left-0 right-0 mt-1 bg-white border-2 border-[#0e1c2e] neo-shadow-md max-h-48 overflow-y-auto font-mono text-xs">
+                  <div className="absolute z-30 top-full left-0 right-0 mt-1 bg-white border-2 border-[#1c1c1e] neo-shadow-md max-h-48 overflow-y-auto font-mono text-xs">
                     {clientes.map((cli) => {
                       const countMascotas = mascotas.filter((m) => m.cliente_id === cli.id).length;
                       return (
                         <div
                           key={cli.id}
                           onClick={() => handleSelectCliente(cli.id)}
-                          className={`p-2.5 flex items-center justify-between cursor-pointer border-b border-[#0e1c2e]/10 transition-colors ${
+                          className={`p-2.5 flex items-center justify-between cursor-pointer border-b border-[#1c1c1e]/10 transition-colors ${
                             selectedClienteId === cli.id
-                              ? 'bg-[#86f2e4]/30 font-bold'
-                              : 'hover:bg-[#f0f3ff]'
+                              ? 'bg-[#a6dcd4]/30 font-bold'
+                              : 'hover:bg-[#f2f3f8]'
                           }`}
                         >
                           <div>
-                            <strong className="block text-[#0e1c2e]">{cli.nombre_completo}</strong>
+                            <strong className="block text-[#1c1c1e]">{cli.nombre_completo}</strong>
                             <span className="text-[10px] text-gray-500">
                               {telVisible(cli.id) ? cli.telefono : '•••• •••'} {countMascotas > 0 && `• ${countMascotas} mascota(s)`}
                             </span>
                           </div>
                           {selectedClienteId === cli.id && (
-                            <span className="material-symbols-outlined text-xs text-[#006a61]">
+                            <span className="material-symbols-outlined text-xs text-[#2f7d7d]">
                               check
                             </span>
                           )}
@@ -1310,16 +1310,16 @@ export const AgendaView: React.FC = () => {
                               key={p.id}
                               type="button"
                               onClick={() => togglePetSelection(p.id)}
-                              className={`p-2 border-2 border-[#0e1c2e] flex items-center justify-between gap-2 text-left cursor-pointer transition-all ${
+                              className={`p-2 border-2 border-[#1c1c1e] flex items-center justify-between gap-2 text-left cursor-pointer transition-all ${
                                 isSelected
-                                  ? 'bg-[#86f2e4] text-[#00201d] neo-shadow-xs font-bold ring-2 ring-[#006a61]'
-                                  : 'bg-white hover:bg-[#f9f9ff] text-gray-700'
+                                  ? 'bg-[#a6dcd4] text-[#1c1c1e] neo-shadow-xs font-bold ring-2 ring-[#489898]'
+                                  : 'bg-white hover:bg-[#f5f6fa] text-gray-700'
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
-                                <PetSpeciesIcon especie={p.especie} className="w-4 h-4 text-[#006a61] shrink-0" />
+                                <PetSpeciesIcon especie={p.especie} className="w-4 h-4 text-[#2f7d7d] shrink-0" />
                                 <div className="truncate">
-                                  <strong className="block text-xs text-[#0e1c2e] leading-tight truncate">
+                                  <strong className="block text-xs text-[#1c1c1e] leading-tight truncate">
                                     {p.nombre}
                                   </strong>
                                   <span className="text-[10px] text-gray-500 capitalize block truncate">
@@ -1329,8 +1329,8 @@ export const AgendaView: React.FC = () => {
                               </div>
 
                               <div
-                                className={`w-5 h-5 rounded-xs border-2 border-[#0e1c2e] flex items-center justify-center shrink-0 ${
-                                  isSelected ? 'bg-[#006a61] text-white' : 'bg-white'
+                                className={`w-5 h-5 rounded-xs border-2 border-[#1c1c1e] flex items-center justify-center shrink-0 ${
+                                  isSelected ? 'bg-[#1c1c1e] text-white' : 'bg-white'
                                 }`}
                               >
                                 {isSelected && (
@@ -1365,7 +1365,7 @@ export const AgendaView: React.FC = () => {
                               placeholder="Nombre mascota *"
                               value={inlinePetNombre}
                               onChange={(e) => setInlinePetNombre(e.target.value)}
-                              className="bg-[#FBFBF9] border border-[#0e1c2e] p-1.5 text-xs font-mono"
+                              className="bg-[#f5f6fa] border border-[#1c1c1e] p-1.5 text-xs font-mono"
                             />
                             <NeoSelect
                               size="sm"
@@ -1381,7 +1381,7 @@ export const AgendaView: React.FC = () => {
                               placeholder="Raza (ej. Shih Tzu)"
                               value={inlinePetRaza}
                               onChange={(e) => setInlinePetRaza(e.target.value)}
-                              className="bg-[#FBFBF9] border border-[#0e1c2e] p-1.5 text-xs font-mono"
+                              className="bg-[#f5f6fa] border border-[#1c1c1e] p-1.5 text-xs font-mono"
                             />
                           </div>
                           <div className="flex gap-2 justify-end">
@@ -1396,7 +1396,7 @@ export const AgendaView: React.FC = () => {
                               type="button"
                               onClick={handleSaveInlinePet}
                               disabled={!inlinePetNombre.trim()}
-                              className="px-3 py-1 bg-[#16a34a] hover:bg-[#15803d] text-white text-[10px] font-mono font-bold border border-[#0e1c2e] disabled:opacity-50 cursor-pointer"
+                              className="px-3 py-1 bg-[#16a34a] hover:bg-[#15803d] text-white text-[10px] font-mono font-bold border border-[#1c1c1e] disabled:opacity-50 cursor-pointer"
                             >
                               Guardar Mascota
                             </button>
@@ -1411,7 +1411,7 @@ export const AgendaView: React.FC = () => {
               {/* 4. Date & Time con Selectores Neobrutalistas */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-mono uppercase font-bold text-[#0e1c2e] text-xs block mb-1.5">
+                  <label className="font-mono uppercase font-bold text-[#1c1c1e] text-xs block mb-1.5">
                     Día *
                   </label>
                   <NeoDatePicker
@@ -1421,7 +1421,7 @@ export const AgendaView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="font-mono uppercase font-bold text-[#0e1c2e] text-xs block mb-1.5">
+                  <label className="font-mono uppercase font-bold text-[#1c1c1e] text-xs block mb-1.5">
                     Hora *
                   </label>
                   <NeoTimePicker
@@ -1433,10 +1433,10 @@ export const AgendaView: React.FC = () => {
 
               {/* Several pets: each one can come at a different time */}
               {selectedPetIds.length > 1 && (
-                <div className="rounded-2xl bg-[#f5f7fb] p-3 flex flex-col gap-2.5">
+                <div className="rounded-2xl bg-[#f5f6fa] p-3 flex flex-col gap-2.5">
                   <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
-                    <span className="text-xs font-semibold text-[#0e1c2e] flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-base text-[#006a61]">schedule</span>
+                    <span className="text-xs font-semibold text-[#1c1c1e] flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-base text-[#2f7d7d]">schedule</span>
                       Cada mascota a una hora distinta
                     </span>
                     <button
@@ -1445,7 +1445,7 @@ export const AgendaView: React.FC = () => {
                       aria-checked={horaPorMascota}
                       onClick={() => setHoraPorMascota((v) => !v)}
                       className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
-                        horaPorMascota ? 'bg-[#006a61]' : 'bg-gray-300'
+                        horaPorMascota ? 'bg-[#1c1c1e]' : 'bg-gray-300'
                       }`}
                     >
                       <span
@@ -1461,8 +1461,8 @@ export const AgendaView: React.FC = () => {
                         const pet = mascotas.find((m) => m.id === petId);
                         return (
                           <div key={petId} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2">
-                            <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-[#0e1c2e]">
-                              {pet && <PetSpeciesIcon especie={pet.especie} className="w-4 h-4 text-[#006a61] shrink-0" />}
+                            <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-[#1c1c1e]">
+                              {pet && <PetSpeciesIcon especie={pet.especie} className="w-4 h-4 text-[#2f7d7d] shrink-0" />}
                               <span className="truncate">{pet?.nombre || 'Mascota'}</span>
                             </span>
                             <NeoTimePicker
@@ -1479,7 +1479,7 @@ export const AgendaView: React.FC = () => {
 
               {/* 5. Color Tag Selector */}
               <div>
-                <label className="font-mono uppercase font-bold text-[#0e1c2e] text-xs block mb-1.5">
+                <label className="font-mono uppercase font-bold text-[#1c1c1e] text-xs block mb-1.5">
                   Color
                 </label>
                 <div className="flex gap-2.5">
@@ -1491,13 +1491,13 @@ export const AgendaView: React.FC = () => {
                         type="button"
                         onClick={() => setColorEtiqueta(c.color)}
                         style={{ backgroundColor: c.color }}
-                        className={`w-9 h-9 border-2 border-[#0e1c2e] cursor-pointer flex items-center justify-center transition-transform ${
-                          isSelected ? 'scale-110 neo-shadow-sm ring-2 ring-[#0e1c2e]' : 'hover:scale-105'
+                        className={`w-9 h-9 border-2 border-[#1c1c1e] cursor-pointer flex items-center justify-center transition-transform ${
+                          isSelected ? 'scale-110 neo-shadow-sm ring-2 ring-[#1c1c1e]' : 'hover:scale-105'
                         }`}
                         title={c.label}
                       >
                         {isSelected && (
-                          <span className="material-symbols-outlined text-sm font-black text-[#0e1c2e]">
+                          <span className="material-symbols-outlined text-sm font-black text-[#1c1c1e]">
                             check
                           </span>
                         )}
@@ -1509,7 +1509,7 @@ export const AgendaView: React.FC = () => {
 
               {/* 6. Notes */}
               <div>
-                <label className="font-mono uppercase font-bold text-[#0e1c2e] text-xs block mb-1.5">
+                <label className="font-mono uppercase font-bold text-[#1c1c1e] text-xs block mb-1.5">
                   Notas
                 </label>
                 <textarea
@@ -1517,7 +1517,7 @@ export const AgendaView: React.FC = () => {
                   value={notas}
                   onChange={(e) => setNotas(e.target.value)}
                   placeholder="Instrucciones sobre baño, corte, alergias, secado..."
-                  className="w-full bg-[#FBFBF9] border-2 border-[#0e1c2e] p-2.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[#006a61]"
+                  className="w-full bg-[#f5f6fa] border-2 border-[#1c1c1e] p-2.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[#489898]"
                 />
               </div>
 
@@ -1526,14 +1526,14 @@ export const AgendaView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 bg-white border-2 border-[#0e1c2e] font-headline font-bold uppercase text-xs cursor-pointer hover:bg-[#f0f3ff] transition-colors"
+                  className="px-5 py-2.5 bg-white border-2 border-[#1c1c1e] font-headline font-bold uppercase text-xs cursor-pointer hover:bg-[#f2f3f8] transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={!selectedClienteId || selectedPetIds.length === 0 || serviciosSeleccionados.length === 0}
-                  className="flex-1 py-2.5 bg-[#006a61] hover:bg-[#005049] disabled:bg-gray-300 disabled:text-gray-500 text-white border-2 border-[#0e1c2e] neo-shadow font-headline font-black uppercase text-xs cursor-pointer disabled:cursor-not-allowed transition-all"
+                  className="flex-1 py-2.5 bg-[#1c1c1e] hover:bg-[#3a3a3e] disabled:bg-gray-300 disabled:text-gray-500 text-white border-2 border-[#1c1c1e] neo-shadow font-headline font-black uppercase text-xs cursor-pointer disabled:cursor-not-allowed transition-all"
                 >
                   Agendar {selectedPetIds.length > 1 ? `(${selectedPetIds.length} mascotas)` : ''}
                 </button>
@@ -1549,18 +1549,18 @@ export const AgendaView: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setNuevoClienteModal(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/60 backdrop-blur-sm p-4 overflow-y-auto cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/60 backdrop-blur-sm p-4 overflow-y-auto cursor-pointer"
         >
-          <div className="w-full max-w-md bg-white border-[3px] border-[#0e1c2e] neo-shadow-xl p-5 flex flex-col gap-3 text-xs my-auto cursor-default">
-            <div className="flex justify-between items-center border-b-2 border-[#0e1c2e] pb-2">
-              <h4 className="font-display font-black text-sm uppercase flex items-center gap-1.5 text-[#0e1c2e]">
-                <span className="material-symbols-outlined text-[#006a61] text-base">person_add</span>
+          <div className="w-full max-w-md bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl p-5 flex flex-col gap-3 text-xs my-auto cursor-default">
+            <div className="flex justify-between items-center border-b-2 border-[#1c1c1e] pb-2">
+              <h4 className="font-display font-black text-sm uppercase flex items-center gap-1.5 text-[#1c1c1e]">
+                <span className="material-symbols-outlined text-[#2f7d7d] text-base">person_add</span>
                 Nuevo cliente
               </h4>
               <button
                 type="button"
                 onClick={() => setNuevoClienteModal(false)}
-                className="w-6 h-6 border-2 border-[#0e1c2e] flex items-center justify-center font-bold hover:bg-[#ffdad6]"
+                className="w-6 h-6 border-2 border-[#1c1c1e] flex items-center justify-center font-bold hover:bg-[#ffdad6]"
               >
                 ✕
               </button>
@@ -1575,7 +1575,7 @@ export const AgendaView: React.FC = () => {
                   placeholder="Ej. Sofía Restrepo"
                   value={nuevoCliNombre}
                   onChange={(e) => setNuevoCliNombre(e.target.value)}
-                  className="w-full bg-[#FBFBF9] border-2 border-[#0e1c2e] p-2"
+                  className="w-full bg-[#f5f6fa] border-2 border-[#1c1c1e] p-2"
                 />
               </div>
 
@@ -1587,7 +1587,7 @@ export const AgendaView: React.FC = () => {
                   value={nuevoCliTel}
                   onChange={(e) => setNuevoCliTel(e.target.value)}
                   placeholder="+57 300 123 4567"
-                  className="w-full bg-[#FBFBF9] border-2 border-[#0e1c2e] p-2 font-mono"
+                  className="w-full bg-[#f5f6fa] border-2 border-[#1c1c1e] p-2 font-mono"
                 />
               </div>
 
@@ -1629,7 +1629,7 @@ export const AgendaView: React.FC = () => {
                         )}
                       </div>
                       <div className="grid grid-cols-12 gap-1.5 items-center">
-                        <div className="col-span-4 flex p-0.5 bg-[#FBFBF9] border border-[#0e1c2e]">
+                        <div className="col-span-4 flex p-0.5 bg-[#f5f6fa] border border-[#1c1c1e]">
                           <button
                             type="button"
                             onClick={() => {
@@ -1639,8 +1639,8 @@ export const AgendaView: React.FC = () => {
                             }}
                             className={`flex-1 py-1 text-[11px] font-headline font-bold flex items-center justify-center gap-1 cursor-pointer ${
                               p.especie === 'perro'
-                                ? 'bg-[#86f2e4] text-[#00201d] font-black'
-                                : 'bg-transparent text-gray-500 hover:text-[#0e1c2e]'
+                                ? 'bg-[#a6dcd4] text-[#1c1c1e] font-black'
+                                : 'bg-transparent text-gray-500 hover:text-[#1c1c1e]'
                             }`}
                           >
                             <DogIcon className="w-3.5 h-3.5" />
@@ -1655,8 +1655,8 @@ export const AgendaView: React.FC = () => {
                             }}
                             className={`flex-1 py-1 text-[11px] font-headline font-bold flex items-center justify-center gap-1 cursor-pointer ${
                               p.especie === 'gato'
-                                ? 'bg-[#fbcfe8] text-[#2c1325] font-black'
-                                : 'bg-transparent text-gray-500 hover:text-[#0e1c2e]'
+                                ? 'bg-[#fadadd] text-[#2c1325] font-black'
+                                : 'bg-transparent text-gray-500 hover:text-[#1c1c1e]'
                             }`}
                           >
                             <CatIcon className="w-3.5 h-3.5" />
@@ -1675,7 +1675,7 @@ export const AgendaView: React.FC = () => {
                                 prev.map((item, i) => (i === idx ? { ...item, nombre: val } : item))
                               );
                             }}
-                            className="w-full bg-[#FBFBF9] border border-[#0e1c2e] p-1.5 text-xs font-mono font-bold focus:bg-white focus:outline-none"
+                            className="w-full bg-[#f5f6fa] border border-[#1c1c1e] p-1.5 text-xs font-mono font-bold focus:bg-white focus:outline-none"
                           />
                         </div>
                         <div className="col-span-4">
@@ -1689,7 +1689,7 @@ export const AgendaView: React.FC = () => {
                                 prev.map((item, i) => (i === idx ? { ...item, raza: val } : item))
                               );
                             }}
-                            className="w-full bg-[#FBFBF9] border border-[#0e1c2e] p-1.5 text-xs font-mono focus:bg-white focus:outline-none"
+                            className="w-full bg-[#f5f6fa] border border-[#1c1c1e] p-1.5 text-xs font-mono focus:bg-white focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1698,17 +1698,17 @@ export const AgendaView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex gap-2 pt-2 border-t border-[#0e1c2e]">
+              <div className="flex gap-2 pt-2 border-t border-[#1c1c1e]">
                 <button
                   type="button"
                   onClick={() => setNuevoClienteModal(false)}
-                  className="px-3 py-2 border-2 border-[#0e1c2e] font-mono cursor-pointer"
+                  className="px-3 py-2 border-2 border-[#1c1c1e] font-mono cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 bg-[#006a61] text-white border-2 border-[#0e1c2e] neo-shadow-xs font-headline font-bold uppercase cursor-pointer"
+                  className="flex-1 py-2 bg-[#1c1c1e] text-white border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-bold uppercase cursor-pointer"
                 >
                   Guardar cliente
                 </button>
@@ -1724,10 +1724,10 @@ export const AgendaView: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setManageCita(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/60 backdrop-blur-sm p-4 cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/60 backdrop-blur-sm p-4 cursor-pointer"
         >
-          <div className="w-full max-w-sm bg-white border-[3px] border-[#0e1c2e] neo-shadow-xl p-5 flex flex-col gap-3 text-xs font-mono cursor-default">
-            <div className="flex justify-between items-start border-b border-[#0e1c2e] pb-2">
+          <div className="w-full max-w-sm bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl p-5 flex flex-col gap-3 text-xs font-mono cursor-default">
+            <div className="flex justify-between items-start border-b border-[#1c1c1e] pb-2">
               <div>
                 <h4 className="font-display font-black text-sm uppercase">{manageCita.servicio}</h4>
                 <p className="text-gray-500">
@@ -1737,7 +1737,7 @@ export const AgendaView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setManageCita(null)}
-                className="w-6 h-6 border border-[#0e1c2e] font-bold flex items-center justify-center cursor-pointer hover:bg-[#ffdad6]"
+                className="w-6 h-6 border border-[#1c1c1e] font-bold flex items-center justify-center cursor-pointer hover:bg-[#ffdad6]"
               >
                 <span className="material-symbols-outlined text-xs">close</span>
               </button>
@@ -1748,7 +1748,7 @@ export const AgendaView: React.FC = () => {
               <label className="font-bold block mb-1.5">¿Cómo va la cita?</label>
               <div className="grid grid-cols-2 gap-1.5">
                 {[
-                  { id: 'programada', label: 'Pendiente', bg: '#86f2e4' },
+                  { id: 'programada', label: 'Pendiente', bg: '#a6dcd4' },
                   { id: 'en_curso', label: 'En curso', bg: '#fef08a' },
                   { id: 'completada', label: 'Lista', bg: '#bbf7d0' },
                   { id: 'cancelada', label: 'Cancelada', bg: '#fca5a5' },
@@ -1761,9 +1761,9 @@ export const AgendaView: React.FC = () => {
                       updateCita(manageCita.id, { estado: st.id as EstadoCita });
                       setManageCita({ ...manageCita, estado: st.id as EstadoCita });
                     }}
-                    style={{ backgroundColor: manageCita.estado === st.id ? st.bg : '#FBFBF9' }}
-                    className={`py-1.5 px-2 border-2 border-[#0e1c2e] text-xs font-mono font-bold cursor-pointer transition-all ${
-                      manageCita.estado === st.id ? 'neo-shadow-sm font-black ring-1 ring-[#0e1c2e]' : 'hover:bg-white opacity-80'
+                    style={{ backgroundColor: manageCita.estado === st.id ? st.bg : '#f5f6fa' }}
+                    className={`py-1.5 px-2 border-2 border-[#1c1c1e] text-xs font-mono font-bold cursor-pointer transition-all ${
+                      manageCita.estado === st.id ? 'neo-shadow-sm font-black ring-1 ring-[#1c1c1e]' : 'hover:bg-white opacity-80'
                     }`}
                   >
                     {st.label}
@@ -1772,7 +1772,7 @@ export const AgendaView: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-2 bg-[#f0f3ff] border border-[#0e1c2e] text-[11px]">
+            <div className="p-2 bg-[#f2f3f8] border border-[#1c1c1e] text-[11px]">
               <span className="block font-bold">Dueño: {getClientName(manageCita.cliente_id)}</span>
               <span className="block">Mascota: {getPetName(manageCita)}</span>
               {manageCita.notas && <span className="block mt-1 italic">"{manageCita.notas}"</span>}
@@ -1781,7 +1781,7 @@ export const AgendaView: React.FC = () => {
             <button
               type="button"
               onClick={() => setManageCita(null)}
-              className="py-2 bg-[#006a61] text-white border-2 border-[#0e1c2e] font-headline font-bold uppercase text-xs mt-2 cursor-pointer"
+              className="py-2 bg-[#1c1c1e] text-white border-2 border-[#1c1c1e] font-headline font-bold uppercase text-xs mt-2 cursor-pointer"
             >
               Listo
             </button>
@@ -1821,7 +1821,7 @@ export const AgendaView: React.FC = () => {
         onClick={() => abrirCita(c)}
         title="Toca para ver o cambiar la cita"
         style={{ ['--i' as string]: Math.min(i, 8) } as React.CSSProperties}
-        className={`anim-subir levantar flex items-center gap-3 p-3 rounded-2xl bg-[#f8fafc] hover:bg-white hover:shadow-md transition-all cursor-pointer ${
+        className={`anim-subir levantar flex items-center gap-3 p-3 rounded-2xl bg-[#f5f6fa] hover:bg-white hover:shadow-md transition-all cursor-pointer ${
           c.remoto?.estado === 'cancelled' ? 'opacity-60' : ''
         }`}
       >
@@ -1829,7 +1829,7 @@ export const AgendaView: React.FC = () => {
           <AvatarMascota nombre={c.remoto.mascota} foto={c.remoto.foto} color={c.color_etiqueta} tam={44} className="shrink-0" />
         ) : (
           <div
-            className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-[#0e1c2e]"
+            className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-[#1c1c1e]"
             style={{ backgroundColor: c.color_etiqueta }}
           >
             <span className="material-symbols-outlined text-xl">schedule</span>
@@ -1837,7 +1837,7 @@ export const AgendaView: React.FC = () => {
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <p className="font-semibold text-sm text-[#0e1c2e] truncate">{c.servicio}</p>
+            <p className="font-semibold text-sm text-[#1c1c1e] truncate">{c.servicio}</p>
             {c.urgente && (
               <span className="shrink-0 rounded-full bg-[#EF4444] text-white text-[9px] font-bold px-1.5 py-0.5">
                 Urgente
@@ -1850,15 +1850,15 @@ export const AgendaView: React.FC = () => {
           <p className="text-[11px] text-gray-400 truncate">
             {getClientName(c.cliente_id, c)}
             {c.remoto
-              ? c.remoto.telefono && <span className="text-[#006a61]"> · {c.remoto.telefono}</span>
+              ? c.remoto.telefono && <span className="text-[#2f7d7d]"> · {c.remoto.telefono}</span>
               : c.fecha === todayStr &&
                 telVisible(c.cliente_id) && (
-                  <span className="text-[#006a61]"> · {clientes.find((x) => x.id === c.cliente_id)?.telefono}</span>
+                  <span className="text-[#2f7d7d]"> · {clientes.find((x) => x.id === c.cliente_id)?.telefono}</span>
                 )}
           </p>
         </div>
         <span className="shrink-0 flex flex-col items-end gap-1">
-          <span className="rounded-full bg-white text-[10px] font-semibold px-2.5 py-1 text-[#006a61] shadow-sm">
+          <span className="rounded-full bg-white text-[10px] font-semibold px-2.5 py-1 text-[#2f7d7d] shadow-sm">
             {c.remoto ? ETIQUETA_ESTADO_BANOS[c.remoto.estado] : ESTADO_LABEL[c.estado] || c.estado}
           </span>
           {banos.conectada && c.origen === 'pos' && (

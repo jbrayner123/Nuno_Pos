@@ -173,9 +173,9 @@ export const FiadosView: React.FC = () => {
   };
 
   const card =
-    'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
+    'bg-white rounded-[32px]';
   const field =
-    'w-full h-11 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] px-4 text-sm text-[#0e1c2e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4] transition-colors';
+    'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
   const label = 'text-xs font-semibold text-gray-500 mb-1.5 block';
   const initialsOf = (name: string) =>
     name
@@ -221,41 +221,24 @@ export const FiadosView: React.FC = () => {
         </div>
       )}
 
-      {/* Summary */}
+      {/* Resumen: bloques de color como el boceto */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className={`${card} p-4 flex items-center gap-4`}>
-          <span className="w-12 h-12 rounded-full bg-[#ffdad6] text-[#ba1a1a] flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-2xl">trending_up</span>
-          </span>
-          <div className="min-w-0">
-            <span className="block text-xs font-semibold text-gray-500">Te deben en total</span>
-            <span className="block font-display font-bold text-2xl text-[#ba1a1a] truncate">{formatCOP(totalPendiente)}</span>
-          </div>
+        <div className="rounded-[34px] bg-[#1c1c1e] text-white px-6 py-5">
+          <span className="block text-sm font-semibold">Te deben en total</span>
+          <span className="block font-display font-semibold text-4xl mt-1.5 leading-none truncate">{formatCOP(totalPendiente)}</span>
         </div>
-        <div className={`${card} p-4 flex items-center gap-4`}>
-          <span className="w-12 h-12 rounded-full bg-[#fbcfe8]/60 text-[#765469] flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-2xl">group</span>
-          </span>
-          <div className="min-w-0">
-            <span className="block text-xs font-semibold text-gray-500">Clientes que deben</span>
-            <span className="block font-display font-bold text-2xl text-[#0e1c2e]">{debtorsCount}</span>
-          </div>
+        <div className="rounded-[34px] bg-[#b8b5e1] text-[#1c1c1e] px-6 py-5">
+          <span className="block text-sm font-semibold">Clientes que deben</span>
+          <span className="block font-display font-semibold text-4xl mt-1.5 leading-none">{debtorsCount}</span>
         </div>
-        <div className={`${card} p-4 flex items-center gap-4`}>
-          <span className="w-12 h-12 rounded-full bg-[#86f2e4]/40 text-[#006a61] flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-2xl">price_check</span>
-          </span>
-          <div className="min-w-0">
-            <span className="block text-xs font-semibold text-gray-500">Último pago</span>
-            <span className="block font-display font-bold text-2xl text-[#006a61] truncate">
-              {lastAbono ? formatCOP(lastAbono.monto) : '—'}
+        <div className="rounded-[34px] bg-[#a6dcd4] text-[#1c1c1e] px-6 py-5 min-w-0">
+          <span className="block text-sm font-semibold">Último pago</span>
+          <span className="block font-display font-semibold text-4xl mt-1.5 leading-none truncate">{lastAbono ? formatCOP(lastAbono.monto) : '—'}</span>
+          {lastAbono && (
+            <span className="block text-xs mt-1.5 truncate">
+              {clientes.find((c) => c.id === lastAbono.cliente_id)?.nombre_completo || 'Cliente'} · {formatDateConHora(lastAbono.creado_en)}
             </span>
-            {lastAbono && (
-              <span className="block text-[11px] text-gray-500 truncate">
-                {clientes.find((c) => c.id === lastAbono.cliente_id)?.nombre_completo || 'Cliente'} · {formatDateConHora(lastAbono.creado_en)}
-              </span>
-            )}
-          </div>
+          )}
         </div>
       </div>
 
@@ -264,10 +247,10 @@ export const FiadosView: React.FC = () => {
         <section className={`${card} xl:col-span-7 flex flex-col overflow-hidden`}>
           <div className="p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-full bg-[#f8db42]/50 text-[#6b5a00] flex items-center justify-center">
+              <span className="w-10 h-10 rounded-full bg-[#f6d066]/50 text-[#6b5a00] flex items-center justify-center">
                 <span className="material-symbols-outlined text-xl">payments</span>
               </span>
-              <h3 className="font-display font-bold text-base text-[#0e1c2e]">Quién te debe</h3>
+              <h3 className="font-display font-bold text-base text-[#1c1c1e]">Quién te debe</h3>
             </div>
             <div className="flex items-center gap-2 flex-1 sm:flex-none min-w-0">
               <div className="relative flex-1 sm:w-56">
@@ -283,7 +266,7 @@ export const FiadosView: React.FC = () => {
                   className={`${field} pl-10`}
                 />
               </div>
-              <div className="flex gap-1 p-1 rounded-full bg-[#f5f7fb] shrink-0">
+              <div className="flex gap-1 p-1 rounded-full bg-[#f5f6fa] shrink-0">
                 {[
                   { v: true, l: 'Deben' },
                   { v: false, l: 'Todos' },
@@ -293,7 +276,7 @@ export const FiadosView: React.FC = () => {
                     type="button"
                     onClick={() => setSoloDeben(o.v)}
                     className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-all ${
-                      soloDeben === o.v ? 'bg-white text-[#006a61] shadow-sm' : 'text-gray-500 hover:text-[#0e1c2e]'
+                      soloDeben === o.v ? 'bg-white text-[#2f7d7d] shadow-sm' : 'text-gray-500 hover:text-[#1c1c1e]'
                     }`}
                   >
                     {o.l}
@@ -308,7 +291,7 @@ export const FiadosView: React.FC = () => {
               <span className="w-14 h-14 rounded-full bg-[#dcfce7] text-[#15803d] flex items-center justify-center">
                 <span className="material-symbols-outlined text-3xl">check_circle</span>
               </span>
-              <p className="font-semibold text-[#0e1c2e]">{searchQuery ? 'No encontramos a nadie' : 'Nadie te debe'}</p>
+              <p className="font-semibold text-[#1c1c1e]">{searchQuery ? 'No encontramos a nadie' : 'Nadie te debe'}</p>
             </div>
           ) : (
             <div className="flex flex-col">
@@ -318,7 +301,7 @@ export const FiadosView: React.FC = () => {
                 return (
                   <div
                     key={cli.id}
-                    className="px-5 py-3 border-t border-[#eef0f5] flex items-center gap-3 hover:bg-[#f9fafe] transition-colors"
+                    className="px-5 py-3 border-t border-[#e8e9ef] flex items-center gap-3 hover:bg-[#f5f6fa] transition-colors"
                   >
                     <button
                       type="button"
@@ -326,11 +309,11 @@ export const FiadosView: React.FC = () => {
                       className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
                       title="Abrir su ficha en Clientes"
                     >
-                      <span className="w-10 h-10 rounded-full bg-[#fbcfe8] text-[#765469] text-sm font-bold flex items-center justify-center shrink-0">
+                      <span className="w-10 h-10 rounded-full bg-[#fadadd] text-[#765469] text-sm font-bold flex items-center justify-center shrink-0">
                         {initialsOf(cli.nombre_completo)}
                       </span>
                       <span className="min-w-0">
-                        <span className="block font-semibold text-sm text-[#0e1c2e] truncate group-hover:text-[#006a61]">
+                        <span className="block font-semibold text-sm text-[#1c1c1e] truncate group-hover:text-[#2f7d7d]">
                           {cli.nombre_completo}
                         </span>
                         <span className="block text-xs text-gray-500 truncate">
@@ -341,7 +324,7 @@ export const FiadosView: React.FC = () => {
                     </button>
 
                     <span
-                      className={`shrink-0 font-display font-bold text-base ${saldo > 0 ? 'text-[#ba1a1a]' : 'text-[#006a61]'}`}
+                      className={`shrink-0 font-display font-bold text-base ${saldo > 0 ? 'text-[#d9534f]' : 'text-[#2f7d7d]'}`}
                     >
                       {saldo > 0 ? formatCOP(saldo) : 'Al día'}
                     </span>
@@ -357,7 +340,7 @@ export const FiadosView: React.FC = () => {
                             setAbonoError('');
                           }}
                           title="Anotar un pago"
-                          className="h-9 px-3.5 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] text-[#00201d] text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-9 px-3.5 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] text-[#1c1c1e] text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <span className="material-symbols-outlined text-base">attach_money</span>
                           Cobrar
@@ -366,7 +349,7 @@ export const FiadosView: React.FC = () => {
                       <button
                         onClick={() => openClienteFicha(cli.id)}
                         title="Abrir su ficha en Clientes"
-                        className="w-9 h-9 rounded-full bg-[#f5f7fb] hover:bg-[#cddbf4] text-[#0e1c2e] flex items-center justify-center cursor-pointer transition-colors"
+                        className="w-9 h-9 rounded-full bg-[#f5f6fa] hover:bg-[#dcdaf2] text-[#1c1c1e] flex items-center justify-center cursor-pointer transition-colors"
                       >
                         <span className="material-symbols-outlined text-lg">person_search</span>
                       </button>
@@ -382,22 +365,22 @@ export const FiadosView: React.FC = () => {
         <section className={`${card} xl:col-span-5 flex flex-col overflow-hidden`}>
           <div className="p-5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-full bg-[#cddbf4]/60 text-[#0e1c2e] flex items-center justify-center">
+              <span className="w-10 h-10 rounded-full bg-[#dcdaf2]/60 text-[#1c1c1e] flex items-center justify-center">
                 <span className="material-symbols-outlined text-xl">receipt_long</span>
               </span>
-              <h3 className="font-display font-bold text-base text-[#0e1c2e]">Últimos movimientos</h3>
+              <h3 className="font-display font-bold text-base text-[#1c1c1e]">Últimos movimientos</h3>
             </div>
-            <span className="rounded-full bg-[#f5f7fb] px-3 py-1 text-xs font-semibold text-gray-600">
+            <span className="rounded-full bg-[#f5f6fa] px-3 py-1 text-xs font-semibold text-gray-600">
               {(movimientosFiado || []).length}
             </span>
           </div>
 
           {!movimientosFiado || movimientosFiado.length === 0 ? (
             <div className="px-5 pb-12 pt-4 flex flex-col items-center gap-2 text-center">
-              <span className="w-14 h-14 rounded-full bg-[#f8db42]/40 text-[#6b5a00] flex items-center justify-center">
+              <span className="w-14 h-14 rounded-full bg-[#f6d066]/40 text-[#6b5a00] flex items-center justify-center">
                 <span className="material-symbols-outlined text-3xl">receipt_long</span>
               </span>
-              <p className="font-semibold text-[#0e1c2e]">Aún no hay fiados ni pagos</p>
+              <p className="font-semibold text-[#1c1c1e]">Aún no hay fiados ni pagos</p>
               <p className="text-xs text-gray-500 max-w-xs">Aquí aparece cada fiado que anotes y cada abono que te hagan, con la fecha y quién lo registró.</p>
             </div>
           ) : (
@@ -407,10 +390,10 @@ export const FiadosView: React.FC = () => {
                 const isAbono = m.tipo === 'abono';
                 const isDevolucion = m.tipo === 'devolucion';
                 return (
-                  <div key={m.id} className="px-5 py-3 border-t border-[#eef0f5] flex items-center gap-3 hover:bg-[#f9fafe] transition-colors">
+                  <div key={m.id} className="px-5 py-3 border-t border-[#e8e9ef] flex items-center gap-3 hover:bg-[#f5f6fa] transition-colors">
                     <span
                       className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                        isAbono ? 'bg-[#dcfce7] text-[#15803d]' : isDevolucion ? 'bg-[#cddbf4]/60 text-[#0e1c2e]' : 'bg-[#ffdad6] text-[#ba1a1a]'
+                        isAbono ? 'bg-[#dcfce7] text-[#15803d]' : isDevolucion ? 'bg-[#dcdaf2]/60 text-[#1c1c1e]' : 'bg-[#ffdad6] text-[#d9534f]'
                       }`}
                     >
                       <span className="material-symbols-outlined text-xl">
@@ -423,7 +406,7 @@ export const FiadosView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openClienteFicha(clienteMatch.id)}
-                            className="font-semibold text-sm text-[#0e1c2e] hover:text-[#006a61] cursor-pointer truncate"
+                            className="font-semibold text-sm text-[#1c1c1e] hover:text-[#2f7d7d] cursor-pointer truncate"
                             title="Abrir su ficha en Clientes"
                           >
                             {clienteMatch.nombre_completo}
@@ -433,7 +416,7 @@ export const FiadosView: React.FC = () => {
                         )}
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            isAbono ? 'bg-[#dcfce7] text-[#166534]' : isDevolucion ? 'bg-[#cddbf4] text-[#0e1c2e]' : 'bg-[#ffdad6] text-[#ba1a1a]'
+                            isAbono ? 'bg-[#dcfce7] text-[#166534]' : isDevolucion ? 'bg-[#dcdaf2] text-[#1c1c1e]' : 'bg-[#ffdad6] text-[#d9534f]'
                           }`}
                         >
                           {isAbono ? 'Pagó' : isDevolucion ? 'Devolución' : 'Fiado'}
@@ -445,7 +428,7 @@ export const FiadosView: React.FC = () => {
                     </div>
                     <span
                       className={`shrink-0 font-display font-bold ${
-                        isAbono ? 'text-[#15803d]' : isDevolucion ? 'text-[#005049]' : 'text-[#ba1a1a]'
+                        isAbono ? 'text-[#15803d]' : isDevolucion ? 'text-[#256565]' : 'text-[#d9534f]'
                       }`}
                     >
                       {isAbono ? '+' : '-'}
@@ -465,18 +448,18 @@ export const FiadosView: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsFiadoModalOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/55 backdrop-blur-sm p-4 cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/55 backdrop-blur-sm p-4 cursor-pointer"
         >
           <div className="w-full max-w-lg bg-white rounded-[28px] neo-shadow-xl p-6 flex flex-col gap-4 cursor-default max-h-[92vh] overflow-y-auto">
             <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-full bg-[#f8db42] text-[#0e1c2e] flex items-center justify-center">
+              <span className="w-10 h-10 rounded-full bg-[#f6d066] text-[#1c1c1e] flex items-center justify-center">
                 <span className="material-symbols-outlined text-xl">edit_note</span>
               </span>
-              <h3 className="font-display font-bold text-lg text-[#0e1c2e] flex-1">Anotar un fiado</h3>
+              <h3 className="font-display font-bold text-lg text-[#1c1c1e] flex-1">Anotar un fiado</h3>
               <button
                 type="button"
                 onClick={() => setIsFiadoModalOpen(false)}
-                className="w-9 h-9 rounded-full bg-[#f5f7fb] hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[#f5f6fa] hover:bg-[#ffdad6] text-[#1c1c1e] flex items-center justify-center cursor-pointer"
                 title="Cerrar"
               >
                 <span className="material-symbols-outlined text-base">close</span>
@@ -484,16 +467,16 @@ export const FiadosView: React.FC = () => {
             </div>
 
             {matchedClient && (
-              <div className="rounded-2xl bg-[#f5f7fb] p-3 flex items-center gap-3">
-                <span className="w-10 h-10 rounded-full bg-[#fbcfe8] text-[#765469] text-sm font-bold flex items-center justify-center shrink-0">
+              <div className="rounded-2xl bg-[#f5f6fa] p-3 flex items-center gap-3">
+                <span className="w-10 h-10 rounded-full bg-[#fadadd] text-[#765469] text-sm font-bold flex items-center justify-center shrink-0">
                   {initialsOf(matchedClient.nombre_completo)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <span className="block font-semibold text-sm text-[#0e1c2e] truncate">{matchedClient.nombre_completo}</span>
+                  <span className="block font-semibold text-sm text-[#1c1c1e] truncate">{matchedClient.nombre_completo}</span>
                   <span className="block text-xs text-gray-500 truncate">
                     Debe {formatCOP(currentClientDebt)}
                     {montoNum > 0 && (
-                      <span className="text-[#ba1a1a] font-semibold"> → quedará en {formatCOP(currentClientDebt + montoNum)}</span>
+                      <span className="text-[#d9534f] font-semibold"> → quedará en {formatCOP(currentClientDebt + montoNum)}</span>
                     )}
                   </span>
                   {matchedClientPets.length > 0 && (
@@ -506,7 +489,7 @@ export const FiadosView: React.FC = () => {
                   type="button"
                   onClick={handleClearSelectedClient}
                   title="Cambiar de cliente"
-                  className="w-8 h-8 rounded-full hover:bg-[#ffdad6] text-gray-400 hover:text-[#ba1a1a] flex items-center justify-center shrink-0 cursor-pointer"
+                  className="w-8 h-8 rounded-full hover:bg-[#ffdad6] text-gray-400 hover:text-[#d9534f] flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-base">close</span>
                 </button>
@@ -530,7 +513,7 @@ export const FiadosView: React.FC = () => {
                   className={field}
                 />
                 {showSuggestions && clientSuggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-[#e6e9f0] neo-shadow-md p-1.5 z-20 max-h-60 overflow-y-auto">
+                  <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-[#ecedf2] neo-shadow-md p-1.5 z-20 max-h-60 overflow-y-auto">
                     {clientSuggestions.map((c) => {
                       const pets = mascotas.filter((m) => m.cliente_id === c.id);
                       const saldo = getClienteSaldoFiado(c.id);
@@ -539,16 +522,16 @@ export const FiadosView: React.FC = () => {
                           key={c.id}
                           type="button"
                           onClick={() => handleSelectClient(c)}
-                          className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#f5f7fb] flex items-center justify-between gap-2 cursor-pointer"
+                          className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#f5f6fa] flex items-center justify-between gap-2 cursor-pointer"
                         >
                           <span className="min-w-0">
-                            <span className="block font-semibold text-sm text-[#0e1c2e] truncate">{c.nombre_completo}</span>
+                            <span className="block font-semibold text-sm text-[#1c1c1e] truncate">{c.nombre_completo}</span>
                             <span className="block text-[11px] text-gray-500 truncate">
                               {c.telefono}
                               {pets.length > 0 && ` · ${pets.map((p) => p.nombre).join(', ')}`}
                             </span>
                           </span>
-                          <span className={`shrink-0 text-xs font-semibold ${saldo > 0 ? 'text-[#ba1a1a]' : 'text-[#006a61]'}`}>
+                          <span className={`shrink-0 text-xs font-semibold ${saldo > 0 ? 'text-[#d9534f]' : 'text-[#2f7d7d]'}`}>
                             {saldo > 0 ? `Debe ${formatCOP(saldo)}` : 'Al día'}
                           </span>
                         </button>
@@ -576,7 +559,7 @@ export const FiadosView: React.FC = () => {
                 <div>
                   <label className={label}>{selectedClienteId ? '¿Cuánto le fías? *' : '¿Cuánto debe? *'}</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#ba1a1a]">$</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#d9534f]">$</span>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -584,16 +567,16 @@ export const FiadosView: React.FC = () => {
                       placeholder="0"
                       value={conPuntos(soloDigitos(formMontoInicial))}
                       onChange={(e) => setFormMontoInicial(soloDigitos(e.target.value))}
-                      className={`${field} pl-8 text-right font-bold text-[#ba1a1a]`}
+                      className={`${field} pl-8 text-right font-bold text-[#d9534f]`}
                     />
                   </div>
                 </div>
               </div>
 
               {!selectedClienteId && (
-                <div className="rounded-2xl bg-[#f5f7fb] p-3 flex flex-col gap-2.5">
-                  <span className="text-xs font-semibold text-[#0e1c2e] flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-base text-[#006a61]">pets</span>
+                <div className="rounded-2xl bg-[#f5f6fa] p-3 flex flex-col gap-2.5">
+                  <span className="text-xs font-semibold text-[#1c1c1e] flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-base text-[#2f7d7d]">pets</span>
                     Su mascota <span className="font-normal text-gray-500">(opcional)</span>
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -604,14 +587,14 @@ export const FiadosView: React.FC = () => {
                       onChange={(e) => setFormMascotaNombre(e.target.value)}
                       className={`${field} bg-white`}
                     />
-                    <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-white border border-[#e6e9f0]">
+                    <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-white border border-[#ecedf2]">
                       {(['perro', 'gato'] as const).map((esp) => (
                         <button
                           key={esp}
                           type="button"
                           onClick={() => setFormMascotaEspecie(esp)}
                           className={`rounded-full text-sm font-semibold cursor-pointer transition-all ${
-                            formMascotaEspecie === esp ? 'bg-[#86f2e4] text-[#00201d]' : 'text-gray-500 hover:text-[#0e1c2e]'
+                            formMascotaEspecie === esp ? 'bg-[#a6dcd4] text-[#1c1c1e]' : 'text-gray-500 hover:text-[#1c1c1e]'
                           }`}
                         >
                           {esp === 'perro' ? 'Perro' : 'Gato'}
@@ -635,7 +618,7 @@ export const FiadosView: React.FC = () => {
 
               <button
                 type="submit"
-                className="mt-1 w-full py-3 rounded-full bg-[#0e1c2e] hover:bg-[#243144] text-white font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className="mt-1 w-full py-3 rounded-full bg-[#1c1c1e] hover:bg-[#243144] text-white font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <span className="material-symbols-outlined text-lg">save</span>
                 {selectedClienteId ? 'Sumar a lo que debe' : 'Guardar fiado'}
@@ -651,22 +634,22 @@ export const FiadosView: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setAbonoClienteId(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e1c2e]/55 backdrop-blur-sm p-4 cursor-pointer"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/55 backdrop-blur-sm p-4 cursor-pointer"
         >
           <div className="w-full max-w-sm bg-white rounded-[28px] neo-shadow-xl flex flex-col cursor-default overflow-hidden">
-            <div className="px-6 pt-6 pb-4 bg-[#86f2e4]/25 flex items-start justify-between gap-3">
+            <div className="px-6 pt-6 pb-4 bg-[#a6dcd4]/25 flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-12 h-12 rounded-2xl bg-[#86f2e4] text-[#00201d] flex items-center justify-center shrink-0">
+                <span className="w-12 h-12 rounded-2xl bg-[#a6dcd4] text-[#1c1c1e] flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined text-2xl">attach_money</span>
                 </span>
                 <div className="min-w-0">
-                  <h4 className="font-display font-bold text-lg text-[#0e1c2e]">Anotar pago</h4>
-                  <p className="text-xs text-[#0e1c2e]/60 truncate">{activeAbonoClient.nombre_completo}</p>
+                  <h4 className="font-display font-bold text-lg text-[#1c1c1e]">Anotar pago</h4>
+                  <p className="text-xs text-[#1c1c1e]/60 truncate">{activeAbonoClient.nombre_completo}</p>
                 </div>
               </div>
               <button
                 onClick={() => setAbonoClienteId(null)}
-                className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#0e1c2e] flex items-center justify-center shadow-sm cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-full bg-white hover:bg-[#ffdad6] text-[#1c1c1e] flex items-center justify-center shadow-sm cursor-pointer shrink-0"
               >
                 <span className="material-symbols-outlined text-base">close</span>
               </button>
@@ -674,12 +657,12 @@ export const FiadosView: React.FC = () => {
 
             <form onSubmit={handleConfirmAbono} className="px-6 pb-6 pt-4 flex flex-col gap-4">
               <div className="rounded-2xl bg-[#ffdad6]/60 px-4 py-3 flex items-center justify-between">
-                <span className="text-sm text-[#ba1a1a]">Debe</span>
-                <strong className="font-display text-lg text-[#ba1a1a]">{formatCOP(activeAbonoSaldo)}</strong>
+                <span className="text-sm text-[#d9534f]">Debe</span>
+                <strong className="font-display text-lg text-[#d9534f]">{formatCOP(activeAbonoSaldo)}</strong>
               </div>
 
               {abonoError && (
-                <div className="rounded-2xl bg-[#ffdad6] text-[#ba1a1a] px-4 py-2 text-xs font-semibold">{abonoError}</div>
+                <div className="rounded-2xl bg-[#ffdad6] text-[#d9534f] px-4 py-2 text-xs font-semibold">{abonoError}</div>
               )}
 
               <div>
@@ -688,7 +671,7 @@ export const FiadosView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAbonoMonto(activeAbonoSaldo.toString())}
-                    className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#006a61] hover:bg-[#86f2e4]/30 cursor-pointer"
+                    className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#2f7d7d] hover:bg-[#a6dcd4]/30 cursor-pointer"
                   >
                     Paga todo
                   </button>
@@ -720,8 +703,8 @@ export const FiadosView: React.FC = () => {
                       key={valor}
                       type="button"
                       onClick={() => setAbonoMetodo(valor)}
-                      className={`py-2 border-2 border-[#0e1c2e] font-headline font-bold text-xs cursor-pointer ${
-                        abonoMetodo === valor ? 'bg-[#0e1c2e] text-white' : 'bg-white text-[#0e1c2e] hover:bg-gray-100'
+                      className={`py-2 border-2 border-[#1c1c1e] font-headline font-bold text-xs cursor-pointer ${
+                        abonoMetodo === valor ? 'bg-[#1c1c1e] text-white' : 'bg-white text-[#1c1c1e] hover:bg-gray-100'
                       }`}
                     >
                       {texto}
@@ -745,13 +728,13 @@ export const FiadosView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAbonoClienteId(null)}
-                  className="px-5 py-3 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] font-semibold cursor-pointer"
+                  className="px-5 py-3 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] font-semibold cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-3 rounded-full bg-[#006a61] hover:bg-[#005049] text-white font-semibold shadow-md cursor-pointer"
+                  className="flex-1 py-3 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white font-semibold shadow-md cursor-pointer"
                 >
                   Guardar pago
                 </button>

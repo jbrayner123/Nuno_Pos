@@ -46,7 +46,7 @@ const ESTADOS: EstadoBanos[] = ['pending', 'in_bath', 'done'];
 const Fila: React.FC<{ nombre: string; valor: React.ReactNode; fuerte?: boolean }> = ({ nombre, valor, fuerte }) => (
   <div className="flex items-baseline justify-between gap-4 py-1.5 border-b border-[#f0f2f7] last:border-b-0">
     <span className="text-[13px] text-gray-500">{nombre}</span>
-    <span className={`text-sm text-right ${fuerte ? 'font-bold text-[#0e1c2e]' : 'font-medium text-[#0e1c2e]'}`}>{valor}</span>
+    <span className={`text-sm text-right ${fuerte ? 'font-bold text-[#1c1c1e]' : 'font-medium text-[#1c1c1e]'}`}>{valor}</span>
   </div>
 );
 
@@ -233,14 +233,14 @@ export const FichaCitaBanos: React.FC<{
             onClick={() => setEligiendoFoto(true)}
             title={foto ? 'Cambiar la foto' : 'Ponerle foto'}
             aria-label={foto ? 'Cambiar la foto' : 'Ponerle foto'}
-            className="absolute right-0 bottom-0 w-9 h-9 rounded-full bg-[#0e1c2e] text-white border-[3px] border-white flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+            className="absolute right-0 bottom-0 w-9 h-9 rounded-full bg-[#1c1c1e] text-white border-[3px] border-white flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
           >
             <span className="material-symbols-outlined text-lg">photo_camera</span>
           </button>
         </div>
         <div className="flex flex-wrap justify-center gap-1.5">
           <span
-            className="px-3 h-7 rounded-full text-xs font-bold text-[#0e1c2e] flex items-center"
+            className="px-3 h-7 rounded-full text-xs font-bold text-[#1c1c1e] flex items-center"
             style={{ backgroundColor: cancelada ? '#ffd9e0' : COLOR_ESTADO_BANOS[estado] }}
           >
             {ETIQUETA_ESTADO_BANOS[estado]}
@@ -268,7 +268,7 @@ export const FichaCitaBanos: React.FC<{
             {extras.map((x) => (
               <Fila key={x.nombre} nombre={`+ ${x.nombre}`} valor={formatCOP(x.valor)} />
             ))}
-            <Fila nombre="Total" valor={<span className="text-[#006a61]">{formatCOP(total)}</span>} fuerte />
+            <Fila nombre="Total" valor={<span className="text-[#2f7d7d]">{formatCOP(total)}</span>} fuerte />
           </>
         )}
         {precio <= 0 && extras.length === 0 && <Fila nombre="Precio" valor={<span className="text-[#93000a]">Sin precio</span>} />}
@@ -276,13 +276,13 @@ export const FichaCitaBanos: React.FC<{
       </div>
 
       {!cancelada && faltaRaza(raza) && (
-        <div className="anim-subir rounded-3xl bg-[#f0f3ff] p-4 flex items-center gap-3">
+        <div className="anim-subir rounded-3xl bg-[#f2f3f8] p-4 flex items-center gap-3">
           <span className="material-symbols-outlined">category</span>
           <div className="flex-1">
             <p className="text-sm font-bold">Falta la raza</p>
             <p className="text-xs text-gray-600">Pónsela una vez y queda guardada: así se sabe cuánto dura el baño.</p>
           </div>
-          <button type="button" className="h-9 px-3.5 rounded-full bg-white border border-[#e6e9f0] text-[13px] font-semibold cursor-pointer hover:bg-[#eef1f7]" onClick={() => setEligiendoRaza(true)}>
+          <button type="button" className="h-9 px-3.5 rounded-full bg-white border border-[#ecedf2] text-[13px] font-semibold cursor-pointer hover:bg-[#e8e9ef]" onClick={() => setEligiendoRaza(true)}>
             Ponerle raza
           </button>
         </div>
@@ -332,7 +332,7 @@ export const FichaCitaBanos: React.FC<{
           </div>
         ) : panel === 'web' ? (
           <div className="rounded-3xl bg-[#fff4cc] p-4 flex flex-col gap-3">
-            <p className="font-bold text-[#0e1c2e]">Confirmar cita web</p>
+            <p className="font-bold text-[#1c1c1e]">Confirmar cita web</p>
             <p className="text-xs text-[#5c4300]">Revisa la hora y lo que pidió. Al confirmar queda como una cita normal.</p>
             <div>
               <label className={etiqueta} htmlFor="precio-web">
@@ -383,14 +383,14 @@ export const FichaCitaBanos: React.FC<{
                 type="button"
                 disabled={ocupado}
                 onClick={() => ponerEstado('cancelled', motivo)}
-                className="h-11 rounded-full bg-[#ba1a1a] text-white text-sm font-semibold hover:bg-[#93000a] cursor-pointer disabled:opacity-50"
+                className="h-11 rounded-full bg-[#d9534f] text-white text-sm font-semibold hover:bg-[#93000a] cursor-pointer disabled:opacity-50"
               >
                 {ocupado ? 'Cancelando…' : 'Cancelar baño'}
               </button>
             </div>
           </div>
         ) : panel === 'editar' ? (
-          <div className="rounded-3xl border border-[#eef0f5] p-4 flex flex-col gap-3">
+          <div className="rounded-3xl border border-[#e8e9ef] p-4 flex flex-col gap-3">
             <p className="font-bold">Editar cita</p>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -419,7 +419,7 @@ export const FichaCitaBanos: React.FC<{
             <EditorAdicionales lista={form.extras} onCambiar={(l) => setForm({ ...form, extras: l })} />
             {(Number(form.precio) > 0 || totalAdicionales(form.extras) > 0) && (
               <p className="text-sm font-bold">
-                Total: <span className="text-[#006a61]">{formatCOP((Number(form.precio) || 0) + totalAdicionales(form.extras))}</span>
+                Total: <span className="text-[#2f7d7d]">{formatCOP((Number(form.precio) || 0) + totalAdicionales(form.extras))}</span>
               </p>
             )}
             {cruce && (
@@ -453,7 +453,7 @@ export const FichaCitaBanos: React.FC<{
               onCambiar={(i) => ESTADOS[i] !== estado && !ocupado && ponerEstado(ESTADOS[i])}
             />
             {deshacer && (
-              <div className="anim-subir rounded-full bg-[#0e1c2e] text-white pl-4 pr-1.5 h-11 flex items-center justify-between gap-3">
+              <div className="anim-subir rounded-full bg-[#1c1c1e] text-white pl-4 pr-1.5 h-11 flex items-center justify-between gap-3">
                 <span className="text-sm">{deshacer.texto}</span>
                 <button
                   type="button"
@@ -495,7 +495,7 @@ export const FichaCitaBanos: React.FC<{
             )}
             <button
               type="button"
-              className="h-11 rounded-full border-[1.5px] border-[#0e1c2e] text-sm font-semibold text-[#0e1c2e] hover:bg-[#ffd9e0]/50 cursor-pointer flex items-center justify-center gap-2"
+              className="h-11 rounded-full border-[1.5px] border-[#1c1c1e] text-sm font-semibold text-[#1c1c1e] hover:bg-[#ffd9e0]/50 cursor-pointer flex items-center justify-center gap-2"
               onClick={async () => {
                 if (estado === 'done') {
                   const ok = await confirmar('Este baño ya está como Listo. Si lo cancelas deja de contar en el cuadre.', {
@@ -527,7 +527,7 @@ export const FichaCitaBanos: React.FC<{
           <p className="text-sm mt-1">{r.notasMascota}</p>
         </div>
       )}
-      <div className="rounded-3xl border border-[#eef0f5] p-4 flex flex-col gap-2">
+      <div className="rounded-3xl border border-[#e8e9ef] p-4 flex flex-col gap-2">
         <p className="text-sm font-bold flex items-center gap-2">
           <span className="material-symbols-outlined text-lg">edit_note</span>
           Nota de este baño
@@ -549,13 +549,13 @@ export const FichaCitaBanos: React.FC<{
             Guardar nota
           </button>
         )}
-        {mensajeNota && <p className="anim-subir text-xs font-semibold text-[#006a61]">{mensajeNota}</p>}
+        {mensajeNota && <p className="anim-subir text-xs font-semibold text-[#2f7d7d]">{mensajeNota}</p>}
         {notasAntes.length > 0 && (
           <div className="mt-1">
             <p className="text-xs font-semibold text-gray-500 mb-1">Notas de baños anteriores</p>
             <ul className="flex flex-col gap-1">
               {notasAntes.map((h) => (
-                <li key={h.id} className="text-[13px] text-[#0e1c2e]">
+                <li key={h.id} className="text-[13px] text-[#1c1c1e]">
                   <span className="text-gray-500">{textoFecha(partesDe(h.scheduled_at).fecha).replace(/ \d{4}$/, '')}:</span> {h.observations}
                 </li>
               ))}

@@ -14,14 +14,14 @@ import { confirmar } from '../../utils/dialogos';
 import { conPuntos, soloDigitos } from '../common/formulario';
 
 const tarjeta =
-  'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
+  'bg-white rounded-[32px]';
 const campo =
-  'w-full h-10 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] px-3 text-sm text-[#0e1c2e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4] transition-colors';
+  'w-full h-10 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-3 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
 const etiqueta = 'text-xs font-semibold text-gray-500 mb-1 block';
 const botonPrincipal =
-  'h-10 px-4 rounded-full bg-[#006a61] hover:bg-[#005049] text-white font-headline font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+  'h-10 px-4 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white font-headline font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
 const botonSuave =
-  'h-10 px-4 rounded-full bg-[#f0f3ff] hover:bg-[#e2e8fb] text-[#0e1c2e] font-headline font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors';
+  'h-10 px-4 rounded-full bg-[#f2f3f8] hover:bg-[#e2e8fb] text-[#1c1c1e] font-headline font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors';
 
 const aNumero = (t: string) => Math.max(0, parseInt(t.replace(/\D/g, '') || '0', 10));
 
@@ -32,18 +32,18 @@ const Fila: React.FC<{ texto: React.ReactNode; valor: React.ReactNode; fuerte?: 
   nota,
   tono,
 }) => (
-  <div className={`flex items-start justify-between gap-3 py-2 border-b border-[#eef1f6] last:border-0 ${tono || ''}`}>
+  <div className={`flex items-start justify-between gap-3 py-2 border-b border-[#e8e9ef] last:border-0 ${tono || ''}`}>
     <div className="min-w-0">
-      <span className={`text-sm ${fuerte ? 'font-bold text-[#0e1c2e]' : 'text-[#0e1c2e]/80'}`}>{texto}</span>
+      <span className={`text-sm ${fuerte ? 'font-bold text-[#1c1c1e]' : 'text-[#1c1c1e]/80'}`}>{texto}</span>
       {nota && <span className="block text-[11px] text-gray-500 leading-snug">{nota}</span>}
     </div>
-    <span className={`font-mono text-sm whitespace-nowrap ${fuerte ? 'font-black text-[#0e1c2e]' : 'font-semibold'}`}>{valor}</span>
+    <span className={`font-mono text-sm whitespace-nowrap ${fuerte ? 'font-black text-[#1c1c1e]' : 'font-semibold'}`}>{valor}</span>
   </div>
 );
 
 const Titulo: React.FC<{ icono: string; texto: string; extra?: React.ReactNode }> = ({ icono, texto, extra }) => (
   <div className="flex items-center justify-between gap-2 mb-3">
-    <h3 className="font-display font-bold text-base text-[#006a61] flex items-center gap-2">
+    <h3 className="font-display font-bold text-base text-[#1c1c1e] flex items-center gap-2">
       <span className="material-symbols-outlined text-xl">{icono}</span>
       {texto}
     </h3>
@@ -222,7 +222,7 @@ export const CuadreView: React.FC = () => {
   const banosDelDia = banos.banos.filter((b) => fechaLocal(b.fechaHora || '') === fecha);
   const dif = r.diferencia;
   const colorDif =
-    dif === null ? 'bg-[#f0f3ff] text-[#0e1c2e]' : dif === 0 ? 'bg-[#d8f5ef] text-[#00513f]' : dif > 0 ? 'bg-[#fff4cc] text-[#6b4e00]' : 'bg-[#ffe1e1] text-[#8a1010]';
+    dif === null ? 'bg-[#f2f3f8] text-[#1c1c1e]' : dif === 0 ? 'bg-[#d8f5ef] text-[#256565]' : dif > 0 ? 'bg-[#fff4cc] text-[#6b4e00]' : 'bg-[#ffe1e1] text-[#8a1010]';
 
   return (
     <div className="flex flex-col gap-5 pb-10">
@@ -261,7 +261,7 @@ export const CuadreView: React.FC = () => {
             </div>
           </div>
           {guardado && (
-            <span className="h-10 px-3 rounded-full bg-[#d8f5ef] text-[#00513f] text-xs font-bold flex items-center gap-1">
+            <span className="h-10 px-3 rounded-full bg-[#d8f5ef] text-[#256565] text-xs font-bold flex items-center gap-1">
               <span className="material-symbols-outlined text-base">task_alt</span>
               Guardado
             </span>
@@ -283,7 +283,7 @@ export const CuadreView: React.FC = () => {
         <div
           role="status"
           className={`rounded-2xl px-4 py-3 text-sm font-semibold flex items-center gap-2 ${
-            aviso.tipo === 'ok' ? 'bg-[#d8f5ef] text-[#00513f]' : 'bg-[#ffe1e1] text-[#8a1010]'
+            aviso.tipo === 'ok' ? 'bg-[#d8f5ef] text-[#256565]' : 'bg-[#ffe1e1] text-[#8a1010]'
           }`}
         >
           <span className="material-symbols-outlined text-lg">{aviso.tipo === 'ok' ? 'check_circle' : 'error'}</span>
@@ -301,7 +301,7 @@ export const CuadreView: React.FC = () => {
         </div>
       )}
       {!r.hayTurnos && (
-        <div className="rounded-2xl px-4 py-3 text-sm bg-[#f0f3ff] text-[#0e1c2e] flex items-center gap-2">
+        <div className="rounded-2xl px-4 py-3 text-sm bg-[#f2f3f8] text-[#1c1c1e] flex items-center gap-2">
           <span className="material-symbols-outlined text-lg">info</span>
           Este día no se abrió la caja: no hay efectivo contado para comparar.
         </div>
@@ -311,12 +311,12 @@ export const CuadreView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className={`${tarjeta} px-5 py-4`}>
           <p className="text-xs font-semibold text-gray-500">Restante o entrada</p>
-          <p className="font-display font-black text-2xl text-[#0e1c2e] mt-0.5">{formatCOP(r.restante)}</p>
+          <p className="font-display font-black text-2xl text-[#1c1c1e] mt-0.5">{formatCOP(r.restante)}</p>
           <p className="text-[11px] text-gray-500">Ventas + baños − gastos</p>
         </div>
         <div className={`${tarjeta} px-5 py-4`}>
           <p className="text-xs font-semibold text-gray-500">Lo que hay</p>
-          <p className="font-display font-black text-2xl text-[#0e1c2e] mt-0.5">{formatCOP(r.total)}</p>
+          <p className="font-display font-black text-2xl text-[#1c1c1e] mt-0.5">{formatCOP(r.total)}</p>
           <p className="text-[11px] text-gray-500">Efectivo + transferencias + datáfono + fiado</p>
         </div>
         <div className={`rounded-3xl px-5 py-4 ${colorDif}`}>
@@ -346,9 +346,9 @@ export const CuadreView: React.FC = () => {
                 : 'Lo que registró el sistema (falta contar al cerrar)'
             }
           />
-          <div className="flex items-center justify-between gap-3 py-2 border-b border-[#eef1f6]">
+          <div className="flex items-center justify-between gap-3 py-2 border-b border-[#e8e9ef]">
             <div>
-              <span className="text-sm text-[#0e1c2e]/80">Transferencias ({r.transferencias.operaciones})</span>
+              <span className="text-sm text-[#1c1c1e]/80">Transferencias ({r.transferencias.operaciones})</span>
               <span className="block text-[11px] text-gray-500">Sistema: {formatCOP(r.transferencias.sistema)} · corrígelo si llegaron transferencias de baños</span>
               {transfPendientes > 0 && (
                 <span className="block text-[11px] font-semibold text-[#8a5a00]">
@@ -364,9 +364,9 @@ export const CuadreView: React.FC = () => {
               className={`${campo.replace('w-full', 'w-32 shrink-0')} text-right font-mono`}
             />
           </div>
-          <div className="flex items-center justify-between gap-3 py-2 border-b border-[#eef1f6]">
+          <div className="flex items-center justify-between gap-3 py-2 border-b border-[#e8e9ef]">
             <div>
-              <span className="text-sm text-[#0e1c2e]/80">Datáfono ({r.datafono.operaciones})</span>
+              <span className="text-sm text-[#1c1c1e]/80">Datáfono ({r.datafono.operaciones})</span>
               <span className="block text-[11px] text-gray-500">Sistema: {formatCOP(r.datafono.sistema)}</span>
             </div>
             <input
@@ -445,7 +445,7 @@ export const CuadreView: React.FC = () => {
             {banos.porDia && (
               <button
                 type="button"
-                className="mt-2 text-xs font-semibold text-[#006a61] underline cursor-pointer"
+                className="mt-2 text-xs font-semibold text-[#2f7d7d] underline cursor-pointer"
                 onClick={() => {
                   if (usarManual) {
                     setPreferencia('vivo');
@@ -496,7 +496,7 @@ export const CuadreView: React.FC = () => {
           </form>
           {gastosDia.length === 0 && <p className="text-sm text-gray-500">Sin gastos este día.</p>}
           {gastosDia.map((g) => (
-            <div key={g.id} className="flex items-center justify-between gap-2 py-2 border-b border-[#eef1f6] last:border-0">
+            <div key={g.id} className="flex items-center justify-between gap-2 py-2 border-b border-[#e8e9ef] last:border-0">
               <span className="text-sm">{g.detalle}</span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-sm font-semibold">{formatCOP(g.valor)}</span>
@@ -564,7 +564,7 @@ export const CuadreView: React.FC = () => {
           </form>
           {proveedoresDia.length === 0 && <p className="text-sm text-gray-500">Sin pagos a proveedores este día.</p>}
           {proveedoresDia.map((p) => (
-            <div key={p.id} className="flex items-center justify-between gap-2 py-2 border-b border-[#eef1f6] last:border-0">
+            <div key={p.id} className="flex items-center justify-between gap-2 py-2 border-b border-[#e8e9ef] last:border-0">
               <div className="min-w-0">
                 <span className="text-sm block">{p.proveedor}</span>
                 <span className="text-[11px] text-gray-500">

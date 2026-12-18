@@ -134,12 +134,12 @@ export const NuevoCliente: React.FC<{
           </Titulo>
           <div className="flex flex-col gap-2">
             {mascotas.map((m, i) => (
-              <div key={i} className="anim-subir rounded-2xl bg-[#f5f7fb] p-3 grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-2 relative">
+              <div key={i} className="anim-subir rounded-2xl bg-[#f5f6fa] p-3 grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-2 relative">
                 <input aria-label={`Nombre de la mascota ${i + 1}`} value={m.nombre} onChange={(e) => cambiar(i, { nombre: e.target.value })} placeholder="Nombre: Toby, Luna…" className={`${campo} bg-white`} data-scanner-ignore="true" />
                 <Segmentos etiquetaAria="Especie" opciones={['Perro', 'Gato']} elegida={m.especie === 'gato' ? 1 : 0} onCambiar={(k) => cambiar(i, { especie: k ? 'gato' : 'perro' })} />
                 <input aria-label={`Raza de la mascota ${i + 1}`} value={m.raza} onChange={(e) => cambiar(i, { raza: e.target.value })} placeholder="Raza (opcional)" className={`${campo} bg-white sm:col-span-2`} data-scanner-ignore="true" />
                 {mascotas.length > 1 && (
-                  <button type="button" title="Quitar esta mascota" onClick={() => setMascotas(mascotas.filter((_, k) => k !== i))} className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-white border border-[#e6e9f0] text-[#ba1a1a] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer">
+                  <button type="button" title="Quitar esta mascota" onClick={() => setMascotas(mascotas.filter((_, k) => k !== i))} className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-white border border-[#ecedf2] text-[#d9534f] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer">
                     <span className="material-symbols-outlined text-base">close</span>
                   </button>
                 )}

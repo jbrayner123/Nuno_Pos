@@ -7,15 +7,15 @@ import { formatCOP } from '../../utils/formatters';
 import { confirmar } from '../../utils/dialogos';
 
 const card =
-  'bg-white rounded-3xl border border-[#e6e9f0] shadow-[0_1px_2px_rgba(14,28,46,0.04),0_10px_28px_-16px_rgba(14,28,46,0.18)]';
+  'bg-white rounded-[32px]';
 const field =
-  'w-full h-11 rounded-2xl bg-[#f5f7fb] border border-[#e6e9f0] px-4 text-sm text-[#0e1c2e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4] transition-colors';
+  'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
 const titulo = (icono: string, texto: string) => (
   <div className="flex items-center gap-2.5">
-    <span className="w-9 h-9 rounded-2xl bg-[#cddbf4]/60 text-[#0e1c2e] flex items-center justify-center">
+    <span className="w-9 h-9 rounded-2xl bg-[#dcdaf2]/60 text-[#1c1c1e] flex items-center justify-center">
       <span className="material-symbols-outlined text-lg">{icono}</span>
     </span>
-    <h3 className="font-display font-bold text-base text-[#0e1c2e]">{texto}</h3>
+    <h3 className="font-display font-bold text-base text-[#1c1c1e]">{texto}</h3>
   </div>
 );
 
@@ -35,7 +35,7 @@ export const AjustesCuadre: React.FC = () => {
       <section className={`${card} p-5 flex flex-col gap-4`}>
         {titulo('account_balance_wallet', 'Base de la caja')}
         <p className="text-sm text-gray-500 leading-relaxed">
-          Con cuánto se abre la caja cada día. Ahora es <strong className="text-[#0e1c2e]">{formatCOP(base)}</strong>.
+          Con cuánto se abre la caja cada día. Ahora es <strong className="text-[#1c1c1e]">{formatCOP(base)}</strong>.
         </p>
         <form
           onSubmit={(e) => {
@@ -55,7 +55,7 @@ export const AjustesCuadre: React.FC = () => {
             aria-label="Nueva base de la caja"
             className={`${field} flex-1`}
           />
-          <button type="submit" className="px-4 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-semibold cursor-pointer shrink-0">
+          <button type="submit" className="px-4 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white text-sm font-semibold cursor-pointer shrink-0">
             Guardar
           </button>
         </form>
@@ -110,7 +110,7 @@ const FilaCuenta: React.FC<{
   return (
     <div
       className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm ${
-        usuario ? 'bg-[#d8f5ef] text-[#00513f]' : 'bg-[#f5f7fb] text-gray-600'
+        usuario ? 'bg-[#d8f5ef] text-[#256565]' : 'bg-[#f5f6fa] text-gray-600'
       }`}
     >
       <span className="flex items-start gap-2 min-w-0">
@@ -161,8 +161,8 @@ const ConectarCuenta: React.FC<{ alCambiar: () => void }> = ({ alCambiar }) => {
   };
 
   return (
-    <form onSubmit={conectar} className="flex flex-col gap-2 rounded-2xl border border-[#eef0f5] p-3.5">
-      <p className="text-sm font-bold text-[#0e1c2e]">Conectar una cuenta</p>
+    <form onSubmit={conectar} className="flex flex-col gap-2 rounded-2xl border border-[#e8e9ef] p-3.5">
+      <p className="text-sm font-bold text-[#1c1c1e]">Conectar una cuenta</p>
       <p className="text-xs text-gray-500 leading-relaxed -mt-1">
         Escribe cualquier cuenta de Nuno-Baños: la app sabe sola si es de administradora o normal y la pone donde va.
       </p>
@@ -188,12 +188,12 @@ const ConectarCuenta: React.FC<{ alCambiar: () => void }> = ({ alCambiar }) => {
       <button
         type="submit"
         disabled={probando}
-        className="h-11 rounded-full bg-[#006a61] hover:bg-[#005049] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+        className="h-11 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
       >
         {probando ? 'Probando…' : 'Conectar'}
       </button>
       {mensaje && (
-        <p role="status" className={`text-sm font-semibold ${mensaje.ok ? 'text-[#00513f]' : 'text-[#8a1010]'}`}>
+        <p role="status" className={`text-sm font-semibold ${mensaje.ok ? 'text-[#256565]' : 'text-[#8a1010]'}`}>
           {mensaje.texto}
         </p>
       )}

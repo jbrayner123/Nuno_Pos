@@ -108,7 +108,7 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onWheel={(e) => setZoom((z) => Math.min(4, Math.max(1, z - e.deltaY * 0.0015)))}
-        className="relative rounded-full overflow-hidden bg-[#f5f7fb] cursor-grab active:cursor-grabbing touch-none select-none shadow-[0_0_0_4px_#fff,0_0_0_6px_#86f2e4,0_18px_40px_-18px_rgba(14,28,46,0.45)]"
+        className="relative rounded-full overflow-hidden bg-[#f5f6fa] cursor-grab active:cursor-grabbing touch-none select-none shadow-[0_0_0_4px_#fff,0_0_0_6px_#a6dcd4,0_18px_40px_-18px_rgba(14,28,46,0.45)]"
         style={{ width: FRAME, height: FRAME }}
       >
         {img && (
@@ -131,7 +131,7 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
           step={0.01}
           value={zoom}
           onChange={(e) => setZoom(Number(e.target.value))}
-          className="flex-1 accent-[#006a61] cursor-pointer"
+          className="flex-1 accent-[#1c1c1e] cursor-pointer"
           aria-label="Acercar o alejar"
         />
         <span className="material-symbols-outlined text-gray-400 text-lg">zoom_in</span>
@@ -142,7 +142,7 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
             disabled={!img}
             title="Girar la foto"
             aria-label="Girar la foto"
-            className="ml-1 w-9 h-9 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] text-[#0e1c2e] flex items-center justify-center cursor-pointer disabled:opacity-40"
+            className="ml-1 w-9 h-9 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] text-[#1c1c1e] flex items-center justify-center cursor-pointer disabled:opacity-40"
           >
             <span className="material-symbols-outlined text-lg">rotate_right</span>
           </button>
@@ -150,14 +150,14 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
       </div>
 
       {error && (
-        <p className="w-full rounded-2xl bg-[#ffdad6] text-[#ba1a1a] px-4 py-2 text-xs font-semibold text-center">{error}</p>
+        <p className="w-full rounded-2xl bg-[#ffdad6] text-[#d9534f] px-4 py-2 text-xs font-semibold text-center">{error}</p>
       )}
 
       <div className="w-full grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={onCancel}
-          className="py-3 rounded-full bg-[#f5f7fb] hover:bg-[#eef0f5] text-[#0e1c2e] font-semibold cursor-pointer"
+          className="py-3 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] text-[#1c1c1e] font-semibold cursor-pointer"
         >
           Cancelar
         </button>
@@ -165,7 +165,7 @@ export const AvatarCropper: React.FC<AvatarCropperProps> = ({ src, onCancel, onS
           type="button"
           onClick={handleSave}
           disabled={!img}
-          className="py-3 rounded-full bg-[#006a61] hover:bg-[#005049] disabled:bg-gray-300 text-white font-semibold cursor-pointer"
+          className="py-3 rounded-full bg-[#1c1c1e] hover:bg-[#3a3a3e] disabled:bg-gray-300 text-white font-semibold cursor-pointer"
         >
           {textoGuardar}
         </button>

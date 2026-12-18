@@ -40,13 +40,13 @@ export const Buscador: React.FC<{
   }, []);
 
   const lista = productos.filter((p) => p.activo && (categoria === 'all' || p.categoria_id === categoria) && coincide(p, texto));
-  const colorDe = (p: Producto) => p.color_etiqueta || categorias.find((c) => c.id === p.categoria_id)?.color_etiqueta || '#fbcfe8';
+  const colorDe = (p: Producto) => p.color_etiqueta || categorias.find((c) => c.id === p.categoria_id)?.color_etiqueta || '#fadadd';
 
   return (
-    <div ref={caja} className="relative z-30 shrink-0 bg-white rounded-[26px] shadow-sm p-3">
+    <div ref={caja} className="relative z-30 shrink-0">
       <div className="flex flex-wrap gap-2.5 items-stretch">
         <div className="relative flex-1 min-w-[180px]">
-          <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xl pointer-events-none">search</span>
+          <span className="material-symbols-outlined absolute left-5 top-1/2 -translate-y-1/2 text-[#6e6e76] text-[22px] pointer-events-none">search</span>
           <input
             id="pos-buscar"
             value={texto}
@@ -65,7 +65,7 @@ export const Buscador: React.FC<{
             placeholder="Busca o escanea un producto…"
             title="Buscar (F10)"
             aria-label="Buscar producto"
-            className="w-full h-11 pl-11 pr-10 rounded-full bg-[#f5f7fb] border border-[#e6e9f0] text-sm text-[#0e1c2e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#86f2e4]"
+            className="w-full h-14 pl-12 pr-12 rounded-full bg-white border-[1.6px] border-transparent text-[15px] text-[#1c1c1e] placeholder:text-[#a0a0a8] focus:outline-none focus:border-[#489898]"
           />
           {!texto && onAtajos && (
             <button
@@ -73,7 +73,7 @@ export const Buscador: React.FC<{
               onClick={onAtajos}
               title="Atajos de teclado (F1)"
               aria-label="Ver los atajos de teclado"
-              className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full hover:bg-[#e6e9f0] text-gray-400 hover:text-[#0e1c2e] flex items-center justify-center cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full hover:bg-[#ecedf2] text-gray-400 hover:text-[#1c1c1e] flex items-center justify-center cursor-pointer"
             >
               <span className="material-symbols-outlined text-lg">keyboard</span>
             </button>
@@ -83,7 +83,7 @@ export const Buscador: React.FC<{
               type="button"
               onClick={() => onTexto('')}
               title="Borrar búsqueda"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full hover:bg-[#e6e9f0] text-gray-500 flex items-center justify-center cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full hover:bg-[#ecedf2] text-gray-500 flex items-center justify-center cursor-pointer"
             >
               <span className="material-symbols-outlined text-base">close</span>
             </button>
@@ -95,7 +95,8 @@ export const Buscador: React.FC<{
             setCategoria(v);
             setAbierto(true);
           }}
-          className="w-44 xl:w-52"
+          className="w-48 xl:w-60"
+          size="lg"
           icon="pets"
           options={[{ value: 'all', label: 'Todas las categorías' }, ...categorias.map((c) => ({ value: c.id, label: c.nombre }))]}
         />
@@ -103,7 +104,7 @@ export const Buscador: React.FC<{
           type="button"
           onClick={onProductoComun}
           title="Vender algo que no está en el inventario (Ctrl + P)"
-          className="h-11 px-4 rounded-full bg-[#f8db42] hover:bg-[#f0d12c] text-[#0e1c2e] text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+          className="h-14 px-6 rounded-full bg-[#f6d066] hover:bg-[#f2c544] text-[#1c1c1e] text-[15px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
         >
           <span className="material-symbols-outlined text-lg">post_add</span>
           Producto común
@@ -114,7 +115,7 @@ export const Buscador: React.FC<{
             onClick={onMostrarRapidos}
             title="Mostrar lo que más se vende"
             aria-label="Mostrar lo que más se vende"
-            className="h-11 px-4 rounded-full bg-[#e6faf7] hover:bg-[#cdf5ef] text-[#00201d] text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+            className="h-14 px-5 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] text-[#1c1c1e] text-[15px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
           >
             <span className="material-symbols-outlined text-lg">right_panel_open</span>
             Lo más vendido
@@ -123,11 +124,11 @@ export const Buscador: React.FC<{
       </div>
 
       {abierto && (texto.trim() !== '' || categoria !== 'all') && (
-        <div className="anim-subir absolute left-0 right-0 top-full mt-2 bg-white rounded-3xl border border-[#e6e9f0] shadow-xl p-2 max-h-[min(440px,60vh)] overflow-y-auto">
+        <div className="anim-subir absolute left-0 right-0 top-full mt-2 bg-white rounded-3xl border border-[#ecedf2] shadow-xl p-2 max-h-[min(440px,60vh)] overflow-y-auto">
           {lista.length === 0 ? (
             <div className="py-8 flex flex-col items-center gap-1 text-center">
               <span className="material-symbols-outlined text-3xl text-gray-300">search_off</span>
-              <span className="text-sm font-semibold text-[#0e1c2e]">No encontramos ese producto</span>
+              <span className="text-sm font-semibold text-[#1c1c1e]">No encontramos ese producto</span>
               <span className="text-xs text-gray-500">Prueba con otro nombre o código</span>
             </div>
           ) : (
@@ -146,14 +147,14 @@ export const Buscador: React.FC<{
                     document.getElementById('pos-buscar')?.focus();
                   }}
                   title={agotado ? 'Agotado' : cajaAbierta ? 'Agregar al ticket' : 'Primero abre la caja'}
-                  className="w-full text-left px-3 py-2.5 rounded-2xl flex items-center gap-3 cursor-pointer transition-colors hover:bg-[#f5f7fb] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full text-left px-3 py-2.5 rounded-2xl flex items-center gap-3 cursor-pointer transition-colors hover:bg-[#f5f6fa] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: colorDe(p) }} />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-semibold text-[#0e1c2e] truncate">{p.nombre}</span>
+                    <span className="block text-sm font-semibold text-[#1c1c1e] truncate">{p.nombre}</span>
                     <span className="block text-[11px] text-gray-500 truncate">
                       {categorias.find((c) => c.id === p.categoria_id)?.nombre ?? 'Sin tipo'} · {p.unidad_medida}
-                      {ya > 0 && <span className="text-[#006a61] font-semibold"> · {ya} en el ticket</span>}
+                      {ya > 0 && <span className="text-[#2f7d7d] font-semibold"> · {ya} en el ticket</span>}
                     </span>
                   </span>
                   <span
@@ -163,8 +164,8 @@ export const Buscador: React.FC<{
                   >
                     {agotado ? 'Agotado' : `Quedan ${p.stock_actual}`}
                   </span>
-                  <span className="shrink-0 w-24 text-right font-bold text-sm text-[#0e1c2e]">{formatCOP(p.precio_venta)}</span>
-                  <span className="material-symbols-outlined shrink-0 w-9 h-9 rounded-full bg-[#86f2e4] text-[#00201d] flex items-center justify-center text-lg">
+                  <span className="shrink-0 w-24 text-right font-bold text-sm text-[#1c1c1e]">{formatCOP(p.precio_venta)}</span>
+                  <span className="material-symbols-outlined shrink-0 w-9 h-9 rounded-full bg-[#a6dcd4] text-[#1c1c1e] flex items-center justify-center text-lg">
                     add_shopping_cart
                   </span>
                 </button>

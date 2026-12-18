@@ -19,13 +19,13 @@ const CampoDescuento: React.FC<{ base: number; valor: number; onCambiar: (monto:
   }, [valor, base, modo]);
   return (
     <div className="flex items-center gap-1.5">
-      <div className="flex p-0.5 rounded-full bg-white border border-[#e6e9f0] shrink-0">
+      <div className="flex p-0.5 rounded-full bg-white border border-[#ecedf2] shrink-0">
         {(['%', '$'] as const).map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => setModo(m)}
-            className={`w-8 h-8 rounded-full text-xs font-bold cursor-pointer transition-colors ${modo === m ? 'bg-[#765469] text-white' : 'text-gray-500 hover:text-[#765469]'}`}
+            className={`w-8 h-8 rounded-full text-xs font-bold cursor-pointer transition-colors ${modo === m ? 'bg-[#1c1c1e] text-white' : 'text-gray-500 hover:text-[#1c1c1e]'}`}
           >
             {m}
           </button>
@@ -43,7 +43,7 @@ const CampoDescuento: React.FC<{ base: number; valor: number; onCambiar: (monto:
               onCambiar(Math.round((base * n) / 100));
             }}
             placeholder="Ej: 10"
-            className="w-full h-9 rounded-full bg-white border border-[#e6e9f0] pl-3 pr-8 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#fbcfe8]"
+            className="w-full h-9 rounded-full bg-white border border-[#ecedf2] pl-3 pr-8 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#fadadd]"
           />
         ) : (
           <input
@@ -52,7 +52,7 @@ const CampoDescuento: React.FC<{ base: number; valor: number; onCambiar: (monto:
             data-scanner-ignore="true"
             onChange={(e) => onCambiar(Math.min(base, Number(soloDigitos(e.target.value)) || 0))}
             placeholder="Ej: 5.000"
-            className="w-full h-9 rounded-full bg-white border border-[#e6e9f0] pl-3 pr-8 text-xs font-semibold font-mono focus:outline-none focus:ring-2 focus:ring-[#fbcfe8]"
+            className="w-full h-9 rounded-full bg-white border border-[#ecedf2] pl-3 pr-8 text-xs font-semibold font-mono focus:outline-none focus:ring-2 focus:ring-[#fadadd]"
           />
         )}
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-400 pointer-events-none">{modo}</span>
@@ -67,7 +67,7 @@ const Chip: React.FC<{ activo: boolean; onClick: () => void; children: React.Rea
     disabled={disabled}
     onClick={onClick}
     className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-40 ${
-      activo ? 'bg-[#765469] text-white' : 'bg-[#fbcfe8]/40 text-[#765469] hover:bg-[#fbcfe8]'
+      activo ? 'bg-[#1c1c1e] text-white' : 'bg-[#e8e9ef] text-[#1c1c1e] hover:bg-[#fadadd]'
     }`}
   >
     {children}
@@ -78,61 +78,55 @@ const Linea: React.FC<{ l: LineaTicket; c: Cuentas; editando: boolean; onEditar:
   const comun = esComun(l.producto);
   const desc = descuentoLinea(l);
   return (
-    <div className="anim-subir bg-white rounded-2xl border border-[#eef0f5] p-2.5 flex flex-col gap-2">
-      <div className="flex items-center gap-2.5">
-        <div className={`w-10 h-10 rounded-full shrink-0 overflow-hidden flex items-center justify-center ${comun ? 'bg-[#f8db42]' : 'bg-[#86f2e4]/40 text-[#006a61]'}`}>
+    <div className="anim-subir bg-[#f5f6fa] rounded-[28px] p-2.5 pr-3 flex flex-col gap-2">
+      <div className="flex items-center gap-3 flex-wrap xl:flex-nowrap">
+        <div className={`w-[52px] h-[52px] rounded-2xl shrink-0 overflow-hidden flex items-center justify-center ${comun ? 'bg-[#f6d066]' : 'bg-white text-[#2f7d7d]'}`}>
           {l.producto.imagen_url ? (
-            <img src={l.producto.imagen_url} alt="" className="w-full h-full object-cover" />
+            <img src={l.producto.imagen_url} alt="" className="w-full h-full object-contain" />
           ) : (
-            <span className="material-symbols-outlined text-lg">{comun ? 'local_offer' : 'pets'}</span>
+            <span className="material-symbols-outlined text-xl">{comun ? 'local_offer' : 'pets'}</span>
           )}
         </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-semibold text-[#0e1c2e] leading-tight truncate">{l.producto.nombre}</p>
-          <p className="text-[11px] text-gray-500">
-            {comun ? 'Producto común' : `${l.producto.unidad_medida} · quedan ${l.producto.stock_actual}`}
-          </p>
+        <div className="flex-1 min-w-[120px]">
+          <p className="text-[15px] font-semibold text-[#1c1c1e] leading-tight truncate">{l.producto.nombre}</p>
+          <p className="text-xs text-[#6e6e76] mt-0.5">{comun ? 'Producto común' : `${l.producto.unidad_medida} · quedan ${l.producto.stock_actual}`}</p>
         </div>
-        <div className="text-right shrink-0">
-          {desc > 0 && <p className="text-[10px] text-gray-400 line-through font-mono">{formatCOP(brutoLinea(l))}</p>}
-          <p className="text-[13px] font-bold font-mono text-[#0e1c2e]">{formatCOP(brutoLinea(l) - desc)}</p>
-        </div>
-        <button type="button" onClick={() => c.quitar(l.producto.id)} title="Quitar del ticket" className="w-8 h-8 rounded-full text-[#ba1a1a] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer shrink-0">
-          <span className="material-symbols-outlined text-lg">delete</span>
-        </button>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center rounded-full bg-[#f5f7fb] border border-[#e6e9f0]">
-          <button type="button" aria-label="Uno menos" onClick={() => c.sumar(l.producto.id, -1)} className="w-8 h-8 rounded-full hover:bg-[#ffdad6] font-bold cursor-pointer">
+        <div className="flex items-center rounded-full bg-white p-1 shrink-0">
+          <button type="button" aria-label="Uno menos" onClick={() => c.sumar(l.producto.id, -1)} className="w-8 h-8 rounded-full bg-[#f5f6fa] hover:bg-[#ffdad6] font-bold cursor-pointer">
             −
           </button>
-          <span className="w-7 text-center text-sm font-bold font-mono">{l.cantidad}</span>
+          <span className="w-9 text-center text-[15px] font-bold font-mono">{l.cantidad}</span>
           <button
             type="button"
             aria-label="Uno más"
             onClick={() => c.sumar(l.producto.id, 1)}
             disabled={!comun && l.cantidad >= l.producto.stock_actual}
-            className="w-8 h-8 rounded-full hover:bg-[#86f2e4] font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+            className="w-8 h-8 rounded-full bg-[#f5f6fa] hover:bg-[#a6dcd4] font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
           >
             +
           </button>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onEditar}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-              desc > 0 ? 'bg-[#fbcfe8] text-[#765469]' : 'bg-[#f5f7fb] text-gray-500 hover:bg-[#fbcfe8]/60 hover:text-[#765469]'
-            }`}
-          >
-            <span className="material-symbols-outlined text-sm">sell</span>
-            {desc > 0 ? `-${formatCOP(desc)}` : 'Descuento'}
-          </button>
-          <span className="text-[11px] font-mono text-gray-500">{formatCOP(l.producto.precio_venta)} c/u</span>
+        <button
+          type="button"
+          onClick={onEditar}
+          className={`h-9 rounded-full px-3 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+            desc > 0 ? 'bg-[#fadadd] text-[#7a3b46]' : 'bg-white text-[#1c1c1e] hover:bg-[#fadadd]'
+          }`}
+        >
+          <span className="material-symbols-outlined text-base">sell</span>
+          {desc > 0 ? `-${formatCOP(desc)}` : 'Descuento'}
+        </button>
+        <div className="text-right shrink-0 min-w-[92px]">
+          {desc > 0 && <p className="text-[10px] text-gray-400 line-through font-mono">{formatCOP(brutoLinea(l))}</p>}
+          <p className="text-base font-bold font-mono text-[#1c1c1e] leading-tight">{formatCOP(brutoLinea(l) - desc)}</p>
+          <p className="text-[11px] font-mono text-[#6e6e76]">{formatCOP(l.producto.precio_venta)} c/u</p>
         </div>
+        <button type="button" onClick={() => c.quitar(l.producto.id)} title="Quitar del ticket" className="w-8 h-8 rounded-full text-[#a0a0a8] hover:text-[#d9534f] hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer shrink-0">
+          <span className="material-symbols-outlined text-lg">delete</span>
+        </button>
       </div>
       {editando && (
-        <div className="anim-subir rounded-2xl bg-[#fbcfe8]/25 p-2.5 flex flex-col gap-2">
+        <div className="anim-subir rounded-[22px] bg-white p-2.5 flex flex-col gap-2">
           <div className="flex flex-wrap gap-1.5">
             {[5, 10, 15, 20].map((p) => {
               const v = Math.round((brutoLinea(l) * p) / 100);
@@ -202,10 +196,10 @@ export const Ticket: React.FC<{
   };
 
   return (
-    <section className="h-full min-h-0 bg-white rounded-[26px] shadow-sm flex flex-col overflow-hidden">
+    <section className="h-full min-h-0 bg-white rounded-[32px] flex flex-col overflow-hidden">
       {/* Tickets en espera */}
-      <div className="shrink-0 bg-[#f0f3ff] p-2.5 flex items-center gap-1.5">
-        <button type="button" onClick={c.anterior} disabled={c.indice <= 0} title="Ticket anterior (flecha izquierda)" className="w-8 h-8 rounded-full bg-white hover:bg-[#86f2e4] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0">
+      <div className="shrink-0 px-4 pt-4 pb-1 flex items-center gap-2">
+        <button type="button" onClick={c.anterior} disabled={c.indice <= 0} title="Ticket anterior (flecha izquierda)" className="w-9 h-9 rounded-full bg-[#f5f6fa] hover:bg-[#a6dcd4] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0">
           <span className="material-symbols-outlined text-lg">chevron_left</span>
         </button>
         <div ref={pestanas} className="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -220,16 +214,16 @@ export const Ticket: React.FC<{
                 type="button"
                 onClick={() => c.setActiva(k.id)}
                 title={n > 0 ? `Caja ${k.numero}: ${articulos(n)}` : `Caja ${k.numero}`}
-                className={`h-8 px-3 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors ${cuentas.length <= 3 ? 'flex-1 min-w-0 justify-center' : 'shrink-0'} ${
-                  activa ? 'bg-[#0e1c2e] text-white' : n > 0 ? 'bg-[#fef08a] text-[#713f12] hover:bg-[#fde047]' : 'bg-white text-[#0e1c2e] hover:bg-[#eef1f7]'
+                className={`h-11 pl-4 pr-1.5 rounded-full text-[15px] font-semibold flex items-center gap-2 cursor-pointer transition-colors shrink-0 ${
+                  activa ? 'bg-[#1c1c1e] text-white' : n > 0 ? 'bg-[#f6d066] text-[#1c1c1e] hover:bg-[#f2c544]' : 'bg-[#e8e9ef] text-[#1c1c1e] hover:bg-[#dfe0e8]'
                 }`}
               >
-                <span className="material-symbols-outlined text-sm">{n > 0 && !activa ? 'pause_circle' : 'point_of_sale'}</span>
+                <span className="material-symbols-outlined text-lg">{n > 0 && !activa ? 'pause_circle' : 'point_of_sale'}</span>
                 <span className="truncate">
                   Caja {k.numero}
                   {cli ? ` · ${cli.nombre_completo.split(' ')[0]}` : ''}
                 </span>
-                {n > 0 && <span className="font-mono">({n})</span>}
+                <span className={`min-w-8 h-8 px-2 rounded-full flex items-center justify-center font-mono text-sm font-bold ${activa ? 'bg-white text-[#1c1c1e]' : 'bg-white/80'}`}>{n}</span>
                 {cuentas.length > 1 && (
                   <span
                     role="button"
@@ -238,7 +232,7 @@ export const Ticket: React.FC<{
                       e.stopPropagation();
                       void cerrarCuenta(k.id);
                     }}
-                    className={`material-symbols-outlined text-sm rounded-full ${activa ? 'hover:bg-white/20' : 'hover:bg-[#ffdad6] text-gray-500'}`}
+                    className={`material-symbols-outlined text-base rounded-full p-1 ${activa ? 'hover:bg-white/20' : 'hover:bg-[#ffdad6] text-gray-500'}`}
                   >
                     close
                   </span>
@@ -247,15 +241,15 @@ export const Ticket: React.FC<{
             );
           })}
         </div>
-        <button type="button" onClick={c.siguiente} disabled={c.indice >= cuentas.length - 1} title="Ticket siguiente (flecha derecha)" className="w-8 h-8 rounded-full bg-white hover:bg-[#86f2e4] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0">
+        <button type="button" onClick={c.siguiente} disabled={c.indice >= cuentas.length - 1} title="Ticket siguiente (flecha derecha)" className="w-9 h-9 rounded-full bg-[#f5f6fa] hover:bg-[#a6dcd4] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0">
           <span className="material-symbols-outlined text-lg">chevron_right</span>
         </button>
         <div ref={menuRef} className="relative shrink-0">
-          <button type="button" onClick={() => setMenu(!menu)} title="Más opciones" aria-label="Más opciones" className="w-8 h-8 rounded-full bg-white hover:bg-[#eef1f7] flex items-center justify-center cursor-pointer">
+          <button type="button" onClick={() => setMenu(!menu)} title="Más opciones" aria-label="Más opciones" className="w-11 h-11 rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] flex items-center justify-center cursor-pointer">
             <span className="material-symbols-outlined text-lg">more_vert</span>
           </button>
           {menu && (
-            <div className="anim-subir absolute right-0 top-full mt-2 z-40 w-64 bg-white rounded-2xl border border-[#e6e9f0] shadow-xl p-1.5">
+            <div className="anim-subir absolute right-0 top-full mt-2 z-40 w-64 bg-white rounded-2xl border border-[#ecedf2] shadow-xl p-1.5">
               {[
                 { icono: 'receipt_long', titulo: 'Ventas de hoy', detalle: 'Ver, reimprimir, devolver o anular', accion: onVentasDelDia },
                 { icono: 'mop', titulo: 'Vaciar este ticket', detalle: `Quita todo de la Caja ${cuenta.numero}`, accion: c.vaciar },
@@ -268,13 +262,13 @@ export const Ticket: React.FC<{
                     setMenu(false);
                     o.accion();
                   }}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 cursor-pointer ${o.peligro ? 'hover:bg-[#ffdad6]/60' : 'hover:bg-[#f5f7fb]'}`}
+                  className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 cursor-pointer ${o.peligro ? 'hover:bg-[#ffdad6]/60' : 'hover:bg-[#f5f6fa]'}`}
                 >
-                  <span className={`material-symbols-outlined w-8 h-8 rounded-full flex items-center justify-center text-lg shrink-0 ${o.peligro ? 'bg-[#ffdad6] text-[#ba1a1a]' : 'bg-[#86f2e4]/40 text-[#006a61]'}`}>
+                  <span className={`material-symbols-outlined w-8 h-8 rounded-full flex items-center justify-center text-lg shrink-0 ${o.peligro ? 'bg-[#ffdad6] text-[#d9534f]' : 'bg-[#a6dcd4]/40 text-[#2f7d7d]'}`}>
                     {o.icono}
                   </span>
                   <span>
-                    <span className="block text-sm font-semibold text-[#0e1c2e]">{o.titulo}</span>
+                    <span className="block text-sm font-semibold text-[#1c1c1e]">{o.titulo}</span>
                     <span className="block text-[11px] text-gray-500">{o.detalle}</span>
                   </span>
                 </button>
@@ -283,11 +277,11 @@ export const Ticket: React.FC<{
           )}
         </div>
         {onAbrirCajon && (
-          <button type="button" onClick={onAbrirCajon} title="Abrir el cajón de la plata" aria-label="Abrir cajón" className="w-8 h-8 rounded-full bg-white hover:bg-[#fef08a] flex items-center justify-center cursor-pointer shrink-0">
+          <button type="button" onClick={onAbrirCajon} title="Abrir el cajón de la plata" aria-label="Abrir cajón" className="w-11 h-11 rounded-full bg-[#f5f6fa] hover:bg-[#f6d066] flex items-center justify-center cursor-pointer shrink-0">
             <span className="material-symbols-outlined text-lg">inbox</span>
           </button>
         )}
-        <button type="button" onClick={c.nueva} title="Abrir otro ticket (F6)" aria-label="Abrir otro ticket" className="w-8 h-8 rounded-full bg-[#86f2e4] hover:bg-[#6bd8cb] flex items-center justify-center cursor-pointer shrink-0">
+        <button type="button" onClick={c.nueva} title="Abrir otro ticket (F6)" aria-label="Abrir otro ticket" className="w-11 h-11 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] flex items-center justify-center cursor-pointer shrink-0">
           <span className="material-symbols-outlined text-lg">add</span>
         </button>
       </div>
@@ -305,15 +299,15 @@ export const Ticket: React.FC<{
       )}
 
       {/* Cliente */}
-      <div className="shrink-0 p-3 flex gap-2 items-center relative z-20">
+      <div className="shrink-0 px-4 py-3 flex gap-2.5 items-center relative z-20">
         <ElegirCliente clientes={clientes} mascotas={mascotas} elegido={cuenta.selectedClienteId} verTelefono={verTelefono} saldo={saldo} onElegir={c.cliente} onNuevo={onNuevoCliente} conAtajo />
-        <button type="button" onClick={onNuevoCliente} title="Nuevo cliente" aria-label="Nuevo cliente" className="w-10 h-10 rounded-full bg-[#fbcfe8] hover:bg-[#ffd8ed] text-[#2c1325] flex items-center justify-center shrink-0 cursor-pointer">
+        <button type="button" onClick={onNuevoCliente} title="Nuevo cliente" aria-label="Nuevo cliente" className="w-12 h-12 rounded-full bg-[#fadadd] hover:bg-[#f7c6cc] text-[#1c1c1e] flex items-center justify-center shrink-0 cursor-pointer">
           <span className="material-symbols-outlined text-lg">person_add</span>
         </button>
       </div>
 
       {/* Productos */}
-      <div className="flex-1 min-h-[96px] overflow-y-auto px-3 pb-3 flex flex-col gap-2">
+      <div className="flex-1 min-h-[96px] overflow-y-auto px-4 pb-3 flex flex-col gap-2">
         {cuenta.cart.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center gap-1 text-gray-500 py-6">
             <span className="material-symbols-outlined text-3xl text-gray-300">shopping_basket</span>
@@ -328,8 +322,8 @@ export const Ticket: React.FC<{
       </div>
 
       {/* Descuento y domicilio */}
-      <div className="shrink min-h-0 max-h-[40vh] overflow-y-auto bg-[#f8fafc] border-t border-[#eef0f5] p-3 flex flex-col gap-2 text-xs">
-        <div className="flex justify-between text-gray-600">
+      <div className="shrink min-h-0 max-h-[40vh] overflow-y-auto px-4 pt-2 pb-2 flex flex-col gap-2 text-sm">
+        <div className="flex justify-between text-[#6e6e76] text-xs px-2">
           <span>Subtotal</span>
           <span className="font-mono">{formatCOP(t.bruto)}</span>
         </div>
@@ -340,14 +334,14 @@ export const Ticket: React.FC<{
           </div>
         )}
         <div className="grid grid-cols-2 gap-2 items-start">
-          <div className="rounded-2xl bg-white border border-[#e6e9f0] p-2 flex flex-col gap-2">
+          <div className="rounded-[26px] bg-[#f5f6fa] px-4 py-3 flex flex-col gap-2">
             <button type="button" onClick={() => setAbierto(abierto === 'descuento' ? null : 'descuento')} className="w-full flex justify-between items-center cursor-pointer">
-              <span className="flex items-center gap-1 font-semibold text-[#0e1c2e]">
-                <span className="material-symbols-outlined text-base text-[#765469]">sell</span>
+              <span className="flex items-center gap-1 font-semibold text-[#1c1c1e]">
+                <span className="material-symbols-outlined text-lg text-[#1c1c1e]">sell</span>
                 Descuento
                 <span className={`material-symbols-outlined text-base transition-transform ${abierto === 'descuento' ? 'rotate-180' : ''}`}>expand_more</span>
               </span>
-              <span className={`rounded-full px-2 py-0.5 font-bold font-mono ${t.alTicket > 0 ? 'bg-[#fbcfe8] text-[#765469]' : 'bg-[#f5f7fb] text-gray-400'}`}>
+              <span className={`rounded-full px-2 py-0.5 font-bold font-mono ${t.alTicket > 0 ? 'bg-[#fadadd] text-[#7a3b46]' : 'text-[#1c1c1e]'}`}>
                 {t.alTicket > 0 ? `-${formatCOP(t.alTicket)}` : '$0'}
               </span>
             </button>
@@ -368,14 +362,14 @@ export const Ticket: React.FC<{
               </div>
             )}
           </div>
-          <div className="rounded-2xl bg-white border border-[#e6e9f0] p-2 flex flex-col gap-2">
+          <div className="rounded-[26px] bg-[#f5f6fa] px-4 py-3 flex flex-col gap-2">
             <button type="button" onClick={() => setAbierto(abierto === 'domicilio' ? null : 'domicilio')} className="w-full flex justify-between items-center cursor-pointer">
-              <span className="flex items-center gap-1 font-semibold text-[#0e1c2e]">
-                <span className="material-symbols-outlined text-base text-[#006a61]">moped</span>
+              <span className="flex items-center gap-1 font-semibold text-[#1c1c1e]">
+                <span className="material-symbols-outlined text-lg text-[#1c1c1e]">moped</span>
                 Domicilio
                 <span className={`material-symbols-outlined text-base transition-transform ${abierto === 'domicilio' ? 'rotate-180' : ''}`}>expand_more</span>
               </span>
-              <span className={`rounded-full px-2 py-0.5 font-bold font-mono ${cuenta.domicilioFee > 0 ? 'bg-[#86f2e4] text-[#00201d]' : 'bg-[#f5f7fb] text-gray-400'}`}>
+              <span className={`rounded-full px-2 py-0.5 font-bold font-mono ${cuenta.domicilioFee > 0 ? 'bg-[#a6dcd4] text-[#1c1c1e]' : 'text-[#1c1c1e]'}`}>
                 {formatCOP(cuenta.domicilioFee)}
               </span>
             </button>
@@ -389,7 +383,7 @@ export const Ticket: React.FC<{
                         key={n}
                         type="button"
                         onClick={() => c.domicilio(cuenta.domicilioFee === v ? 0 : v)}
-                        className={`h-8 rounded-full text-xs font-bold cursor-pointer transition-colors ${cuenta.domicilioFee === v ? 'bg-[#0e1c2e] text-white' : 'bg-[#f5f7fb] hover:bg-[#86f2e4]'}`}
+                        className={`h-8 rounded-full text-xs font-bold cursor-pointer transition-colors ${cuenta.domicilioFee === v ? 'bg-[#1c1c1e] text-white' : 'bg-white hover:bg-[#a6dcd4]'}`}
                       >
                         {formatCOP(v)}
                       </button>
@@ -405,7 +399,7 @@ export const Ticket: React.FC<{
                     value={cuenta.domicilioFee > 0 ? conPuntos(String(cuenta.domicilioFee)) : ''}
                     onChange={(e) => c.domicilio(Number(soloDigitos(e.target.value, 7)) || 0)}
                     placeholder="Otro valor"
-                    className="w-full h-9 pl-7 pr-3 rounded-full bg-white border border-[#e6e9f0] text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#86f2e4]"
+                    className="w-full h-9 pl-7 pr-3 rounded-full bg-white border border-[#ecedf2] text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#a6dcd4]"
                   />
                 </div>
               </div>
@@ -414,33 +408,35 @@ export const Ticket: React.FC<{
         </div>
       </div>
 
-      {/* Total y cobrar */}
-      <div className="shrink-0 p-3 border-t border-[#eef0f5] flex flex-col gap-2">
-        <div className="flex justify-between items-center px-1">
-          <span className="font-bold text-sm text-[#0e1c2e]">Total {t.unidades > 0 && <span className="font-normal text-gray-500 text-xs">· {articulos(t.unidades)}</span>}</span>
-          <span className="font-display font-bold text-2xl text-[#006a61]">{formatCOP(t.conDomicilio)}</span>
+      {/* Total y cobrar: barra negra como el boceto */}
+      <div className="shrink-0 px-4 pb-4 pt-1">
+        <div className="rounded-[30px] bg-[#1c1c1e] text-white pl-6 pr-2.5 py-2.5 flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-white/70">Total{t.unidades > 0 ? ` · ${articulos(t.unidades)}` : ''}</p>
+            <p className="font-display font-bold text-3xl leading-tight truncate">{formatCOP(t.conDomicilio)}</p>
+          </div>
+          {cajaAbierta ? (
+            <button
+              type="button"
+              onClick={onCobrar}
+              disabled={cuenta.cart.length === 0}
+              title="Cobrar (F12)"
+              className="h-14 px-7 rounded-full bg-[#a6dcd4] hover:bg-[#8fcfc6] disabled:bg-white/10 disabled:text-white/50 text-[#1c1c1e] text-base font-bold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed transition-colors shrink-0"
+            >
+              <span className="material-symbols-outlined text-xl">payments</span>
+              {cuenta.cart.length === 0 ? 'Agrega productos para cobrar' : 'Cobrar'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('nuno:abrir-caja'))}
+              className="h-14 px-6 rounded-full bg-[#fadadd] hover:bg-[#f7c6cc] text-[#1c1c1e] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0"
+            >
+              <span className="material-symbols-outlined text-xl">lock_open</span>
+              Abre la caja para cobrar
+            </button>
+          )}
         </div>
-        {cajaAbierta ? (
-          <button
-            type="button"
-            onClick={onCobrar}
-            disabled={cuenta.cart.length === 0}
-            title="Cobrar (F12)"
-            className="h-12 rounded-full bg-[#006a61] hover:bg-[#00504a] disabled:bg-gray-200 disabled:text-gray-400 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed transition-colors"
-          >
-            <span className="material-symbols-outlined text-xl">payments</span>
-            {cuenta.cart.length === 0 ? 'Agrega productos para cobrar' : 'Cobrar'}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event('nuno:abrir-caja'))}
-            className="h-12 rounded-full bg-[#ffdad6] hover:bg-[#ffc9c2] text-[#93000a] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
-          >
-            <span className="material-symbols-outlined text-xl">lock_open</span>
-            La caja está cerrada: ábrela para cobrar
-          </button>
-        )}
       </div>
     </section>
   );

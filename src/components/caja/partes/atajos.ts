@@ -57,7 +57,7 @@ export const teclaParaBuscador = (
 /** ¿Hay alguna ventana o aviso abierto encima de la pantalla? */
 export const hayVentanaEncima = () =>
   !!document.querySelector('[data-ventana-nuno], .nuno-dialogo, .nuno-flotante') ||
-  Array.from(document.querySelectorAll<HTMLElement>('div.fixed.inset-0')).some((el) => /bg-\[#0e1c2e\]\//.test(el.className));
+  Array.from(document.querySelectorAll<HTMLElement>('div.fixed.inset-0')).some((el) => /bg-\[#1c1c1e\]\//.test(el.className));
 
 export type AccionCaja = 'ayuda' | 'buscar' | 'comun' | 'borrarUltimo' | 'mas' | 'menos' | 'cliente' | 'cobrar' | 'siguiente' | 'nuevo';
 

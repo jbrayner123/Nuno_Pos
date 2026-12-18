@@ -53,11 +53,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Main button changes with the tab; the open view listens for 'nuno:quick-action'
   const QUICK_ACTIONS: Partial<Record<ViewTab, { label: string; icon: string; color: string }>> = {
-    agenda: { label: 'Agendar cita', icon: 'event', color: 'bg-[#86f2e4] hover:bg-[#a0f5ea]' },
-    clientes: { label: 'Nuevo cliente', icon: 'person_add', color: 'bg-[#86f2e4] hover:bg-[#a0f5ea]' },
-    fiados: { label: 'Anotar fiado', icon: 'edit_note', color: 'bg-[#86f2e4] hover:bg-[#a0f5ea]' },
+    agenda: { label: 'Agendar cita', icon: 'event', color: 'bg-[#1c1c1e] hover:bg-[#3a3a3e]' },
+    clientes: { label: 'Nuevo cliente', icon: 'person_add', color: 'bg-[#1c1c1e] hover:bg-[#3a3a3e]' },
+    fiados: { label: 'Anotar fiado', icon: 'edit_note', color: 'bg-[#1c1c1e] hover:bg-[#3a3a3e]' },
     ...(isAdmin
-      ? { administracion: { label: 'Agregar al equipo', icon: 'group_add', color: 'bg-[#86f2e4] hover:bg-[#a0f5ea]' } }
+      ? { administracion: { label: 'Agregar al equipo', icon: 'group_add', color: 'bg-[#1c1c1e] hover:bg-[#3a3a3e]' } }
       : {}),
   };
 
@@ -76,17 +76,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <motion.aside
-      animate={{ width: isCollapsed ? 80 : 256 }}
+      animate={{ width: isCollapsed ? 88 : 276 }}
       transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-      className="bg-[#006a61] text-white flex flex-col p-3 md:p-4 md:pt-6 z-40 h-screen sticky top-0 font-body select-none overflow-hidden"
+      className="bg-white text-[#1c1c1e] border-r border-[#ecedf2] flex flex-col p-3 md:p-5 md:pt-5 z-40 h-screen sticky top-0 font-body select-none overflow-hidden"
     >
       {/* Brand Header & Collapse Toggle */}
-      <div className={`mb-6 flex items-center ${isCollapsed ? 'justify-center flex-col gap-2' : 'justify-between gap-2'}`}>
+      <div className={`mb-5 flex items-center ${isCollapsed ? 'justify-center flex-col gap-2' : 'justify-between gap-2'}`}>
         <div className="flex items-center gap-2.5 overflow-hidden">
           <div
             onClick={toggleCollapse}
             title={brandName}
-            className="w-11 h-11 bg-[#fbcfe8] rounded-2xl ring-2 ring-white/30 shadow-lg flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
+            className="w-[50px] h-[50px] bg-[#fadadd] rounded-full shadow-[0_6px_16px_-6px_rgba(0,0,0,0.25)] flex items-center justify-center flex-shrink-0 cursor-pointer hover:scale-105 transition-transform overflow-hidden"
           >
             <img
               src={nunoLogo}
@@ -104,11 +104,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 transition={{ duration: 0.18 }}
                 className="overflow-hidden flex-1 min-w-0"
               >
-                <h1 className="font-display font-bold text-lg text-white tracking-tight leading-tight truncate">
+                <h1 className="font-display font-semibold text-lg text-[#1c1c1e] tracking-tight leading-tight truncate">
                   {brandName}
                 </h1>
-                <p className="font-mono text-[11px] text-white/65 truncate">
-                  {isAdmin ? 'Panel de administración' : 'Tienda'}
+                <p className="text-[13px] text-[#6e6e76] truncate">
+                  {isAdmin ? 'Panel de administración' : 'Caja de la tienda'}
                 </p>
               </motion.div>
             )}
@@ -120,22 +120,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={toggleCollapse}
           title={isCollapsed ? 'Expandir menú lateral' : 'Encoger menú lateral'}
-          className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer"
+          className="w-[38px] h-[38px] rounded-full bg-[#f5f6fa] hover:bg-[#e8e9ef] text-[#1c1c1e] flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer"
         >
           <span className="material-symbols-outlined text-base">
-            {isCollapsed ? 'chevron_right' : 'chevron_left'}
+            {isCollapsed ? 'keyboard_double_arrow_right' : 'keyboard_double_arrow_left'}
           </span>
         </button>
       </div>
 
       {/* Quick Action Button */}
-      <div className="mb-4">
+      <div className="mb-5">
         {isAdmin && activeTab === 'inventario' ? (
           <button
             onClick={onOpenNewProduct}
             title="Nuevo Producto"
-            className={`w-full bg-[#fbcfe8] hover:bg-[#ffd8ed] text-[#2c1325] rounded-2xl shadow-lg shadow-black/10 font-headline font-semibold text-xs flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all ${
-              isCollapsed ? 'py-3 px-0' : 'py-3 px-3'
+            className={`w-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white rounded-full font-headline font-bold text-[15px] h-[54px] flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all ${
+              isCollapsed ? 'px-0' : 'px-4'
             }`}
           >
             <span className="material-symbols-outlined text-lg">add</span>
@@ -147,8 +147,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               window.dispatchEvent(new CustomEvent('nuno:quick-action', { detail: activeTab }))
             }
             title={QUICK_ACTIONS[activeTab]!.label}
-            className={`w-full ${QUICK_ACTIONS[activeTab]!.color} text-[#00201d] rounded-2xl shadow-lg shadow-black/10 font-headline font-semibold text-xs flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all ${
-              isCollapsed ? 'py-3 px-0' : 'py-3 px-3'
+            className={`w-full ${QUICK_ACTIONS[activeTab]!.color} text-white rounded-full font-headline font-bold text-[15px] h-[54px] flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all ${
+              isCollapsed ? 'px-0' : 'px-4'
             }`}
           >
             <span className="material-symbols-outlined text-lg">{QUICK_ACTIONS[activeTab]!.icon}</span>
@@ -161,11 +161,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onQuickNewSale?.();
             }}
             title="Nueva Venta"
-            className={`w-full bg-[#86f2e4] hover:bg-[#a0f5ea] text-[#00201d] rounded-2xl shadow-lg shadow-black/10 font-headline font-semibold text-xs flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all ${
-              isCollapsed ? 'py-3 px-0' : 'py-3 px-3'
+            className={`w-full bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white rounded-full font-headline font-bold text-[15px] h-[54px] flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all ${
+              isCollapsed ? 'px-0' : 'px-4'
             }`}
           >
-            <span className="material-symbols-outlined text-lg">add_shopping_cart</span>
+            <span className="material-symbols-outlined text-[22px]">add_shopping_cart</span>
             {!isCollapsed && <span className="truncate">Nueva venta</span>}
           </button>
         )}
@@ -182,16 +182,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={item.id}
               onClick={() => setActiveTab(item.id)}
               title={isCollapsed ? item.label : undefined}
-              className={`relative flex items-center rounded-2xl font-headline text-sm transition-all cursor-pointer before:absolute before:-left-3 md:before:-left-4 before:top-1/2 before:-translate-y-1/2 before:w-1.5 before:rounded-r-full before:bg-white before:transition-all ${
-                isCollapsed ? 'justify-center p-3' : 'justify-between px-4 py-3'
+              className={`relative flex items-center rounded-full text-[15px] transition-all cursor-pointer min-h-[48px] ${
+                isCollapsed ? 'justify-center p-3' : 'justify-between px-5'
               } ${
                 isActive
-                  ? 'bg-white/15 text-white font-bold before:h-8'
-                  : 'bg-transparent text-white/75 font-medium before:h-0 hover:bg-white/10 hover:text-white'
+                  ? 'bg-[#a6dcd4] text-[#1c1c1e] font-bold'
+                  : 'bg-transparent text-[#4a4a52] font-medium hover:bg-[#f5f6fa] hover:text-[#1c1c1e]'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <span className={`material-symbols-outlined text-xl ${isActive ? 'fill-1' : ''}`}>
+              <div className="flex items-center gap-3.5">
+                <span className={`material-symbols-outlined text-[21px] ${isActive ? 'text-[#1c1c1e]' : 'text-[#5a5a62]'}`}>
                   {item.icon}
                 </span>
 
@@ -214,7 +214,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {item.id === 'transferencias' && porRevisar > 0 && (
                 <span
                   title={`${plural(porRevisar, 'transferencia')} por revisar`}
-                  className={`bg-[#f8db42] text-[#3d2e00] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
+                  className={`bg-[#f6d066] text-[#3d2e00] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
                 >
                   {!isCollapsed && porRevisar}
                 </span>
@@ -224,7 +224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {item.id === 'lector' && celulares > 0 && (
                 <span
                   title={celulares === 1 ? '1 celular conectado' : `${celulares} celulares conectados`}
-                  className={`bg-[#86f2e4] text-[#00201d] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
+                  className={`bg-[#a6dcd4] text-[#1c1c1e] rounded-full font-mono font-bold ${isCollapsed ? 'w-2 h-2 p-0' : 'px-2 py-0.5 text-[10px]'}`}
                 >
                   {!isCollapsed && celulares}
                 </span>
@@ -239,7 +239,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     setActiveTab('administracion');
                   }}
                   title={`${plural(stockAlerts.length, 'producto')} con pocas unidades`}
-                  className={`bg-[#EF4444] text-white rounded-full font-mono font-bold cursor-pointer hover:scale-110 transition-transform ${
+                  className={`bg-[#d9534f] text-white rounded-full font-mono font-bold cursor-pointer hover:scale-110 transition-transform ${
                     isCollapsed
                       ? 'w-2 h-2 p-0'
                       : 'px-2 py-0.5 text-[10px]'
@@ -256,13 +256,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
 
       {/* User Info & Logout */}
-      <div className="pt-3 border-t border-white/15 flex flex-col gap-2.5">
-        <div className={`flex items-center gap-2.5 ${isCollapsed ? 'justify-center' : 'px-1'}`}>
+      <div className="pt-3 flex flex-col gap-2.5">
+        <div className={`flex items-center gap-3 bg-[#f5f6fa] rounded-[28px] ${isCollapsed ? 'justify-center p-2' : 'px-3.5 py-3'}`}>
           {/* Avatar with hover pencil overlay and zoom click */}
           <div
             onClick={() => setIsAvatarModalOpen(true)}
             title="Haz clic para ver foto ampliada o cambiarla"
-            className="relative w-10 h-10 rounded-full ring-2 ring-white/40 overflow-hidden bg-[#ffd8ed] text-[#0e1c2e] flex-shrink-0 cursor-pointer group/useravatar"
+            className="relative w-[46px] h-[46px] rounded-full overflow-hidden bg-[#ffd8ed] text-[#1c1c1e] flex-shrink-0 cursor-pointer group/useravatar"
           >
             {currentUser?.avatar_url ? (
               <img
@@ -278,7 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Pencil icon overlay on hover */}
             <div
-              className="absolute inset-0 bg-[#0e1c2e]/65 opacity-0 group-hover/useravatar:opacity-100 transition-opacity flex items-center justify-center text-white"
+              className="absolute inset-0 bg-[#1c1c1e]/65 opacity-0 group-hover/useravatar:opacity-100 transition-opacity flex items-center justify-center text-white"
               title="Cambiar foto de perfil"
             >
               <span className="material-symbols-outlined text-[15px]">edit</span>
@@ -296,10 +296,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="overflow-hidden flex-1 min-w-0 cursor-pointer"
                 title="Ver foto y perfil"
               >
-                <p className="font-headline font-semibold text-sm text-white truncate hover:text-[#86f2e4] transition-colors">
+                <p className="font-semibold text-[15px] text-[#1c1c1e] truncate hover:text-[#2f7d7d] transition-colors">
                   {(currentUser?.nombre_completo || '').replace(/^doña\s+/i, '')}
                 </p>
-                <p className="font-mono text-[11px] text-white/60 capitalize truncate">
+                <p className="text-[13px] text-[#6e6e76] capitalize truncate">
                   {currentUser?.rol}
                 </p>
               </motion.div>
@@ -310,7 +310,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           onClick={logout}
           title="Cerrar Sesión"
-          className={`flex items-center justify-center gap-2 rounded-2xl bg-white/10 hover:bg-[#ffdad6] hover:text-[#ba1a1a] text-white font-headline font-semibold text-xs transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-2 rounded-full bg-transparent hover:bg-[#ffdad6] hover:text-[#d9534f] text-[#6e6e76] font-semibold text-[13px] transition-colors cursor-pointer ${
             isCollapsed ? 'w-full py-2.5 px-0' : 'w-full py-2.5 px-3'
           }`}
         >

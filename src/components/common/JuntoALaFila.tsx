@@ -33,7 +33,7 @@ export const JuntoALaFila: React.FC<{
       setPos({
         arriba,
         flecha: flecha > 22 && flecha < alto - 22 ? flecha : null,
-        colorFlecha: flecha < cabeza ? 'color-mix(in srgb, #fbcfe8 35%, white)' : 'white',
+        colorFlecha: flecha < cabeza ? 'color-mix(in srgb, #fadadd 35%, white)' : 'white',
       });
     };
     medir();

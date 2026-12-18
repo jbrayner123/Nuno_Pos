@@ -11,7 +11,7 @@ interface NeoSelectProps {
   onChange: (value: string) => void;
   options: NeoSelectOption[];
   className?: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
   icon?: string;
   id?: string;
 }
@@ -39,7 +39,7 @@ export const NeoSelect: React.FC<NeoSelectProps> = ({
   };
 
   const selected = options.find((o) => o.value === value);
-  const heightClass = size === 'sm' ? 'h-9 text-xs px-3' : 'h-11 text-sm px-4';
+  const heightClass = size === 'sm' ? 'h-9 text-xs px-3 bg-[#f5f6fa]' : size === 'lg' ? 'h-14 text-[15px] px-5 bg-white border-transparent' : 'h-11 text-sm px-4 bg-[#f5f6fa]';
 
   return (
     <div className={`relative ${className}`}>
@@ -50,12 +50,12 @@ export const NeoSelect: React.FC<NeoSelectProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={abrirOCerrar}
-        className={`w-full ${heightClass} rounded-xl bg-[#f5f7fb] border border-[#e6e9f0] font-medium text-[#0e1c2e] flex items-center justify-between gap-2 cursor-pointer transition-all hover:bg-white ${
-          isOpen ? 'bg-white ring-2 ring-[#86f2e4]' : ''
+        className={`w-full ${heightClass} rounded-full border border-[#ecedf2] font-medium text-[#1c1c1e] flex items-center justify-between gap-2 cursor-pointer transition-all hover:bg-white ${
+          isOpen ? 'bg-white ring-2 ring-[#a6dcd4]' : ''
         }`}
       >
         <span className="flex items-center gap-2 truncate">
-          {icon && <span className="material-symbols-outlined text-base text-[#006a61] shrink-0">{icon}</span>}
+          {icon && <span className="material-symbols-outlined text-xl text-[#1c1c1e] shrink-0">{icon}</span>}
           <span className="truncate">{selected?.label ?? ''}</span>
         </span>
         <span
@@ -82,13 +82,13 @@ export const NeoSelect: React.FC<NeoSelectProps> = ({
                 }}
                 className={`w-full text-left px-3 py-2.5 rounded-xl text-sm flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                   isSelected
-                    ? 'bg-[#86f2e4]/35 text-[#00201d] font-semibold'
-                    : 'text-[#0e1c2e] hover:bg-[#f0f3ff]'
+                    ? 'bg-[#a6dcd4]/35 text-[#1c1c1e] font-semibold'
+                    : 'text-[#1c1c1e] hover:bg-[#f2f3f8]'
                 }`}
               >
                 <span>{o.label}</span>
                 {isSelected && (
-                  <span className="material-symbols-outlined text-base text-[#006a61]">check</span>
+                  <span className="material-symbols-outlined text-base text-[#2f7d7d]">check</span>
                 )}
               </button>
             );

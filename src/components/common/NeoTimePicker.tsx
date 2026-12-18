@@ -74,15 +74,15 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
         ref={botonRef}
         type="button"
         onClick={abrirOCerrar}
-        className={`w-full h-11 bg-[#FBFBF9] border-2 border-[#0e1c2e] px-3 font-mono text-xs flex items-center justify-between gap-2 cursor-pointer transition-all box-border ${
-          isOpen ? 'ring-2 ring-[#006a61] bg-white' : 'hover:bg-white'
+        className={`w-full h-11 bg-[#f5f6fa] border-2 border-[#1c1c1e] px-3 font-mono text-xs flex items-center justify-between gap-2 cursor-pointer transition-all box-border ${
+          isOpen ? 'ring-2 ring-[#489898] bg-white' : 'hover:bg-white'
         }`}
       >
         <div className="flex items-center gap-2 truncate">
-          <span className="material-symbols-outlined text-base text-[#006a61] shrink-0">
+          <span className="material-symbols-outlined text-base text-[#2f7d7d] shrink-0">
             schedule
           </span>
-          <span className="font-bold text-[#0e1c2e] truncate">
+          <span className="font-bold text-[#1c1c1e] truncate">
             {formatDisplay(value)}
           </span>
         </div>
@@ -99,7 +99,7 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
       <Flotante ancla={botonRef} abierto={isOpen} onCerrar={cerrar} ancho={ancho} etiqueta="Elegir hora">
         <div className="font-mono">
           {/* Manual Fine-tune Header */}
-          <div className="bg-[#f0f3ff] border-2 border-[#0e1c2e] p-2.5 mb-2.5 flex items-center justify-between">
+          <div className="bg-[#f2f3f8] border-2 border-[#1c1c1e] p-2.5 mb-2.5 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-black">
               {/* Hour selector */}
               <div className="flex items-center gap-1">
@@ -109,7 +109,7 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
                     const nextH = current12h === 1 ? 12 : current12h - 1;
                     setManualTime(nextH, m24, isPm);
                   }}
-                  className="w-5 h-5 bg-white border border-[#0e1c2e] flex items-center justify-center hover:bg-[#86f2e4] cursor-pointer"
+                  className="w-5 h-5 bg-white border border-[#1c1c1e] flex items-center justify-center hover:bg-[#a6dcd4] cursor-pointer"
                 >
                   -
                 </button>
@@ -122,7 +122,7 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
                     const nextH = current12h === 12 ? 1 : current12h + 1;
                     setManualTime(nextH, m24, isPm);
                   }}
-                  className="w-5 h-5 bg-white border border-[#0e1c2e] flex items-center justify-center hover:bg-[#86f2e4] cursor-pointer"
+                  className="w-5 h-5 bg-white border border-[#1c1c1e] flex items-center justify-center hover:bg-[#a6dcd4] cursor-pointer"
                 >
                   +
                 </button>
@@ -138,7 +138,7 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
                     const nextM = m24 < 15 ? 45 : m24 - 15;
                     setManualTime(current12h, nextM, isPm);
                   }}
-                  className="w-5 h-5 bg-white border border-[#0e1c2e] flex items-center justify-center hover:bg-[#86f2e4] cursor-pointer"
+                  className="w-5 h-5 bg-white border border-[#1c1c1e] flex items-center justify-center hover:bg-[#a6dcd4] cursor-pointer"
                 >
                   -
                 </button>
@@ -151,7 +151,7 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
                     const nextM = m24 >= 45 ? 0 : m24 + 15;
                     setManualTime(current12h, nextM, isPm);
                   }}
-                  className="w-5 h-5 bg-white border border-[#0e1c2e] flex items-center justify-center hover:bg-[#86f2e4] cursor-pointer"
+                  className="w-5 h-5 bg-white border border-[#1c1c1e] flex items-center justify-center hover:bg-[#a6dcd4] cursor-pointer"
                 >
                   +
                 </button>
@@ -159,12 +159,12 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
             </div>
 
             {/* AM / PM toggle */}
-            <div className="flex border-2 border-[#0e1c2e] overflow-hidden text-[10px] font-black">
+            <div className="flex border-2 border-[#1c1c1e] overflow-hidden text-[10px] font-black">
               <button
                 type="button"
                 onClick={() => setManualTime(current12h, m24, false)}
                 className={`px-2 py-1 cursor-pointer transition-colors ${
-                  !isPm ? 'bg-[#006a61] text-white' : 'bg-white hover:bg-gray-100 text-[#0e1c2e]'
+                  !isPm ? 'bg-[#1c1c1e] text-white' : 'bg-white hover:bg-gray-100 text-[#1c1c1e]'
                 }`}
               >
                 AM
@@ -172,8 +172,8 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
               <button
                 type="button"
                 onClick={() => setManualTime(current12h, m24, true)}
-                className={`px-2 py-1 cursor-pointer transition-colors border-l border-[#0e1c2e] ${
-                  isPm ? 'bg-[#006a61] text-white' : 'bg-white hover:bg-gray-100 text-[#0e1c2e]'
+                className={`px-2 py-1 cursor-pointer transition-colors border-l border-[#1c1c1e] ${
+                  isPm ? 'bg-[#1c1c1e] text-white' : 'bg-white hover:bg-gray-100 text-[#1c1c1e]'
                 }`}
               >
                 PM
@@ -194,10 +194,10 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
                     key={t}
                     type="button"
                     onClick={() => handleSelectPreset(t)}
-                    className={`py-1.5 px-1 border-2 border-[#0e1c2e] text-[11px] font-bold cursor-pointer transition-all ${
+                    className={`py-1.5 px-1 border-2 border-[#1c1c1e] text-[11px] font-bold cursor-pointer transition-all ${
                       isSelected
-                        ? 'bg-[#006a61] text-white neo-shadow-xs font-black'
-                        : 'bg-[#FBFBF9] hover:bg-[#86f2e4] hover:text-[#00201d] text-[#0e1c2e]'
+                        ? 'bg-[#1c1c1e] text-white neo-shadow-xs font-black'
+                        : 'bg-[#f5f6fa] hover:bg-[#a6dcd4] hover:text-[#1c1c1e] text-[#1c1c1e]'
                     }`}
                   >
                     {formatDisplay(t)}
@@ -208,14 +208,14 @@ export const NeoTimePicker: React.FC<NeoTimePickerProps> = ({
           </div>
 
           {/* Bottom Bar */}
-          <div className="pt-2 border-t-2 border-[#0e1c2e]/15 flex items-center justify-between text-[11px]">
+          <div className="pt-2 border-t-2 border-[#1c1c1e]/15 flex items-center justify-between text-[11px]">
             <span className="text-gray-400 font-bold text-[10px]">
               {formatDisplay(value)}
             </span>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="text-[#006a61] hover:underline font-bold cursor-pointer"
+              className="text-[#2f7d7d] hover:underline font-bold cursor-pointer"
             >
               Listo
             </button>
