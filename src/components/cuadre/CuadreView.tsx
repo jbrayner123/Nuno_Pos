@@ -119,6 +119,9 @@ export const CuadreView: React.FC = () => {
   const [datafonoTexto, setDatafonoTexto] = useState<string | null>(null);
   const transferenciasManual = transfTexto !== null ? aNumero(transfTexto) : guardado?.transferencias;
   const datafonoManual = datafonoTexto !== null ? aNumero(datafonoTexto) : guardado?.datafono;
+  // De los baños, cuánto se pagó en efectivo
+  const [banosEfTexto, setBanosEfTexto] = useState<string | null>(null);
+  const banosEfectivo = banosEfTexto !== null ? aNumero(banosEfTexto) : guardado?.banos_efectivo;
 
   const datos = { ventas, devoluciones, turnos, movimientosFiado, productos, categorias, gastos, pagosProveedor, cuadres };
   const r: ResultadoCuadre = useMemo(
@@ -136,9 +139,10 @@ export const CuadreView: React.FC = () => {
         totalBanos,
         transferenciasManual,
         datafonoManual,
+        banosEfectivo,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fecha, ventas, devoluciones, turnos, movimientosFiado, productos, categorias, gastos, pagosProveedor, totalBanos, transferenciasManual, datafonoManual]
+    [fecha, ventas, devoluciones, turnos, movimientosFiado, productos, categorias, gastos, pagosProveedor, totalBanos, transferenciasManual, datafonoManual, banosEfectivo]
   );
 
   const cambiarFecha = (f: string) => {
@@ -148,6 +152,7 @@ export const CuadreView: React.FC = () => {
     setPreferencia('auto');
     setTransfTexto(null);
     setDatafonoTexto(null);
+    setBanosEfTexto(null);
     setAviso(null);
   };
 
@@ -204,6 +209,7 @@ export const CuadreView: React.FC = () => {
       banos_detalle: usarManual ? [] : banos.banos.filter((b) => fechaLocal(b.fechaHora || '') === fecha),
       ...(transferenciasManual !== undefined ? { transferencias: transferenciasManual } : {}),
       ...(datafonoManual !== undefined ? { datafono: datafonoManual } : {}),
+      ...(banosEfectivo !== undefined ? { banos_efectivo: banosEfectivo } : {}),
       resumen: {
         corte: r.corte,
         restante: r.restante,
@@ -364,10 +370,14 @@ export const CuadreView: React.FC = () => {
             valor={formatCOP(r.efectivo.valor)}
             nota={
               r.efectivo.calculado && r.efectivo.baseFija
-                ? `Ventas en efectivo ${formatCOP(r.efectivoVentas)} − gastos ${formatCOP(r.totalGastos)}${r.efectivo.valor !== r.efectivoVentas - r.totalGastos ? ` ${r.efectivo.valor > r.efectivoVentas - r.totalGastos ? '+ sobró' : '− faltó'} ${formatCOP(Math.abs(r.efectivo.valor - (r.efectivoVentas - r.totalGastos)))} en la base` : ''}`
+                ? (() => {
+                    const sinConteo = r.efectivoVentas + r.banosEfectivo - r.totalGastos;
+                    const ajuste = r.efectivo.valor - sinConteo;
+                    return `Ventas en efectivo ${formatCOP(r.efectivoVentas)}${r.banosEfectivo ? ` + baños ${formatCOP(r.banosEfectivo)}` : ''} − gastos ${formatCOP(r.totalGastos)}${ajuste ? ` ${ajuste > 0 ? '+ sobró' : '− faltó'} ${formatCOP(Math.abs(ajuste))} en la base` : ''}`;
+                  })()
                 : r.efectivo.calculado
                 ? `Contado ${formatCOP(r.efectivoContado || 0)} − base ${formatCOP(r.base)}${r.abonos.efectivo ? ` − deudas saldadas ${formatCOP(r.abonos.efectivo)}` : ''}`
-                : 'Lo que registró el sistema (falta contar al cerrar)'
+                : `Lo que registró el sistema${r.banosEfectivo ? ` + baños en efectivo ${formatCOP(r.banosEfectivo)}` : ''} (falta contar al cerrar)`
             }
           />
           <div className={`${ficha} flex items-center justify-between gap-3`}>
@@ -495,6 +505,30 @@ export const CuadreView: React.FC = () => {
               >
                 {usarManual ? 'Usar los de Nuno-Baños' : 'Escribir el total a mano'}
               </button>
+            )}
+            {totalBanos > 0 && (
+              <div className="mt-3 rounded-2xl bg-[#e6f5d8]/70 p-3 flex items-center justify-between gap-3" data-banos-efectivo>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Chip icono="payments" color="#ffffff" />
+                  <div className="min-w-0">
+                    <label htmlFor="banos-efectivo" className="block text-sm font-medium text-[#1c1c1e]">
+                      De los baños, ¿cuánto pagaron en efectivo?
+                    </label>
+                    <span className="block text-[11px] text-gray-600">Se suma al efectivo. Lo que llegó por transferencia corrígelo en Transferencias.</span>
+                  </div>
+                </div>
+                <input
+                  id="banos-efectivo"
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={conPuntos(soloDigitos(banosEfTexto ?? String(banosEfectivo ?? '')))}
+                  onChange={(e) => setBanosEfTexto(soloDigitos(e.target.value))}
+                  className={`${campo.replace('w-full', 'w-32 shrink-0')} text-right font-mono bg-white`}
+                />
+              </div>
+            )}
+            {(banosEfectivo ?? 0) > totalBanos && (
+              <p className="mt-1.5 text-[11px] font-semibold text-[#8a1010]">Es más que el total de baños: solo se suma hasta {formatCOP(totalBanos)}.</p>
             )}
           </div>
 

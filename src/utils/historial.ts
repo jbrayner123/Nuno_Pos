@@ -58,6 +58,7 @@ export const cuadreDelDia = (
     totalBanos: banosDelDia(fecha, banosEnVivo, guardado),
     transferenciasManual: guardado?.transferencias,
     datafonoManual: guardado?.datafono,
+    banosEfectivo: guardado?.banos_efectivo,
   });
 };
 

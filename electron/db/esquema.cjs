@@ -101,7 +101,7 @@ const TABLAS = {
   cuadres: {
     columnas: [
       'id', 'fecha', 'total_banos', 'banos_origen', 'banos_detalle', 'transferencias', 'datafono',
-      'resumen', 'notas', 'empleado_id', 'creado_en',
+      'resumen', 'notas', 'empleado_id', 'creado_en', 'banos_efectivo',
     ],
     booleanas: [],
     json: ['banos_detalle', 'resumen'],
@@ -138,6 +138,11 @@ const COLUMNAS_V6 = {
   productos: ['por_revisar'],
 };
 
+// Versión 7: cuánto de los baños se pagó en efectivo (con la base fija esa plata no la ve la caja)
+const COLUMNAS_V7 = {
+  cuadres: ['banos_efectivo'],
+};
+
 // Columnas comunes para la futura sincronización con la nube (Fase 2)
 const COLUMNAS_SYNC = 'actualizado_en TEXT, sincronizado INTEGER NOT NULL DEFAULT 0';
 
@@ -145,7 +150,9 @@ const crearTabla = (nombre) => {
   const t = TABLAS[nombre];
   const pk = t.pk || 'id';
   const nuevas = [...(COLUMNAS_NUEVAS[nombre] || []), ...(COLUMNAS_V3[nombre] || []), ...(COLUMNAS_V5[nombre] || []), ...(COLUMNAS_V6[nombre] || [])];
+  const despues = COLUMNAS_V7[nombre] || []; // se agregan con ALTER aunque la tabla sea de la versión 2 o 4
   const cols = t.columnas
+    .filter((c) => !despues.includes(c))
     .filter((c) => TABLAS_V2.includes(nombre) || TABLAS_V4.includes(nombre) || !nuevas.includes(c))
     .map((c) => (c === pk ? `${c} TEXT PRIMARY KEY` : `${c}`));
   let fk = '';
@@ -184,6 +191,7 @@ const MIGRACIONES = [
   [...TABLAS_V4.map(crearTabla)].join('\n'),
   [...Object.entries(COLUMNAS_V5).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
   [...Object.entries(COLUMNAS_V6).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
+  [...Object.entries(COLUMNAS_V7).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
 ];
 
 const aplicarMigraciones = (db) => {

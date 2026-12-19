@@ -56,6 +56,8 @@ export interface EntradaCuadre {
   totalBanos: number;
   // Correcciones a mano (por ejemplo, transferencias que llegaron por baños)
   transferenciasManual?: number;
+  // Cuánto de los baños se pagó en efectivo: con la base fija la caja no ve esa plata
+  banosEfectivo?: number;
   datafonoManual?: number;
 }
 
@@ -83,6 +85,7 @@ export interface ResultadoCuadre {
 
   efectivo: MetodoResumen & { calculado: boolean; baseFija: boolean }; // contado - base - abonos en efectivo (o, con base fija: ventas ef − gastos ± lo que sobró/faltó)
   efectivoVentas: number; // lo que el sistema registró en efectivo (referencia)
+  banosEfectivo: number; // baños pagados en efectivo que se sumaron al efectivo
   transferencias: MetodoResumen & { sistema: number };
   datafono: MetodoResumen & { sistema: number };
   deben: MetodoResumen;
@@ -169,7 +172,11 @@ export const calcularCuadre = (e: EntradaCuadre): ResultadoCuadre => {
     return t.efectivo_esperado !== antes && t.efectivo_esperado !== antes + x.abEf;
   };
   const conBaseFija = efectivoCalculado && turnos.some(esBaseFija);
-  const efectivoValor = !efectivoCalculado
+  // Los baños en efectivo: con el conteo de todo el cajón ya venían adentro; con la base fija (o con
+  // la caja aún abierta) hay que sumarlos aparte
+  const banosEfectivo = Math.max(0, Math.min(Math.round(e.banosEfectivo || 0), Math.round(e.totalBanos || 0)));
+  const sumaBanosEf = !efectivoCalculado || conBaseFija ? banosEfectivo : 0;
+  const efectivoValor = sumaBanosEf + (!efectivoCalculado
     ? efectivoVentas
     : conBaseFija
       ? efectivoVentas -
@@ -180,7 +187,7 @@ export const calcularCuadre = (e: EntradaCuadre): ResultadoCuadre => {
             const x = efectivoDeTurno(t);
             return (t.efectivo_contado as number) - ((t.monto_inicial || 0) + x.ef - x.devEf + x.abEf);
           }))
-      : (efectivoContado as number) - base - abonosEfectivo;
+      : (efectivoContado as number) - base - abonosEfectivo);
 
   const transfSistema = pagTr.valor - devPor('transferencia');
   const datafonoSistema = pagDa.valor;
@@ -226,6 +233,7 @@ export const calcularCuadre = (e: EntradaCuadre): ResultadoCuadre => {
     abonos: { valor: abonosValor, efectivo: abonosEfectivo, otros: abonosValor - abonosEfectivo, operaciones: abonosLista.length },
     efectivo: { valor: efectivoValor, operaciones: pagEf.operaciones, calculado: efectivoCalculado, baseFija: conBaseFija },
     efectivoVentas,
+    banosEfectivo: sumaBanosEf,
     transferencias: { valor: transferencias, operaciones: pagTr.operaciones, sistema: transfSistema },
     datafono: { valor: datafono, operaciones: pagDa.operaciones, sistema: datafonoSistema },
     deben: { valor: deben, operaciones: pagFi.operaciones },

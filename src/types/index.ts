@@ -251,6 +251,7 @@ export interface Cuadre {
   banos_detalle?: BanoDelDia[];
   transferencias?: number; // Si se corrigió a mano (por ejemplo, transferencias de baños)
   datafono?: number;
+  banos_efectivo?: number; // Cuánto de los baños se pagó en efectivo
   resumen?: Record<string, unknown>; // Foto de los números al guardar (para el historial y el dashboard)
   notas?: string;
   empleado_id: string;
