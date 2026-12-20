@@ -56,6 +56,8 @@ export interface EntradaCuadre {
   totalBanos: number;
   // Correcciones a mano (por ejemplo, transferencias que llegaron por baños)
   transferenciasManual?: number;
+  // Cuánto de los baños se pagó en efectivo: con la base fija la caja no ve esa plata
+  banosEfectivo?: number;
   datafonoManual?: number;
 }
 
@@ -81,8 +83,9 @@ export interface ResultadoCuadre {
   hayTurnos: boolean;
   abonos: { valor: number; efectivo: number; otros: number; operaciones: number };
 
-  efectivo: MetodoResumen & { calculado: boolean }; // contado - base - abonos en efectivo
+  efectivo: MetodoResumen & { calculado: boolean; baseFija: boolean }; // contado - base - abonos en efectivo (o, con base fija: ventas ef − gastos ± lo que sobró/faltó)
   efectivoVentas: number; // lo que el sistema registró en efectivo (referencia)
+  banosEfectivo: number; // baños pagados en efectivo que se sumaron al efectivo
   transferencias: MetodoResumen & { sistema: number };
   datafono: MetodoResumen & { sistema: number };
   deben: MetodoResumen;
@@ -142,7 +145,49 @@ export const calcularCuadre = (e: EntradaCuadre): ResultadoCuadre => {
 
   const efectivoVentas = pagEf.valor - devPor('efectivo');
   const efectivoCalculado = efectivoContado !== null;
-  const efectivoValor = efectivoCalculado ? (efectivoContado as number) - base - abonosEfectivo : efectivoVentas;
+
+  // Hay dos formas de cerrar la caja:
+  //  - Antes: se contaba TODO el cajón. Efectivo del día = contado − base − deudas saldadas en efectivo
+  //    (los gastos ya salieron del cajón, así que el conteo ya los descuenta).
+  //  - Ahora (base fija): se saca el efectivo del día y se cuenta solo lo que se queda (la base, 160.000).
+  //    Efectivo del día = ventas en efectivo − gastos que salieron del cajón + lo que sobró o faltó al contar.
+  const efectivoDeTurno = (t: TurnoCaja) => {
+    const vt = e.ventas.filter((v) => v.turno_id === t.id && v.estado === 'completada');
+    const ef = suma(vt.flatMap((v) => v.pagos.filter((p) => p.metodo === 'efectivo').map((p) => p.monto)));
+    const devEf = suma(e.devoluciones.filter((d) => d.turno_id === t.id && d.metodo_reembolso === 'efectivo').map((d) => d.total));
+    const desde = t.abierto_en;
+    const hasta = t.cerrado_en || '9999';
+    const abEf = suma(
+      e.movimientosFiado
+        .filter((m) => m.tipo === 'abono' && !m.devolucion_id && (!m.metodo || m.metodo === 'efectivo') && m.creado_en >= desde && m.creado_en <= hasta)
+        .map((m) => m.monto)
+    );
+    return { ef, devEf, abEf };
+  };
+  const esBaseFija = (t: TurnoCaja) => {
+    if (typeof t.efectivo_esperado !== 'number') return false;
+    const x = efectivoDeTurno(t);
+    const antes = (t.monto_inicial || 0) + x.ef - x.devEf;
+    // Con el cierre de antes, lo esperado era base + efectivo del turno (con o sin las deudas saldadas)
+    return t.efectivo_esperado !== antes && t.efectivo_esperado !== antes + x.abEf;
+  };
+  const conBaseFija = efectivoCalculado && turnos.some(esBaseFija);
+  // Los baños en efectivo: con el conteo de todo el cajón ya venían adentro; con la base fija (o con
+  // la caja aún abierta) hay que sumarlos aparte
+  const banosEfectivo = Math.max(0, Math.min(Math.round(e.banosEfectivo || 0), Math.round(e.totalBanos || 0)));
+  const sumaBanosEf = !efectivoCalculado || conBaseFija ? banosEfectivo : 0;
+  const efectivoValor = sumaBanosEf + (!efectivoCalculado
+    ? efectivoVentas
+    : conBaseFija
+      ? efectivoVentas -
+        totalGastos +
+        suma(turnos.map((t) => {
+            if (esBaseFija(t)) return (t.efectivo_contado as number) - (t.efectivo_esperado as number);
+            // Un cierre de antes el mismo día: solo cuenta lo que sobró o faltó en su conteo
+            const x = efectivoDeTurno(t);
+            return (t.efectivo_contado as number) - ((t.monto_inicial || 0) + x.ef - x.devEf + x.abEf);
+          }))
+      : (efectivoContado as number) - base - abonosEfectivo);
 
   const transfSistema = pagTr.valor - devPor('transferencia');
   const datafonoSistema = pagDa.valor;
@@ -186,8 +231,9 @@ export const calcularCuadre = (e: EntradaCuadre): ResultadoCuadre => {
     cajaAbierta,
     hayTurnos: turnos.length > 0,
     abonos: { valor: abonosValor, efectivo: abonosEfectivo, otros: abonosValor - abonosEfectivo, operaciones: abonosLista.length },
-    efectivo: { valor: efectivoValor, operaciones: pagEf.operaciones, calculado: efectivoCalculado },
+    efectivo: { valor: efectivoValor, operaciones: pagEf.operaciones, calculado: efectivoCalculado, baseFija: conBaseFija },
     efectivoVentas,
+    banosEfectivo: sumaBanosEf,
     transferencias: { valor: transferencias, operaciones: pagTr.operaciones, sistema: transfSistema },
     datafono: { valor: datafono, operaciones: pagDa.operaciones, sistema: datafonoSistema },
     deben: { valor: deben, operaciones: pagFi.operaciones },

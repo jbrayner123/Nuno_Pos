@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { usarBuscadorListo } from '../../hooks/usarBuscadorListo';
-import { Cliente, Mascota } from '../../types';
+import { Cliente, Mascota, Venta } from '../../types';
 import { formatCOP, formatTelefono, formatDateConHora } from '../../utils/formatters';
 import { DogIcon, CatIcon, PetSpeciesIcon } from '../common/PetIcons';
 import { ResizableSplit } from '../common/ResizableSplit';
@@ -11,6 +11,8 @@ import { NeoDatePicker } from '../common/NeoDatePicker';
 import { hoyLocal as hoyTexto } from '../../utils/cuadre';
 import { avisar, confirmar } from '../../utils/dialogos';
 import { NuevoCliente } from './NuevoCliente';
+import { FacturasCliente, FilaFactura } from './FacturasCliente';
+import { Recibo } from '../caja/partes/Recibo';
 import { Aviso, Segmentos, Titulo, Ventana, botonChico, botonPrincipal, botonSuave, campo, etiqueta } from '../common/formulario';
 import { actualizarClientesBanos } from './usarClientesBanos';
 import { usarAgendaBanos } from '../agenda/usarAgendaBanos';
@@ -74,6 +76,7 @@ export const ClientesView: React.FC = () => {
   const [activeDossierTab, setActiveDossierTab] = useState<
     'resumen' | 'mascotas' | 'citas' | 'compras' | 'fiados'
   >('resumen');
+  const [reciboVenta, setReciboVenta] = useState<Venta | null>(null);
   useEffect(() => {
     try {
       const id = sessionStorage.getItem('nuno_open_cliente_id');
@@ -587,7 +590,7 @@ export const ClientesView: React.FC = () => {
               { id: 'resumen', label: 'Resumen' },
               { id: 'mascotas', label: 'Mascotas', count: cliMascotas.length },
               { id: 'citas', label: 'Citas', count: cliCitas.length },
-              { id: 'compras', label: 'Compras', count: cliVentasAll.length },
+              { id: 'compras', label: 'Facturas', count: cliVentasAll.length },
               { id: 'fiados', label: 'Fiados', count: clientMovs.length },
             ];
 
@@ -631,18 +634,7 @@ export const ClientesView: React.FC = () => {
               </div>
             );
 
-            const ventaRow = (v: (typeof ventas)[number]) => (
-              <div key={v.id} className="rounded-2xl bg-white border border-[#ecedf2] px-3 py-2.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <strong className="block text-sm text-[#1c1c1e]">{v.numero}</strong>
-                  <span className="block text-xs text-gray-500">{formatDateConHora(v.fecha_hora)}</span>
-                </div>
-                <div className="text-right shrink-0">
-                  <span className="block font-display font-bold text-[#1c1c1e]">{formatCOP(v.total)}</span>
-                  {v.estado !== 'completada' && <span className="text-[11px] text-[#d9534f] capitalize">{v.estado}</span>}
-                </div>
-              </div>
-            );
+            const ventaRow = (v: (typeof ventas)[number]) => <FilaFactura key={v.id} venta={v} onAbrir={() => setReciboVenta(v)} />;
 
             return (
               <div className={`${card} flex flex-col overflow-hidden`}>
@@ -827,7 +819,7 @@ export const ClientesView: React.FC = () => {
                       {isAdmin && (
                       <div className="flex flex-col gap-2">
                         {sectionHead(
-                          'Últimas compras',
+                          'Últimas facturas',
                           cliVentasAll.length > 3 && (
                             <button onClick={() => setActiveDossierTab('compras')} className={linkBtn}>
                               Ver todas
@@ -915,7 +907,7 @@ export const ClientesView: React.FC = () => {
                   {/* COMPRAS */}
                   {activeDossierTab === 'compras' && (
                     <div className="flex flex-col gap-2">
-                      {cliVentasAll.length === 0 ? emptyBox('Aún no ha comprado') : cliVentasAll.map(ventaRow)}
+                      <FacturasCliente ventas={cliVentasAll} />
                     </div>
                   )}
 
@@ -1220,6 +1212,7 @@ export const ClientesView: React.FC = () => {
           }}
         />
       )}
+      {reciboVenta && <Recibo venta={reciboVenta} onCerrar={() => setReciboVenta(null)} />}
     </div>
   );
 };

@@ -1,516 +1,335 @@
-// Ventana con todo el detalle de un cierre de caja (ventas, pagos, diferencia).
-import React from 'react';
+// Ventana con todo el detalle de un cierre de caja: si cuadró, cómo pagaron y
+// cada venta. Pensada para leerse de un vistazo: lo importante grande arriba,
+// colores por forma de pago y las ventas en una sola lista con filtros.
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import type { TurnoCaja } from '../../types';
-import { formatCOP, formatDateConHora, formatDuracionTurno, formatDateCorto } from '../../utils/formatters';
+import type { MetodoPago, TurnoCaja, Venta } from '../../types';
+import { formatCOP, formatDuracionTurno, plural } from '../../utils/formatters';
+import { Ventana, botonPrincipal, botonSuave } from '../common/formulario';
+import { Recibo } from '../caja/partes/Recibo';
+import { gananciaDe } from '../../utils/ganancia';
+
+const PASO = 40;
+
+const METODOS: { k: MetodoPago; t: string; i: string; barra: string; chip: string }[] = [
+  { k: 'efectivo', t: 'Efectivo', i: 'payments', barra: '#7cc9bd', chip: 'bg-[#a6dcd4]/45 text-[#134e4a]' },
+  { k: 'transferencia', t: 'Transferencia', i: 'account_balance', barra: '#f0c43c', chip: 'bg-[#f6d066]/45 text-[#5c4300]' },
+  { k: 'datafono', t: 'Datáfono', i: 'credit_card', barra: '#a9a3e6', chip: 'bg-[#dcdaf2] text-[#312e81]' },
+  { k: 'fiado', t: 'Fiado', i: 'edit_note', barra: '#f08fa3', chip: 'bg-[#fadadd] text-[#8a1c3a]' },
+];
+const METODO = Object.fromEntries(METODOS.map((m) => [m.k, m])) as Record<MetodoPago, (typeof METODOS)[number]>;
+
+const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' });
+const fechaLarga = (iso: string) => {
+  const t = new Date(iso).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const iniciales = (n: string) =>
+  n
+    .split(' ')
+    .filter(Boolean)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+/** Un número en una caja de la cuenta del efectivo. */
+const Paso: React.FC<{ signo?: string; titulo: string; valor: string; fuerte?: boolean }> = ({ signo, titulo, valor, fuerte }) => (
+  <div className="flex items-center gap-2 min-w-0">
+    {signo && <span className="w-7 h-7 rounded-full bg-white/70 text-[#1c1c1e] font-bold flex items-center justify-center shrink-0">{signo}</span>}
+    <div className={`rounded-2xl px-3.5 py-2 min-w-0 ${fuerte ? 'bg-[#1c1c1e] text-white' : 'bg-white/80 text-[#1c1c1e]'}`}>
+      <span className={`block text-[11px] ${fuerte ? 'text-white/70' : 'text-[#5b6577]'}`}>{titulo}</span>
+      <strong className="block font-display text-[17px] leading-tight whitespace-nowrap">{valor}</strong>
+    </div>
+  </div>
+);
 
 export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }> = ({ turno, onCerrar }) => {
-  const { ventas, clientes, empleados } = useApp();
+  const { ventas, clientes, empleados, productos, devoluciones } = useApp();
+  const [filtro, setFiltro] = useState<MetodoPago | 'todas' | 'anuladas'>('todas');
+  const [cuantas, setCuantas] = useState(PASO);
+  const [viendo, setViendo] = useState<Venta | null>(null);
+
+  const d = useMemo(() => {
+    const delTurno = ventas.filter((v) => v.turno_id === turno.id).sort((a, b) => b.fecha_hora.localeCompare(a.fecha_hora));
+    const buenas = delTurno.filter((v) => v.estado === 'completada');
+    const porMetodo = Object.fromEntries(METODOS.map((m) => [m.k, { total: 0, ventas: 0 }])) as Record<MetodoPago, { total: number; ventas: number }>;
+    for (const v of buenas) {
+      for (const p of v.pagos) porMetodo[p.metodo].total += p.monto;
+      for (const k of new Set(v.pagos.map((p) => p.metodo))) porMetodo[k].ventas++;
+    }
+    const total = buenas.reduce((a, v) => a + v.total, 0);
+    const unidades = buenas.reduce((a, v) => a + v.items.reduce((s, i) => s + i.cantidad, 0), 0);
+    const ganancia = gananciaDe(buenas, productos, '0000-01-01', '9999-12-31', devoluciones);
+    return { delTurno, buenas, porMetodo, total, unidades, ganancia, anuladas: delTurno.length - buenas.length };
+  }, [ventas, productos, devoluciones, turno.id]);
+
+  const abierta = turno.estado === 'abierto';
+  const efectivo = d.porMetodo.efectivo.total;
+  const debiaHaber = turno.efectivo_esperado ?? turno.monto_inicial + efectivo;
+  const contado = turno.efectivo_contado;
+  const diferencia = contado !== undefined ? contado - debiaHaber : (turno.diferencia ?? 0);
+  const cajero = empleados.find((e) => e.id === turno.empleado_id)?.nombre_completo || 'Cajero';
+
+  const resultado = abierta
+    ? { fondo: 'bg-[#dcdaf2]', icono: 'schedule', titulo: 'La caja sigue abierta', detalle: 'El efectivo se cuenta al cerrar.' }
+    : diferencia === 0
+      ? { fondo: 'bg-[#a6dcd4]', icono: 'check_circle', titulo: '¡Cuadró exacto!', detalle: 'Lo contado es igual a lo que debía haber.' }
+      : diferencia > 0
+        ? { fondo: 'bg-[#f6d066]', icono: 'trending_up', titulo: `Sobraron ${formatCOP(diferencia)}`, detalle: 'Hay más efectivo del que debía haber.' }
+        : { fondo: 'bg-[#f7b6b0]', icono: 'trending_down', titulo: `Faltaron ${formatCOP(-diferencia)}`, detalle: 'Hay menos efectivo del que debía haber.' };
+
+  const billetes = Object.entries(turno.conteo_cierre ?? {})
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => Number(b[0]) - Number(a[0]));
+
+  const lista = d.delTurno.filter((v) =>
+    filtro === 'todas' ? true : filtro === 'anuladas' ? v.estado !== 'completada' : v.estado === 'completada' && v.pagos.some((p) => p.metodo === filtro)
+  );
+  const elegir = (f: typeof filtro) => {
+    setFiltro(f);
+    setCuantas(PASO);
+  };
+  const filtros: { k: typeof filtro; t: string; n: number }[] = [
+    { k: 'todas', t: 'Todas', n: d.delTurno.length },
+    ...METODOS.filter((m) => d.porMetodo[m.k].ventas > 0).map((m) => ({ k: m.k, t: m.t, n: d.porMetodo[m.k].ventas })),
+    ...(d.anuladas ? [{ k: 'anuladas' as const, t: 'Anuladas', n: d.anuladas }] : []),
+  ];
+
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCerrar();
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/75 backdrop-blur-sm p-3 md:p-6 font-body cursor-pointer overflow-y-auto animate-in fade-in duration-200"
+    <Ventana
+      titulo={`Cierre de caja · ${new Date(turno.abierto_en).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' })}`}
+      subtitulo={
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{fechaLarga(turno.abierto_en)}</span>
+          <span className="text-[#c9ccd4]">·</span>
+          <span>
+            {hora(turno.abierto_en)} a {turno.cerrado_en ? hora(turno.cerrado_en) : 'ahora'}
+          </span>
+          <span className={`rounded-full px-2 py-px text-[11px] font-semibold ${abierta ? 'bg-[#dcdaf2] text-[#312e81]' : 'bg-[#a6dcd4]/50 text-[#134e4a]'}`}>
+            {abierta ? 'Abierta' : 'Cerrada'}
+          </span>
+        </span>
+      }
+      icono="point_of_sale"
+      ancho="max-w-5xl"
+      onCerrar={onCerrar}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white border-[3px] border-[#1c1c1e] neo-shadow-2xl max-w-5xl xl:max-w-6xl w-full my-auto max-h-[92vh] overflow-y-auto cursor-default flex flex-col"
-      >
-        {/* Header - Limpio, profesional y sobrio (sin texto robótico) */}
-        <div className="bg-[#1c1c1e] text-white px-5 py-4 border-b-[3px] border-[#1c1c1e] flex items-center justify-between gap-3 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 bg-[#a6dcd4] border-2 border-white text-[#1c1c1e] flex items-center justify-center flex-shrink-0 font-bold">
-              <span className="material-symbols-outlined text-xl">point_of_sale</span>
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-display font-black text-base md:text-lg uppercase tracking-tight truncate">
-                  Cierre de caja del {formatDateCorto(turno.abierto_en)}
-                </h3>
-                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 border ${
-                  turno.estado === 'abierto'
-                    ? 'bg-[#eff6ff] text-[#1e40af] border-[#3b82f6]'
-                    : 'bg-[#dcfce7] text-[#14532d] border-[#16a34a]'
-                }`}>
-                  {turno.estado === 'abierto' ? 'En Curso' : 'Cerrado'}
-                </span>
+      <div data-detalle-cierre className="flex flex-col gap-4">
+        {/* 1. ¿Cuadró? + total vendido */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-3">
+          <section className={`rounded-[26px] p-5 flex flex-col justify-center gap-5 ${resultado.fondo}`} data-resultado-cierre>
+            <div className="flex items-center gap-3">
+              <span className="w-12 h-12 rounded-2xl bg-white/70 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[28px] text-[#1c1c1e]">{resultado.icono}</span>
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#1c1c1e]/70">¿Cuadró el efectivo?</p>
+                <h4 className="font-display font-bold text-[24px] leading-tight text-[#1c1c1e]">{resultado.titulo}</h4>
+                <p className="text-[13px] text-[#1c1c1e]/75">{resultado.detalle}</p>
               </div>
-              <p className="font-mono text-[11px] text-gray-300 truncate">
-                {formatDateConHora(turno.abierto_en)}
-                {turno.cerrado_en && ` — ${formatDateConHora(turno.cerrado_en)}`}
+            </div>
+            <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Paso titulo="Empezó con" valor={formatCOP(turno.monto_inicial)} />
+              <Paso signo="+" titulo="Ventas en efectivo" valor={formatCOP(efectivo)} />
+              <Paso signo="=" titulo="Debía haber" valor={formatCOP(debiaHaber)} fuerte />
+              {!abierta && contado !== undefined && <Paso signo="↔" titulo="Se contó" valor={formatCOP(contado)} />}
+            </div>
+            {billetes.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-[#1c1c1e]/70 mr-1">Lo contado:</span>
+                {billetes.map(([valor, n]) => (
+                  <span key={valor} className="rounded-full bg-white/70 px-2 py-0.5 text-[11.5px] text-[#1c1c1e]">
+                    <b>{n}</b> × {formatCOP(Number(valor))}
+                  </span>
+                ))}
+              </div>
+            )}
+            </div>
+          </section>
+
+          <section className="rounded-[26px] p-5 bg-[#1c1c1e] text-white flex flex-col justify-between gap-4">
+            <div>
+              <p className="text-xs text-white/60">Total vendido</p>
+              <p className="font-display font-bold text-[34px] leading-tight whitespace-nowrap">{formatCOP(d.total)}</p>
+              <p className="text-[13px] text-white/70">
+                {plural(d.buenas.length, 'venta')} · {plural(d.unidades, 'producto')}
+                {d.anuladas > 0 && ` · ${plural(d.anuladas, 'anulada')}`}
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#1c1c1e] hover:bg-gray-100 border-2 border-white font-headline font-bold text-xs uppercase cursor-pointer transition-colors"
-              title="Imprimir comprobante"
-            >
-              <span className="material-symbols-outlined text-base">print</span>
-              <span>Imprimir</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onCerrar()}
-              className="w-8 h-8 bg-white text-[#1c1c1e] border-2 border-white font-black text-sm hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer transition-colors"
-              title="Cerrar ventana"
-            >
-              ✕
-            </button>
-          </div>
+            <div className="rounded-2xl bg-[#f6d066] text-[#1c1c1e] px-3.5 py-2.5" data-ganancia-cierre>
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold">
+                <span className="material-symbols-outlined text-[17px]">savings</span>
+                Ganancia de esta caja
+              </span>
+              <strong className="block font-display text-[24px] leading-tight">{formatCOP(d.ganancia.ganancia)}</strong>
+              <span className="block text-[11.5px] text-[#1c1c1e]/75">
+                {d.ganancia.sinCosto > 0
+                  ? `Sin contar ${formatCOP(Math.round(d.ganancia.sinCosto))} de productos sin costo`
+                  : 'Lo vendido menos lo que costó'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl bg-white/10 px-3 py-2.5">
+              <span className="w-9 h-9 rounded-full bg-[#a6dcd4] text-[#1c1c1e] text-xs font-bold flex items-center justify-center shrink-0">{iniciales(cajero)}</span>
+              <div className="min-w-0 flex-1">
+                <span className="block text-[11px] text-white/60">{abierta ? 'La abrió' : 'La cerró'}</span>
+                <strong className="block text-sm truncate">{cajero}</strong>
+              </div>
+              <div className="text-right shrink-0">
+                <span className="block text-[11px] text-white/60">Estuvo abierta</span>
+                <strong className="block text-sm">{formatDuracionTurno(turno.abierto_en, turno.cerrado_en)}</strong>
+              </div>
+            </div>
+          </section>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-4 sm:p-6 md:p-8 flex flex-col gap-5 text-xs">
-          {(() => {
-            const shiftSales = ventas.filter((v) => v.turno_id === turno.id);
-            const completedSales = shiftSales.filter((v) => v.estado === 'completada');
-            const totalVentasTurno = completedSales.reduce((sum, v) => sum + v.total, 0);
+        {turno.notas_cierre && (
+          <div className="rounded-2xl bg-[#fff4cc] px-4 py-3 flex gap-2.5 text-sm text-[#5c4300]">
+            <span className="material-symbols-outlined text-lg shrink-0">sticky_note_2</span>
+            <p>
+              <b>Nota del cierre:</b> {turno.notas_cierre}
+            </p>
+          </div>
+        )}
 
-            // Flatten all individual payments
-            const allPagos = completedSales.flatMap((v) =>
-              v.pagos.map((p) => ({
-                ...p,
-                ventaNumero: v.numero,
-                ventaHora: v.fecha_hora,
-                clienteId: v.cliente_id,
-              }))
-            );
+        {/* 2. Cómo pagaron */}
+        <section className="rounded-[26px] bg-[#f5f6fa] p-5" data-como-pagaron>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h4 className="font-display font-bold text-[17px] text-[#1c1c1e]">Cómo pagaron</h4>
+            <span className="text-xs text-[#6e6e76]">Toca una para ver solo esas ventas</span>
+          </div>
+          {d.total > 0 && (
+            <div className="flex h-3.5 w-full gap-[2px] rounded-full overflow-hidden mb-4" aria-hidden>
+              {METODOS.filter((m) => d.porMetodo[m.k].total > 0).map((m) => (
+                <span key={m.k} style={{ width: `${(d.porMetodo[m.k].total / d.total) * 100}%`, background: m.barra }} className="h-full first:rounded-l-full last:rounded-r-full" />
+              ))}
+            </div>
+          )}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {METODOS.map((m) => {
+              const x = d.porMetodo[m.k];
+              const activo = filtro === m.k;
+              return (
+                <button
+                  key={m.k}
+                  type="button"
+                  disabled={!x.ventas}
+                  onClick={() => elegir(activo ? 'todas' : m.k)}
+                  className={`text-left rounded-2xl bg-white p-3.5 flex flex-col gap-1 transition-all cursor-pointer disabled:cursor-default disabled:opacity-55 ${
+                    activo ? 'ring-2 ring-[#1c1c1e]' : 'hover:-translate-y-0.5'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: m.barra }} />
+                    <span className="text-[13px] font-semibold text-[#1c1c1e]">{m.t}</span>
+                    <span className={`material-symbols-outlined text-[18px] ml-auto rounded-lg p-1 ${m.chip}`}>{m.i}</span>
+                  </span>
+                  <strong className="font-display text-[20px] text-[#1c1c1e] leading-tight">{formatCOP(x.total)}</strong>
+                  <span className="text-[11.5px] text-[#6e6e76]">
+                    {x.ventas ? plural(x.ventas, 'venta') : 'Ninguna'}
+                    {d.total > 0 && x.total > 0 && ` · ${Math.round((x.total / d.total) * 100)}%`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-            const pagosEfectivo = allPagos.filter((p) => p.metodo === 'efectivo');
-            const pagosTransferencia = allPagos.filter((p) => p.metodo === 'transferencia' || p.metodo === 'datafono');
-            const pagosFiado = allPagos.filter((p) => p.metodo === 'fiado');
+        {/* 3. Ventas de esta caja */}
+        <section className="rounded-[26px] border border-[#ecedf2] p-5" data-ventas-cierre>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <h4 className="font-display font-bold text-[17px] text-[#1c1c1e]">Ventas de esta caja</h4>
+            <div className="flex flex-wrap gap-1.5">
+              {filtros.map((f) => (
+                <button
+                  key={f.k}
+                  type="button"
+                  onClick={() => elegir(f.k)}
+                  className={`h-8 px-3 rounded-full text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    filtro === f.k ? 'bg-[#1c1c1e] text-white' : 'bg-[#f5f6fa] text-[#1c1c1e] hover:bg-[#e8e9ef]'
+                  }`}
+                >
+                  {f.t}
+                  <span className={`rounded-full px-1.5 text-[11px] ${filtro === f.k ? 'bg-white/20' : 'bg-white'}`}>{f.n}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-            const cobrosEfectivo = pagosEfectivo.reduce((sum, p) => sum + p.monto, 0);
-            const cobrosTransferencia = pagosTransferencia.reduce((sum, p) => sum + p.monto, 0);
-            const cobrosFiado = pagosFiado.reduce((sum, p) => sum + p.monto, 0);
-
-            const baseInicial = turno.monto_inicial;
-            const efectivoEsperado = turno.efectivo_esperado !== undefined
-              ? turno.efectivo_esperado
-              : (baseInicial + cobrosEfectivo);
-
-            const efectivoContado = turno.efectivo_contado;
-            const diferencia = efectivoContado !== undefined
-              ? (efectivoContado - efectivoEsperado)
-              : (turno.diferencia ?? 0);
-
-            const emp = empleados.find((e) => e.id === turno.empleado_id);
-            const cajeroNombre = emp?.nombre_completo || 'Cajero';
-            const totalItemsVendidos = completedSales.reduce((sum, s) => sum + s.items.reduce((acc, i) => acc + i.cantidad, 0), 0);
-
-            return (
-              <>
-                {/* 1. Resumen de Recaudo por Medios de Pago (Las 3 formas de ingreso + Total) */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {/* Efectivo */}
-                  <div className="p-3.5 bg-white border-2 border-[#1c1c1e] neo-shadow-xs">
-                    <div className="flex items-center justify-between text-gray-500 mb-1">
-                      <span className="font-headline font-bold text-[11px] uppercase tracking-wider">En efectivo</span>
-                      <span className="material-symbols-outlined text-base text-[#15803d]">payments</span>
-                    </div>
-                    <div className="font-mono font-black text-lg text-[#1c1c1e]">
-                      {formatCOP(cobrosEfectivo)}
-                    </div>
-                    <span className="text-[10px] text-gray-500 font-mono">
-                      {pagosEfectivo.length} {pagosEfectivo.length === 1 ? 'pago en gaveta' : 'pagos en gaveta'}
-                    </span>
-                  </div>
-
-                  {/* Transferencias */}
-                  <div className="p-3.5 bg-white border-2 border-[#1c1c1e] neo-shadow-xs">
-                    <div className="flex items-center justify-between text-gray-500 mb-1">
-                      <span className="font-headline font-bold text-[11px] uppercase tracking-wider">Transferencias y datáfono</span>
-                      <span className="material-symbols-outlined text-base text-[#0284c7]">account_balance</span>
-                    </div>
-                    <div className="font-mono font-black text-lg text-[#0284c7]">
-                      {formatCOP(cobrosTransferencia)}
-                    </div>
-                    <span className="text-[10px] text-gray-500 font-mono">
-                      {pagosTransferencia.length} {pagosTransferencia.length === 1 ? 'pago' : 'pagos'} (bancos, Nequi o datáfono)
-                    </span>
-                  </div>
-
-                  {/* Fiados */}
-                  <div className="p-3.5 bg-white border-2 border-[#1c1c1e] neo-shadow-xs">
-                    <div className="flex items-center justify-between text-gray-500 mb-1">
-                      <span className="font-headline font-bold text-[11px] uppercase tracking-wider">Fiado</span>
-                      <span className="material-symbols-outlined text-base text-[#b45309]">assignment_late</span>
-                    </div>
-                    <div className="font-mono font-black text-lg text-[#b45309]">
-                      {formatCOP(cobrosFiado)}
-                    </div>
-                    <span className="text-[10px] text-gray-500 font-mono">
-                      {pagosFiado.length} {pagosFiado.length === 1 ? 'crédito otorgado' : 'créditos otorgados'}
-                    </span>
-                  </div>
-
-                  {/* Gran Total */}
-                  <div className="p-3.5 bg-[#f2f3f8] border-2 border-[#1c1c1e] neo-shadow-xs">
-                    <div className="flex items-center justify-between text-[#2f7d7d] mb-1">
-                      <span className="font-headline font-bold text-[11px] uppercase tracking-wider">Total vendido</span>
-                      <span className="material-symbols-outlined text-base">receipt_long</span>
-                    </div>
-                    <div className="font-mono font-black text-lg text-[#2f7d7d]">
-                      {formatCOP(totalVentasTurno)}
-                    </div>
-                    <span className="text-[10px] text-gray-600 font-mono">
-                      {completedSales.length} {completedSales.length === 1 ? 'factura completada' : 'facturas completadas'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 2. Cuadre de Gaveta de Efectivo + Datos del Cajero y Observaciones */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                  {/* Cuadre de Efectivo Físico (2 columnas) */}
-                  <div className="lg:col-span-2 bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs">
-                    <div className="flex items-center justify-between border-b-2 border-[#1c1c1e] pb-2 mb-3">
-                      <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#1c1c1e]">
-                        <span className="material-symbols-outlined text-base text-[#2f7d7d]">point_of_sale</span>
-                        <span>¿Cuadró el efectivo?</span>
-                      </div>
-                      <span className="text-[10px] font-mono text-gray-500 font-bold">
-                        Lo que debía haber vs lo contado
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs">
-                      <div className="p-2.5 bg-[#f5f6fa] border border-[#1c1c1e]">
-                        <span className="text-[10px] text-gray-500 uppercase font-bold block">Empezó con</span>
-                        <strong className="text-sm text-[#1c1c1e] block mt-0.5">{formatCOP(baseInicial)}</strong>
-                      </div>
-
-                      <div className="p-2.5 bg-[#f0fdf4] border border-[#16a34a]">
-                        <span className="text-[10px] text-[#166534] uppercase font-bold block">+ Ventas en efectivo</span>
-                        <strong className="text-sm text-[#15803d] block mt-0.5">+{formatCOP(cobrosEfectivo)}</strong>
-                      </div>
-
-                      <div className="p-2.5 bg-[#eff6ff] border border-[#2563eb]">
-                        <span className="text-[10px] text-[#1e40af] uppercase font-bold block">= Debía haber</span>
-                        <strong className="text-sm text-[#1d4ed8] block mt-0.5">{formatCOP(efectivoEsperado)}</strong>
-                      </div>
-
-                      <div className="p-2.5 bg-[#fefce8] border border-[#ca8a04]">
-                        <span className="text-[10px] text-[#854d0e] uppercase font-bold block">Se contó</span>
-                        <strong className="text-sm text-[#713f12] block mt-0.5">
-                          {efectivoContado !== undefined ? formatCOP(efectivoContado) : 'En curso'}
-                        </strong>
-                      </div>
-                    </div>
-
-                    {/* Resultado del Cuadre */}
-                    <div className="mt-3 p-2.5 bg-[#f5f6fa] border border-[#1c1c1e] flex items-center justify-between flex-wrap gap-2">
-                      <span className="font-headline font-bold text-xs uppercase text-[#1c1c1e]">
-                        Resultado:
-                      </span>
-                      {turno.estado === 'abierto' ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#eff6ff] border border-[#3b82f6] text-[#1e40af] font-mono text-xs font-bold">
-                          <span className="material-symbols-outlined text-sm animate-spin">sync</span>
-                          Caja abierta
-                        </span>
-                      ) : diferencia === 0 ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#dcfce7] border border-[#16a34a] text-[#14532d] font-mono text-xs font-black">
-                          <span className="material-symbols-outlined text-sm font-bold">check_circle</span>
-                          ¡Cuadró exacto!
-                        </span>
-                      ) : diferencia > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#fef9c3] border border-[#ca8a04] text-[#713f12] font-mono text-xs font-black">
-                          <span className="material-symbols-outlined text-sm font-bold">arrow_upward</span>
-                          Sobró: +{formatCOP(diferencia)}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#fee2e2] border border-[#dc2626] text-[#7f1d1d] font-mono text-xs font-black">
-                          <span className="material-symbols-outlined text-sm font-bold">arrow_downward</span>
-                          Faltó: {formatCOP(diferencia)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Cajero y Observaciones (1 columna) */}
-                  <div className="bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center gap-2.5 border-b-2 border-[#1c1c1e] pb-2 mb-3">
-                        <div className="w-8 h-8 bg-[#a6dcd4] border border-[#1c1c1e] rounded-full flex items-center justify-center font-display font-black text-xs text-[#1c1c1e]">
-                          {cajeroNombre.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-gray-500 font-bold block uppercase leading-none">Quién cerró</span>
-                          <strong className="text-xs text-[#1c1c1e]">{cajeroNombre}</strong>
-                        </div>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] text-gray-500 font-bold uppercase block mb-1">
-                          Notas:
-                        </span>
-                        {turno.notas_cierre ? (
-                          <p className="bg-[#fffbeb] border border-[#ca8a04] p-2.5 text-xs text-[#713f12] font-body italic leading-relaxed">
-                            "{turno.notas_cierre}"
-                          </p>
-                        ) : (
-                          <p className="bg-gray-50 border border-gray-300 p-2 text-xs text-gray-500 italic">
-                            Sin notas.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mt-3 pt-2 border-t border-gray-200 font-mono text-[11px] text-gray-500 flex justify-between">
-                      <span>Estuvo abierta:</span>
-                      <strong className="text-[#1c1c1e]">
-                        {formatDuracionTurno(turno.abierto_en, turno.cerrado_en)}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. SECCIÓN DEDICADA: Transferencias y Fiados de ese día */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {/* Panel 1: Transferencias Bancarias (Nequi / Daviplata / Bancos) */}
-                  <div className="bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs">
-                    <div className="flex items-center justify-between border-b-2 border-[#1c1c1e] pb-2 mb-3">
-                      <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#0284c7]">
-                        <span className="material-symbols-outlined text-base">account_balance</span>
-                        <span>Transferencias ({pagosTransferencia.length})</span>
-                      </div>
-                      <span className="font-mono text-xs font-black text-[#0284c7] bg-[#e0f2fe] px-2 py-0.5 border border-[#0284c7]">
-                        Total: {formatCOP(cobrosTransferencia)}
-                      </span>
-                    </div>
-
-                    {pagosTransferencia.length === 0 ? (
-                      <div className="p-4 bg-gray-50 border border-dashed border-gray-300 text-center text-gray-500 font-mono text-xs">
-                        No se recibieron pagos por transferencia en este turno.
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto border border-[#1c1c1e]">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-[#f2f3f8] font-headline uppercase text-[10px] border-b border-[#1c1c1e]">
-                              <th className="p-2 border-r border-[#1c1c1e]">Factura</th>
-                              <th className="p-2 border-r border-[#1c1c1e]">Cliente</th>
-                              <th className="p-2 border-r border-[#1c1c1e]">Comprobante / Ref</th>
-                              <th className="p-2 text-right">Monto</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {pagosTransferencia.map((p) => {
-                              const cli = clientes.find((c) => c.id === p.clienteId);
-                              return (
-                                <tr key={p.id} className="border-b border-gray-200 hover:bg-gray-50">
-                                  <td className="p-2 border-r border-gray-200 font-mono font-bold text-[#1c1c1e]">
-                                    {p.ventaNumero}
-                                  </td>
-                                  <td className="p-2 border-r border-gray-200">
-                                    {cli?.nombre_completo || 'Venta Mostrador'}
-                                  </td>
-                                  <td className="p-2 border-r border-gray-200 font-mono text-[11px] text-gray-600">
-                                    {p.referencia || 'Nequi / Bancolombia'}
-                                  </td>
-                                  <td className="p-2 text-right font-mono font-bold text-[#0284c7]">
-                                    {formatCOP(p.monto)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Panel 2: Fiados / Créditos Otorgados en el Turno */}
-                  <div className="bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs">
-                    <div className="flex items-center justify-between border-b-2 border-[#1c1c1e] pb-2 mb-3">
-                      <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#b45309]">
-                        <span className="material-symbols-outlined text-base">assignment_late</span>
-                        <span>Fiados ({pagosFiado.length})</span>
-                      </div>
-                      <span className="font-mono text-xs font-black text-[#b45309] bg-[#fef3c7] px-2 py-0.5 border border-[#ca8a04]">
-                        Total Fiado: {formatCOP(cobrosFiado)}
-                      </span>
-                    </div>
-
-                    {pagosFiado.length === 0 ? (
-                      <div className="p-4 bg-gray-50 border border-dashed border-gray-300 text-center text-gray-500 font-mono text-xs">
-                        No se registraron ventas fiadas en este turno.
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto border border-[#1c1c1e]">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-[#fef9c3] font-headline uppercase text-[10px] border-b border-[#1c1c1e]">
-                              <th className="p-2 border-r border-[#1c1c1e]">Factura</th>
-                              <th className="p-2 border-r border-[#1c1c1e]">Cliente con Deuda</th>
-                              <th className="p-2 border-r border-[#1c1c1e]">Teléfono</th>
-                              <th className="p-2 text-right">Saldo Fiado</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {pagosFiado.map((p) => {
-                              const cli = clientes.find((c) => c.id === p.clienteId);
-                              return (
-                                <tr key={p.id} className="border-b border-gray-200 hover:bg-gray-50">
-                                  <td className="p-2 border-r border-gray-200 font-mono font-bold text-[#1c1c1e]">
-                                    {p.ventaNumero}
-                                  </td>
-                                  <td className="p-2 border-r border-gray-200 font-semibold text-[#1c1c1e]">
-                                    {cli?.nombre_completo || 'Cliente'}
-                                  </td>
-                                  <td className="p-2 border-r border-gray-200 font-mono text-[11px] text-gray-600">
-                                    {cli?.telefono || '—'}
-                                  </td>
-                                  <td className="p-2 text-right font-mono font-bold text-[#b45309]">
-                                    {formatCOP(p.monto)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 4. Tabla Detallada de Facturación del Turno */}
-                <div className="bg-white border-2 border-[#1c1c1e] p-4 neo-shadow-xs flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between border-b-2 border-[#1c1c1e] pb-2 flex-wrap gap-2">
-                    <div className="flex items-center gap-1.5 font-headline font-black text-xs uppercase text-[#1c1c1e]">
-                      <span className="material-symbols-outlined text-base text-[#2f7d7d]">receipt</span>
-                      <span>Ventas de esta caja ({completedSales.length})</span>
-                    </div>
-                    <span className="font-mono text-xs font-bold text-gray-600">
-                      Productos vendidos: <strong>{totalItemsVendidos}</strong>
-                    </span>
-                  </div>
-
-                  {shiftSales.length === 0 ? (
-                    <div className="p-6 bg-gray-50 border border-dashed border-gray-300 text-center font-mono text-xs text-gray-500">
-                      No se registraron ventas durante este turno.
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto border border-[#1c1c1e]">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="bg-[#1c1c1e] text-white font-headline uppercase text-[10px] tracking-wider border-b border-[#1c1c1e]">
-                            <th className="p-2.5 border-r border-white/20">Factura</th>
-                            <th className="p-2.5 border-r border-white/20">Hora</th>
-                            <th className="p-2.5 border-r border-white/20">Cliente</th>
-                            <th className="p-2.5 border-r border-white/20 text-center">Ítems</th>
-                            <th className="p-2.5 border-r border-white/20">Medios de Pago</th>
-                            <th className="p-2.5 text-right">Total</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {shiftSales.map((s) => {
-                            const cli = clientes.find((c) => c.id === s.cliente_id);
-                            const d = new Date(s.fecha_hora);
-                            let horaDisplay = s.fecha_hora.substring(11, 16);
-                            if (!isNaN(d.getTime())) {
-                              let h = d.getHours();
-                              const m = d.getMinutes().toString().padStart(2, '0');
-                              const ampm = h >= 12 ? 'p. m.' : 'a. m.';
-                              h = h % 12 || 12;
-                              horaDisplay = `${h}:${m} ${ampm}`;
-                            }
-                            const totalItems = s.items.reduce((sum, item) => sum + item.cantidad, 0);
-
-                            return (
-                              <tr key={s.id} className="border-b border-gray-200 hover:bg-[#f2f3f8]/40 transition-colors">
-                                <td className="p-2 border-r border-gray-200 font-mono font-bold">
-                                  {s.numero}
-                                  {s.estado === 'anulada' && (
-                                    <span className="ml-1 text-[9px] bg-red-100 text-red-700 px-1 border border-red-300 font-bold">
-                                      ANULADA
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="p-2 border-r border-gray-200 font-mono whitespace-nowrap text-gray-600">
-                                  {horaDisplay}
-                                </td>
-                                <td className="p-2 border-r border-gray-200 font-semibold text-[#1c1c1e]">
-                                  {cli ? cli.nombre_completo : 'Venta Mostrador'}
-                                </td>
-                                <td className="p-2 border-r border-gray-200 text-center font-mono">
-                                  {totalItems}
-                                </td>
-                                <td className="p-2 border-r border-gray-200 font-mono">
-                                  <div className="flex items-center gap-1 flex-wrap">
-                                    {s.pagos.map((p) => (
-                                      <span
-                                        key={p.id}
-                                        className={`inline-block px-1.5 py-0.2 text-[10px] font-bold uppercase border ${
-                                          p.metodo === 'efectivo'
-                                            ? 'bg-[#dcfce7] text-[#14532d] border-[#16a34a]'
-                                            : p.metodo === 'transferencia'
-                                            ? 'bg-[#e0f2fe] text-[#0369a1] border-[#0284c7]'
-                                            : p.metodo === 'datafono'
-                                            ? 'bg-[#ede9fe] text-[#5b21b6] border-[#7c3aed]'
-                                            : 'bg-[#fef9c3] text-[#713f12] border-[#ca8a04]'
-                                        }`}
-                                      >
-                                        {p.metodo === 'datafono' ? 'datáfono' : p.metodo} ({formatCOP(p.monto)})
-                                      </span>
-                                    ))}
-                                  </div>
-                                </td>
-                                <td className="p-2 text-right font-mono font-bold text-[#2f7d7d]">
-                                  {formatCOP(s.total)}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                        <tfoot>
-                          <tr className="bg-[#f2f3f8] font-headline font-bold border-t-2 border-[#1c1c1e]">
-                            <td colSpan={3} className="p-2.5 border-r border-[#1c1c1e] uppercase text-[11px]">
-                              Total
-                            </td>
-                            <td className="p-2.5 border-r border-[#1c1c1e] text-center font-mono font-bold">
-                              {totalItemsVendidos} ítems
-                            </td>
-                            <td className="p-2.5 border-r border-[#1c1c1e] font-mono text-[11px] text-gray-600">
-                              {completedSales.length} facturas
-                            </td>
-                            <td className="p-2.5 text-right font-mono font-black text-sm text-[#2f7d7d]">
-                              {formatCOP(totalVentasTurno)}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                {/* Footer Actions */}
-                <div className="flex items-center justify-end gap-2 pt-2 border-t-2 border-[#1c1c1e]">
+          {lista.length === 0 ? (
+            <div className="rounded-2xl bg-[#f5f6fa] py-8 text-center">
+              <span className="material-symbols-outlined text-3xl text-[#c9ccd4]">receipt_long</span>
+              <p className="text-sm text-[#5b6577] mt-1">{d.delTurno.length ? 'No hay ventas con ese filtro' : 'No se vendió nada en esta caja'}</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {lista.slice(0, cuantas).map((v) => {
+                const cli = clientes.find((c) => c.id === v.cliente_id);
+                const anulada = v.estado !== 'completada';
+                const unidades = v.items.reduce((a, i) => a + i.cantidad, 0);
+                const refs = v.pagos.filter((p) => p.referencia).map((p) => p.referencia);
+                return (
                   <button
+                    key={v.id}
                     type="button"
-                    onClick={() => window.print()}
-                    className="px-4 py-2 bg-white hover:bg-gray-100 text-[#1c1c1e] border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-bold text-xs uppercase flex items-center gap-1.5 cursor-pointer transition-transform active:translate-x-0.5 active:translate-y-0.5"
+                    data-venta-cierre={v.numero}
+                    onClick={() => setViendo(v)}
+                    title="Ver el recibo"
+                    className={`w-full text-left rounded-2xl bg-white border border-[#ecedf2] px-3 py-2.5 flex items-center gap-3 cursor-pointer transition-colors hover:border-[#a6dcd4] hover:bg-[#f7fbfa] ${anulada ? 'opacity-65' : ''}`}
                   >
-                    <span className="material-symbols-outlined text-base">print</span>
-                    <span>Imprimir</span>
+                    <span className="w-[68px] shrink-0 text-center rounded-xl bg-[#f5f6fa] py-1.5">
+                      <span className="block text-[12.5px] font-bold text-[#1c1c1e] leading-tight">{hora(v.fecha_hora)}</span>
+                      <span className="block text-[10.5px] text-[#8a8f9c]">{v.numero}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="material-symbols-outlined text-[16px] text-[#8a8f9c]">{cli ? 'person' : 'storefront'}</span>
+                        <strong className="text-sm text-[#1c1c1e] truncate">{cli?.nombre_completo || 'Cliente de paso'}</strong>
+                        {anulada && <span className="rounded-full px-1.5 py-px text-[10.5px] font-semibold bg-[#ffdad6] text-[#d9534f] shrink-0">Anulada</span>}
+                      </span>
+                      <span className="block text-xs text-[#6e6e76] truncate mt-0.5">
+                        {plural(unidades, 'producto')}
+                        {v.items[0] && ` · ${v.items[0].nombre_producto}${v.items.length > 1 ? ` y ${v.items.length - 1} más` : ''}`}
+                        {refs.length > 0 && ` · Ref. ${refs.join(', ')}`}
+                      </span>
+                    </span>
+                    <span className="hidden md:flex flex-wrap justify-end gap-1 max-w-[260px]">
+                      {v.pagos.map((p) => (
+                        <span key={p.id} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${METODO[p.metodo].chip}`}>
+                          <span className="material-symbols-outlined text-[13px]">{METODO[p.metodo].i}</span>
+                          {v.pagos.length > 1 ? formatCOP(p.monto) : METODO[p.metodo].t}
+                        </span>
+                      ))}
+                    </span>
+                    <strong className={`font-display text-[16px] text-[#1c1c1e] w-[104px] text-right shrink-0 ${anulada ? 'line-through' : ''}`}>{formatCOP(v.total)}</strong>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onCerrar()}
-                    className="px-5 py-2 bg-[#1c1c1e] hover:bg-[#3a3a3e] text-white border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-bold text-xs uppercase cursor-pointer transition-transform active:translate-x-0.5 active:translate-y-0.5"
-                  >
-                    Cerrar
-                  </button>
-                </div>
-              </>
-            );
-          })()}
+                );
+              })}
+              {lista.length > cuantas && (
+                <button
+                  type="button"
+                  onClick={() => setCuantas((n) => n + PASO)}
+                  className="self-center mt-1 h-10 px-5 rounded-full bg-[#f5f6fa] text-sm font-semibold text-[#1c1c1e] hover:bg-[#e8e9ef] cursor-pointer"
+                >
+                  Mostrar más ({lista.length - cuantas} más)
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" onClick={() => window.print()} className={botonSuave}>
+            <span className="material-symbols-outlined text-lg">print</span>
+            Imprimir
+          </button>
+          <button type="button" onClick={onCerrar} className={botonPrincipal}>
+            Cerrar
+          </button>
         </div>
       </div>
-    </div>
+      {viendo && <Recibo venta={viendo} onCerrar={() => setViendo(null)} />}
+    </Ventana>
   );
 };

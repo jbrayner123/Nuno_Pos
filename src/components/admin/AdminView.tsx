@@ -8,6 +8,7 @@ import { CopiasAutomaticas } from './CopiasAutomaticas';
 import { ReciboImpresora } from './ReciboImpresora';
 import { CajonMonedero } from './CajonMonedero';
 import { DetalleCierre } from './DetalleCierre';
+import { gananciaDe } from '../../utils/ganancia';
 import { useApp } from '../../context/AppContext';
 import { Role, TurnoCaja, Empleado } from '../../types';
 import { formatCOP, formatDateConHora, formatHoraSolo, formatFechaLegible, formatDuracionTurno, formatDateCorto } from '../../utils/formatters';
@@ -30,6 +31,7 @@ export const AdminView: React.FC = () => {
     setActiveTab,
     turnos,
     ventas,
+    devoluciones,
     clientes,
     exportarCopiaSeguridad,
     importarCopiaSeguridad,
@@ -680,6 +682,9 @@ export const AdminView: React.FC = () => {
       {activeAdminTab === 'cajas' && isAdminUser && (() => {
         const difTotal = visibleTurnos.reduce((acc, t) => acc + (t.diferencia || 0), 0);
         const exactos = visibleTurnos.filter((t) => (t.diferencia || 0) === 0).length;
+        // Ganancia de las ventas de las cajas que se están viendo (precio menos costo)
+        const idsTurnos = new Set(visibleTurnos.map((t) => t.id));
+        const gan = gananciaDe(ventas.filter((v) => idsTurnos.has(v.turno_id)), productos, '0000-01-01', '9999-12-31', devoluciones);
         const stats = [
           {
             label: 'Cierres',
@@ -698,10 +703,10 @@ export const AdminView: React.FC = () => {
             color: 'text-[#15803d]',
           },
           {
-            label: 'Efectivo contado',
-            value: formatCOP(visibleTurnos.reduce((acc, t) => acc + (t.efectivo_contado || 0), 0)),
-            sub: 'Sumando todos los cierres',
-            icon: 'payments',
+            label: 'Ganancia',
+            value: formatCOP(gan.ganancia),
+            sub: gan.sinCosto > 0 ? `${formatCOP(Math.round(gan.sinCosto))} sin costo aparte` : 'Lo vendido menos lo que costó',
+            icon: 'savings',
             tint: 'bg-[#fef9c3] text-[#854d0e]',
             color: 'text-[#2f7d7d]',
           },

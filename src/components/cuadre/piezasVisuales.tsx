@@ -33,8 +33,18 @@ export const Destacado: React.FC<{ titulo: string; valor: string; nota: string; 
         <span className="material-symbols-outlined leading-none text-[20px]">{icono}</span>
       </span>
     </div>
-    <p className="relative font-display font-bold text-[clamp(24px,2.3vw,32px)] leading-none mt-1 whitespace-nowrap">{valor}</p>
-    <p className="relative text-[11.5px] opacity-75 mt-2">{nota}</p>
+    {/* Las cifras largas (p. ej. $120.103.300) se achican para que siempre quepan en la tarjeta */}
+    <p
+      className={`relative font-display font-bold leading-none mt-1 whitespace-nowrap ${
+        valor.length >= 12 ? 'text-[clamp(18px,1.55vw,30px)]' : valor.length >= 10 ? 'text-[clamp(20px,1.8vw,32px)]' : 'text-[clamp(24px,2.3vw,32px)]'
+      }`}
+      title={valor}
+    >
+      {valor}
+    </p>
+    <p className="relative text-[11.5px] opacity-75 mt-2 line-clamp-3" title={nota}>
+      {nota}
+    </p>
   </div>
 );
 

@@ -79,8 +79,9 @@ const Linea: React.FC<{ l: LineaTicket; c: Cuentas; editando: boolean; onEditar:
   const comun = esComun(l.producto);
   const desc = descuentoLinea(l);
   return (
-    <div className="anim-subir bg-[#f5f6fa] rounded-[28px] p-2.5 pr-3 flex flex-col gap-2">
-      <div className="flex items-center gap-3 flex-wrap xl:flex-nowrap">
+    <div className="anim-subir @container bg-[#f5f6fa] rounded-[28px] p-2.5 pr-3 flex flex-col gap-2">
+      {/* Si el ticket es angosto, los botones bajan a una segunda fila en vez de salirse */}
+      <div className="flex items-center gap-x-3 gap-y-2 flex-wrap @[620px]:flex-nowrap">
         <div className={`w-[52px] h-[52px] rounded-2xl shrink-0 overflow-hidden flex items-center justify-center ${comun ? 'bg-[#f6d066]' : 'bg-white text-[#2f7d7d]'}`}>
           {l.producto.imagen_url ? (
             <img src={l.producto.imagen_url} alt="" className="w-full h-full object-contain" />
@@ -88,11 +89,11 @@ const Linea: React.FC<{ l: LineaTicket; c: Cuentas; editando: boolean; onEditar:
             <span className="material-symbols-outlined text-xl">{comun ? 'local_offer' : 'pets'}</span>
           )}
         </div>
-        <div className="flex-1 min-w-[120px]">
-          <p className="text-[15px] font-semibold text-[#1c1c1e] leading-tight truncate">{l.producto.nombre}</p>
+        <div className="flex-1 min-w-0 basis-[calc(100%-64px)] @[620px]:basis-auto">
+          <p className="text-[15px] font-semibold text-[#1c1c1e] leading-tight truncate" title={l.producto.nombre}>{l.producto.nombre}</p>
           <p className="text-xs text-[#6e6e76] mt-0.5">{comun ? 'Producto común' : `${l.producto.unidad_medida} · quedan ${l.producto.stock_actual}`}</p>
         </div>
-        <div className="flex items-center rounded-full bg-white p-1 shrink-0">
+        <div className="flex items-center rounded-full bg-white p-1 shrink-0 ml-[64px] @[620px]:ml-0">
           <button type="button" aria-label="Uno menos" onClick={() => c.sumar(l.producto.id, -1)} className="w-8 h-8 rounded-full bg-[#f5f6fa] hover:bg-[#ffdad6] font-bold cursor-pointer">
             −
           </button>
@@ -117,7 +118,7 @@ const Linea: React.FC<{ l: LineaTicket; c: Cuentas; editando: boolean; onEditar:
           <span className="material-symbols-outlined text-base">sell</span>
           {desc > 0 ? `-${formatCOP(desc)}` : 'Descuento'}
         </button>
-        <div className="text-right shrink-0 min-w-[92px]">
+        <div className="text-right shrink-0 min-w-[92px] ml-auto @[620px]:ml-0">
           {desc > 0 && <p className="text-[10px] text-gray-400 line-through font-mono">{formatCOP(brutoLinea(l))}</p>}
           <p className="text-base font-bold font-mono text-[#1c1c1e] leading-tight">{formatCOP(brutoLinea(l) - desc)}</p>
           <p className="text-[11px] font-mono text-[#6e6e76]">{formatCOP(l.producto.precio_venta)} c/u</p>

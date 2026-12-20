@@ -17,6 +17,7 @@ import {
 } from '../../services/telegram';
 import type { AvisosTelegramConfig } from '../../types';
 import { revisarClientesInactivos } from '../common/RecordatorioClientesTelegram';
+import { revisarFiadosSinPagar } from '../common/RecordatorioFiadosTelegram';
 
 const field =
   'w-full h-11 rounded-2xl bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm text-[#1c1c1e] placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#a6dcd4] transition-colors';
@@ -33,6 +34,13 @@ const AVISOS: { k: keyof AvisosTelegramConfig; titulo: string; desc: string; ico
     desc: 'Habituales con 40 días o más sin pedir domicilio ni baño. Trae botón de WhatsApp.',
     icono: 'favorite',
     tint: 'bg-[#fadadd] text-[#b4325a]',
+  },
+  {
+    k: 'fiados_sin_pagar',
+    titulo: 'Fiados sin pagar',
+    desc: 'Quien lleva 15 días o más sin pagar lo que se le fió. Trae botón de WhatsApp.',
+    icono: 'money_off',
+    tint: 'bg-[#fef3c7] text-[#92400e]',
   },
 ];
 
@@ -168,6 +176,18 @@ export const AjustesTelegram: React.FC = () => {
     recargar();
   };
 
+  // Manda ya mismo la lista de quienes deben hace 15 días o más (aunque ya se les haya avisado)
+  const revisarFiados = async () => {
+    setOcupado('fiados');
+    setMensaje(null);
+    const r = await revisarFiadosSinPagar(() => vivo.current, true).catch((e) => ({ personas: 0, error: e instanceof Error ? e.message : String(e) }));
+    setOcupado(null);
+    if (r.error) setMensaje({ ok: false, texto: r.error });
+    else if (!r.personas) setMensaje({ ok: true, texto: 'Nadie lleva 15 días o más sin pagar un fiado.' });
+    else setMensaje({ ok: true, texto: `Se mandó el aviso de ${r.personas} persona${r.personas === 1 ? '' : 's'} que no ha${r.personas === 1 ? '' : 'n'} pagado.` });
+    recargar();
+  };
+
   const cambiarAviso = (k: keyof AvisosTelegramConfig) =>
     updateConfiguracion({ telegram_avisos: { ...prendidos, [k]: !prendidos[k] } });
 
@@ -187,7 +207,7 @@ export const AjustesTelegram: React.FC = () => {
           <p className="text-sm text-white/85 mt-0.5">
             {estado.configurado
               ? `Bot @${estado.bot} · ${personas.length} persona${personas.length === 1 ? '' : 's'} recibe${personas.length === 1 ? '' : 'n'} los avisos`
-              : 'La caja te avisa al celular cuando algo se agota y cuando se cierra la caja.'}
+              : 'La caja te avisa al celular cuando algo se agota, cuando se cierra la caja y cuando alguien no ha pagado un fiado.'}
           </p>
         </div>
         {estado.pendientes > 0 && (
@@ -345,6 +365,22 @@ export const AjustesTelegram: React.FC = () => {
             >
               <span className="material-symbols-outlined text-lg">{ocupado === 'clientes' ? 'progress_activity' : 'person_search'}</span>
               {ocupado === 'clientes' ? 'Revisando…' : 'Revisar ahora'}
+            </button>
+          </div>
+        )}
+        {estado.configurado && personas.length > 0 && prendidos.fiados_sin_pagar && (
+          <div className="rounded-2xl bg-[#fef3c7]/70 p-4 flex flex-wrap items-center gap-3" data-avisar-fiados>
+            <span className="flex-1 min-w-[220px] text-sm text-[#1c1c1e]">
+              <b>Fiados sin pagar:</b> se revisa solo cada hora, de 9 a. m. a 6 p. m. Mientras la persona siga debiendo, se vuelve a avisar <b>cada 15 días</b>.
+            </span>
+            <button
+              type="button"
+              onClick={revisarFiados}
+              disabled={!!ocupado || !puedeEditar}
+              className={`${boton} bg-[#1c1c1e] text-white hover:bg-black`}
+            >
+              <span className="material-symbols-outlined text-lg">{ocupado === 'fiados' ? 'progress_activity' : 'send'}</span>
+              {ocupado === 'fiados' ? 'Enviando…' : 'Mandar lista ahora'}
             </button>
           </div>
         )}

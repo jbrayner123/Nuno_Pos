@@ -10,6 +10,7 @@ import { TurnoModal } from './components/common/TurnoModal';
 import { usarClientesBanos } from './components/clientes/usarClientesBanos';
 import { AvisosStockTelegram } from './components/common/AvisosStockTelegram';
 import { RecordatorioClientesTelegram } from './components/common/RecordatorioClientesTelegram';
+import { RecordatorioFiadosTelegram } from './components/common/RecordatorioFiadosTelegram';
 import { InventarioView } from './components/inventario/InventarioView';
 import { NuevoProductoModal } from './components/inventario/NuevoProductoModal';
 import { CajaView } from './components/caja/CajaView';
@@ -361,6 +362,7 @@ export default function App() {
       <EntradaCelular />
       <AvisosStockTelegram />
       <RecordatorioClientesTelegram />
+      <RecordatorioFiadosTelegram />
       <MainApp />
     </AppProvider>
   );

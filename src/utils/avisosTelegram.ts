@@ -2,7 +2,7 @@
 // Funciones puras: se prueban sin Telegram ni Electron.
 import type { AvisosTelegramConfig, Producto } from '../types/index.ts';
 
-export const AVISOS_TELEGRAM_POR_DEFECTO: AvisosTelegramConfig = { stock_bajo: true, agotado: true, cierre: true, clientes_inactivos: true };
+export const AVISOS_TELEGRAM_POR_DEFECTO: AvisosTelegramConfig = { stock_bajo: true, agotado: true, cierre: true, clientes_inactivos: true, fiados_sin_pagar: true };
 
 export const avisosPrendidos = (c?: Partial<AvisosTelegramConfig> | null): AvisosTelegramConfig => ({
   ...AVISOS_TELEGRAM_POR_DEFECTO,

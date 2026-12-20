@@ -192,3 +192,89 @@ test('historial: solo días con movimiento; baños en vivo o del cuadre guardado
   assert.equal(categoriasDelPeriodo(h)[0].nombre, 'Alimentos');
   assert.deepEqual(totalesBanosPorDia([{ fechaHora: hora(9), total: 5 }, { fechaHora: '2026-12-15T03:00:00.000Z', total: 7 }]), { '2026-12-14': 12 });
 });
+
+test('día real (4 de diciembre, Excel): cierre con base fija da diferencia 0', () => {
+  // Excel: corte 1.123.400, baños 240.000, gasto Karen 90.000; efectivo 34.700,
+  // transferencias 782.600 (incluye los baños), datáfono 160.700, deben 295.400
+  const turno = {
+    id: 't-1',
+    empleado_id: 'e',
+    abierto_en: hora(8),
+    cerrado_en: hora(19),
+    monto_inicial: 141500, // apertura contada en el Excel
+    efectivo_esperado: 160000, // al cerrar siempre queda la base fija
+    efectivo_contado: 160000,
+    diferencia: 0,
+    estado: 'cerrado' as const,
+  };
+  const e: EntradaCuadre = {
+    ...base(),
+    ventas: [
+      venta('a', 124700, [['efectivo', 124700]]),
+      venta('b', 542600, [['transferencia', 542600]]),
+      venta('c', 160700, [['datafono', 160700]]),
+      venta('d', 295400, [['fiado', 295400]]),
+    ],
+    turnos: [turno],
+    gastos: [{ id: 'g', fecha: DIA, detalle: 'Karen', valor: 90000, empleado_id: 'e', creado_en: hora(11) }],
+    pagosProveedor: [
+      { id: 'p1', fecha: DIA, proveedor: 'Agroventa', caja: 'mayor', metodo: 'credito', valor: 143967, empleado_id: 'e', creado_en: hora(12) },
+      { id: 'p2', fecha: DIA, proveedor: 'cadaya', caja: 'mayor', metodo: 'credito', valor: 352740, empleado_id: 'e', creado_en: hora(12) },
+      { id: 'p3', fecha: DIA, proveedor: 'cadaya', caja: 'mayor', metodo: 'credito', valor: 376624, empleado_id: 'e', creado_en: hora(12) },
+    ],
+    totalBanos: 240000,
+    transferenciasManual: 782600,
+  };
+  const r = calcularCuadre(e);
+  assert.equal(r.corte, 1123400);
+  assert.equal(r.totalGastos, 90000);
+  assert.equal(r.proveedoresOtros, 873331);
+  assert.equal(r.restante, 1273400);
+  assert.equal(r.efectivo.valor, 34700);
+  assert.equal(r.efectivo.baseFija, true);
+  assert.equal(r.total, 1273400);
+  assert.equal(r.diferencia, 0);
+  // Si al contar la base faltaron 2.000, el cuadre lo muestra
+  const r2 = calcularCuadre({ ...e, turnos: [{ ...turno, efectivo_contado: 158000, diferencia: -2000 }] });
+  assert.equal(r2.diferencia, -2000);
+});
+
+test('baños pagados en efectivo: con base fija se suman al efectivo; con el conteo de antes ya venían', () => {
+  // Mismo 4 de diciembre, pero de los 240.000 de baños 100.000 fueron en efectivo y 140.000 por transferencia
+  const turno = {
+    id: 't-1', empleado_id: 'e', abierto_en: hora(8), cerrado_en: hora(19), monto_inicial: 141500,
+    efectivo_esperado: 160000, efectivo_contado: 160000, diferencia: 0, estado: 'cerrado' as const,
+  };
+  const e: EntradaCuadre = {
+    ...base(),
+    ventas: [
+      venta('a', 124700, [['efectivo', 124700]]),
+      venta('b', 542600, [['transferencia', 542600]]),
+      venta('c', 160700, [['datafono', 160700]]),
+      venta('d', 295400, [['fiado', 295400]]),
+    ],
+    turnos: [turno],
+    gastos: [{ id: 'g', fecha: DIA, detalle: 'Karen', valor: 90000, empleado_id: 'e', creado_en: hora(11) }],
+    pagosProveedor: [],
+    totalBanos: 240000,
+    transferenciasManual: 542600 + 140000,
+    banosEfectivo: 100000,
+  };
+  const r = calcularCuadre(e);
+  assert.equal(r.efectivo.valor, 124700 + 100000 - 90000);
+  assert.equal(r.banosEfectivo, 100000);
+  assert.equal(r.diferencia, 0);
+  // No se puede sumar más efectivo de baños que el total de baños
+  assert.equal(calcularCuadre({ ...e, banosEfectivo: 999999 }).banosEfectivo, 240000);
+  // Caja todavía abierta: se ve lo del sistema más los baños en efectivo
+  const abierta = calcularCuadre({ ...e, turnos: [{ ...turno, estado: 'abierto', cerrado_en: undefined, efectivo_contado: undefined }] });
+  assert.equal(abierta.efectivo.valor, 124700 + 100000);
+  // Cierre de antes (se contaba todo el cajón): el conteo ya trae los baños, no se suman otra vez
+  const viejo = calcularCuadre({
+    ...e,
+    turnos: [{ ...turno, efectivo_esperado: undefined, diferencia: undefined, efectivo_contado: 141500 + 124700 + 100000 - 90000 }],
+  });
+  assert.equal(viejo.banosEfectivo, 0);
+  assert.equal(viejo.efectivo.valor, 124700 + 100000 - 90000);
+  assert.equal(viejo.diferencia, 0);
+});

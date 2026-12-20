@@ -93,10 +93,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
         </button>
 
         <div className="flex items-center gap-3.5 min-w-0">
-          <h2 className="font-display font-semibold text-2xl md:text-[28px] text-[#1c1c1e] tracking-tight leading-tight truncate" title={currentTabInfo.subtitle}>
+          <h2 className="font-display font-semibold text-2xl md:text-[28px] text-[#1c1c1e] tracking-tight leading-tight truncate md:overflow-visible md:whitespace-nowrap md:shrink-0" title={currentTabInfo.subtitle}>
             {currentTabInfo.title}
           </h2>
-          <span className="hidden lg:inline-flex bg-white rounded-full px-4 py-2 text-sm font-medium text-[#1c1c1e] whitespace-nowrap">{hoy}</span>
+          {/* La fecha solo en pantallas anchas: así el título nunca se corta */}
+          <span className="hidden 2xl:inline-flex bg-white rounded-full px-4 py-2 text-sm font-medium text-[#1c1c1e] whitespace-nowrap">{hoy}</span>
         </div>
       </div>
 
