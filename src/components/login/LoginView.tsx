@@ -116,7 +116,7 @@ export const LoginView: React.FC = () => {
           >
             <p className="flex items-center gap-1.5 text-sm font-bold">
               <span className="material-symbols-outlined text-lg">receipt_long</span>
-              Venta V-0042
+              Venta 211226-042
             </p>
             <div className="border-t border-dashed border-[#dfe0e8] my-2" />
             <p className="flex justify-between text-xs text-[#6e6e76]"><span>2 × Dog Chow</span><span className="font-semibold text-[#1c1c1e]">$ 64.000</span></p>

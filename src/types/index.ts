@@ -105,7 +105,7 @@ export type EstadoVenta = 'completada' | 'anulada';
 
 export interface Venta {
   id: string;
-  numero: string; // e.g. "V-0001"
+  numero: string; // fecha del día + venta del día, ej. "211226-003" (las viejas: "V-0041")
   fecha_hora: string; // ISO UTC
   empleado_id: string;
   cliente_id?: string; // Optional (Mostrador if empty)

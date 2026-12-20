@@ -41,6 +41,7 @@ import {
   INITIAL_AUDITORIA,
   INITIAL_CONFIGURACION,
 } from '../data/mockData';
+import { numeroVenta } from '../utils/numeroVenta';
 import { resolveAvatarUrl } from '../utils/avatarHelper';
 import {
   hayElectron,
@@ -824,11 +825,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return costo && costo > 0 ? { costo_unitario: costo } : {};
     };
 
-    // Consecutive number
-    const count = ventas.length + 41;
-    const numStr = `V-${count.toString().padStart(4, '0')}`;
-    const ventaId = nuevoId('v');
+    // Número del ticket: fecha del día + venta del día (211226-003)
     const fecha = ahora();
+    const numStr = numeroVenta(new Date(fecha), ventas);
+    const ventaId = nuevoId('v');
 
     const nuevaVenta: Venta = {
       id: ventaId,
@@ -991,8 +991,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const cantidad = Math.max(1, Math.round(v.cantidad));
       const precio = Math.max(0, Math.round(v.precio));
       const total = cantidad * precio;
-      const numero = `V-${(todas.length + 41).toString().padStart(4, '0')}`;
       const fecha = Number.isFinite(v.ts) && v.ts > 0 && v.ts <= Date.now() + 60000 ? new Date(v.ts).toISOString() : ahora();
+      const numero = numeroVenta(new Date(fecha), todas);
       const costo = prod.precio_compra ?? prod.costo;
       const venta: Venta = {
         id: ventaId,
