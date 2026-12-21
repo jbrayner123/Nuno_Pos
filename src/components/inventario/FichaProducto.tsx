@@ -265,13 +265,13 @@ export const FichaProducto: React.FC<{
             <div className="flex-1 min-w-0">
               <span className="block font-display font-bold text-[17px] text-[#1c1c1e]">Historial de precios</span>
               <span className="block text-xs text-[#8a8f9c]">
-                {isAdmin ? 'Cada vez que cambia lo que te cuesta o lo que paga el cliente' : 'Cada vez que cambia lo que paga el cliente'}
+                {isAdmin ? 'Los 2 últimos cambios de lo que te cuesta o lo que paga el cliente' : 'Los 2 últimos cambios de lo que paga el cliente'}
               </span>
             </div>
           </div>
           {historial.length === 0 ? (
             <p className="text-[13px] text-[#5b6577] bg-[#f5f6fa] rounded-2xl px-4 py-3 mt-2">
-              Todavía no hay cambios guardados. Desde ahora, cada vez que cambie el precio queda anotado aquí con la fecha.
+              Todavía no hay cambios guardados. Desde ahora, cuando cambie el precio queda anotado aquí con la fecha (se guardan los 2 últimos cambios).
             </p>
           ) : (
             <ol className="mt-2 flex flex-col">

@@ -44,7 +44,7 @@ import {
   INITIAL_CONFIGURACION,
 } from '../data/mockData';
 import { numeroVenta } from '../utils/numeroVenta';
-import { cambioDePrecio } from '../utils/precios';
+import { cambioDePrecio, sobrantesDe } from '../utils/precios';
 import { resolveAvatarUrl } from '../utils/avatarHelper';
 import {
   hayElectron,
@@ -478,9 +478,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       empleado_nombre: origen === 'celular' ? 'Celular' : currentUser?.nombre_completo || 'Administrador',
       ...(nota ? { nota } : {}),
     });
-  const sumarPrecios = (filas: (CambioPrecio | null)[]) => {
-    const nuevas = filas.filter((f): f is CambioPrecio => f !== null);
-    if (nuevas.length) setCambiosPrecio((prev) => [...nuevas, ...prev]);
+  // Solo quedan los 2 últimos cambios de cada producto: al guardar el tercero se borra el más viejo
+  const preciosVivos = useRef<CambioPrecio[]>([]);
+  preciosVivos.current = cambiosPrecio;
+  const opsPrecio = (filas: (CambioPrecio | null)[]): { ops: Operacion[]; aplicar: () => void } => {
+    let lista = preciosVivos.current;
+    const ops: Operacion[] = [];
+    for (const f of filas) {
+      if (!f) continue;
+      lista = [f, ...lista];
+      ops.push(up('cambios_precio', f));
+      const sobran = sobrantesDe(lista, f.producto_id);
+      lista = lista.filter((c) => !sobran.includes(c.id));
+      ops.push(...sobran.map((id): Operacion => ({ tipo: 'borrar', tabla: 'cambios_precio', id })));
+    }
+    return {
+      ops,
+      aplicar: () => {
+        if (!ops.length) return;
+        preciosVivos.current = lista;
+        setCambiosPrecio(lista);
+      },
+    };
   };
 
   // Adjust stock
@@ -526,12 +545,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       'Administrador'
     );
-    const precio = filaPrecio(null, newProduct, 'nuevo', newProduct.proveedor || undefined);
-    if (!persistir([up('productos', newProduct), up('auditoria', newAudit), ...(precio ? [up('cambios_precio', precio)] : [])])) {
+    const precio = opsPrecio([filaPrecio(null, newProduct, 'nuevo', newProduct.proveedor || undefined)]);
+    if (!persistir([up('productos', newProduct), up('auditoria', newAudit), ...precio.ops])) {
       avisarError();
       return newProduct;
     }
-    sumarPrecios([precio]);
+    precio.aplicar();
     setProductos((prev) => [newProduct, ...prev]);
     setAuditoria((prev) => [newAudit, ...prev]);
     return newProduct;
@@ -560,9 +579,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       'Administrador'
     );
-    const precio = filaPrecio(prevProd, actualizado, 'editar');
-    if (!persistir([up('productos', actualizado), up('auditoria', newAudit), ...(precio ? [up('cambios_precio', precio)] : [])])) return avisarError();
-    sumarPrecios([precio]);
+    const precio = opsPrecio([filaPrecio(prevProd, actualizado, 'editar')]);
+    if (!persistir([up('productos', actualizado), up('auditoria', newAudit), ...precio.ops])) return avisarError();
+    precio.aplicar();
     setProductos((prev) => reemplazar(prev, [actualizado]));
     setAuditoria((prev) => [newAudit, ...prev]);
   };
@@ -1127,7 +1146,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const filas: FilaEntradaCelular[] = [];
     const ops: Operacion[] = [];
     const proveedor = (e.proveedor || '').trim();
-    const precios: CambioPrecio[] = [];
+    const precios: (CambioPrecio | null)[] = [];
     const motivo = `Entrada desde el celular${proveedor ? ` · ${proveedor}` : ''}`;
     for (const it of e.items) {
       const q = it.code.trim().toLowerCase();
@@ -1149,11 +1168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prods = prods.map((x) => (x.id === prod.id ? nuevo : x));
       cambiados.set(nuevo.id, nuevo);
       ops.push(up('movimientos_inventario', movInventario(prod.id, 'compra', cantidad, nuevo.stock_actual, motivo)));
-      const precio = filaPrecio(prod, nuevo, 'celular', proveedor ? `Llegó mercancía · ${proveedor}` : 'Llegó mercancía');
-      if (precio) {
-        precios.push(precio);
-        ops.push(up('cambios_precio', precio));
-      }
+      precios.push(filaPrecio(prod, nuevo, 'celular', proveedor ? `Llegó mercancía · ${proveedor}` : 'Llegó mercancía'));
       filas.push({
         code: it.code,
         producto_id: prod.id,
@@ -1179,9 +1194,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     const entrada: EntradaCelular = { id: e.id, ts: ahora(), ...(proveedor ? { proveedor } : {}), filas };
     const nuevasEntradas = [entrada, ...lista].slice(0, 40);
+    const cambiosEntrada = opsPrecio(precios);
+    ops.push(...cambiosEntrada.ops);
     ops.push(...[...cambiados.values()].map((p) => up('productos', p)), up('auditoria', audit), { tipo: 'config', clave: 'lector_entradas', valor: nuevasEntradas });
     if (!persistir(ops)) return { estado: 'espera', motivo: 'La caja no pudo guardar, se intenta otra vez', filas: [] };
-    sumarPrecios(precios);
+    cambiosEntrada.aplicar();
     vivos.current = { ...vivos.current, productos: prods };
     entradasVivas.current = nuevasEntradas;
     const cambiadosLista = [...cambiados.values()];
@@ -1198,7 +1215,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let prods = vivos.current.productos;
     const cambiados = new Map<string, Producto>();
     const ops: Operacion[] = [];
-    const preciosDeshechos: CambioPrecio[] = [];
+    const preciosDeshechos: (CambioPrecio | null)[] = [];
     for (const f of e.filas) {
       if (f.error || !f.producto_id) continue;
       const prod = prods.find((x) => x.id === f.producto_id);
@@ -1214,20 +1231,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prods = prods.map((x) => (x.id === prod.id ? nuevo : x));
       cambiados.set(nuevo.id, nuevo);
       ops.push(up('movimientos_inventario', movInventario(prod.id, 'ajuste', -(prod.stock_actual - nuevo.stock_actual), nuevo.stock_actual, 'Se deshizo una entrada del celular')));
-      const precio = filaPrecio(prod, nuevo, 'editar', 'Se deshizo una entrada del celular');
-      if (precio) {
-        preciosDeshechos.push(precio);
-        ops.push(up('cambios_precio', precio));
-      }
+      preciosDeshechos.push(filaPrecio(prod, nuevo, 'editar', 'Se deshizo una entrada del celular'));
     }
     const audit = auditar({ accion: 'ajuste_stock', entidad: 'productos', entidad_id: id, detalle: 'Se deshizo una entrada de mercancía hecha desde el celular' });
     const nuevasEntradas = lista.map((x) => (x.id === id ? { ...x, deshecha: true } : x));
+    const cambiosDeshechos = opsPrecio(preciosDeshechos);
+    ops.push(...cambiosDeshechos.ops);
     ops.push(...[...cambiados.values()].map((p) => up('productos', p)), up('auditoria', audit), { tipo: 'config', clave: 'lector_entradas', valor: nuevasEntradas });
     if (!persistir(ops)) {
       avisarError();
       return false;
     }
-    sumarPrecios(preciosDeshechos);
+    cambiosDeshechos.aplicar();
     vivos.current = { ...vivos.current, productos: prods };
     entradasVivas.current = nuevasEntradas;
     const cambiadosLista = [...cambiados.values()];

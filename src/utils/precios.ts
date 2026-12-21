@@ -42,6 +42,15 @@ export const cambioDePrecio = (
 export const historialDe = (lista: CambioPrecio[], productoId: string) =>
   lista.filter((c) => c.producto_id === productoId).sort((a, b) => b.fecha.localeCompare(a.fecha));
 
+/** Se guardan solo los últimos cambios de cada producto (para que no crezca). */
+export const CAMBIOS_POR_PRODUCTO = 2;
+
+/** Ids que sobran de un producto: todo lo que quede después de los últimos N cambios. */
+export const sobrantesDe = (lista: CambioPrecio[], productoId: string, guardar = CAMBIOS_POR_PRODUCTO) =>
+  historialDe(lista, productoId)
+    .slice(guardar)
+    .map((c) => c.id);
+
 /** La última vez que cambió el costo y la última vez que cambió el precio de venta. */
 export const ultimosCambios = (historial: CambioPrecio[]) => ({
   compra: historial.find((c) => c.compra !== undefined),

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Producto } from '../types/index.ts';
-import { cambioDePrecio, haceCuanto, historialDe, ultimosCambios } from './precios.ts';
+import { cambioDePrecio, haceCuanto, historialDe, sobrantesDe, ultimosCambios } from './precios.ts';
 
 const prod = (x: Partial<Producto> = {}): Producto =>
   ({ id: 'p1', sku: 'S', nombre: 'Dog Chow', categoria_id: 'c', unidad_medida: 'unidad', precio_venta: 32000, precio_compra: 25000, costo: 25000, stock_actual: 3, stock_minimo: 1, activo: true, creado_en: 'x', ...x }) as Producto;
@@ -52,4 +52,11 @@ test('hace cuánto', () => {
   assert.equal(haceCuanto(new Date(2026, 11, 1).toISOString(), ahora), 'hace 20 días');
   assert.equal(haceCuanto(new Date(2026, 8, 1).toISOString(), ahora), 'hace 3 meses');
   assert.equal(haceCuanto(new Date(2025, 10, 1).toISOString(), ahora), 'hace 1 año');
+});
+
+test('al hacer el tercer cambio sobra el primero', () => {
+  const fila = (id: string, fecha: string, producto_id = 'p1') => ({ id, producto_id, fecha, origen: 'editar' as const, venta: 1, empleado_id: 'e', empleado_nombre: 'K' });
+  const dos = [fila('a', '2026-10-01T00:00:00Z'), fila('b', '2026-11-01T00:00:00Z'), fila('x', '2026-09-01T00:00:00Z', 'p2')];
+  assert.deepEqual(sobrantesDe(dos, 'p1'), []);
+  assert.deepEqual(sobrantesDe([...dos, fila('c', '2026-12-01T00:00:00Z')], 'p1'), ['a']);
 });
