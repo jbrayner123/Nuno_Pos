@@ -130,9 +130,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
           </button>
         )}
 
-        {/* Recordatorios (Telegram, Windows y aquí) */}
-        <BotonRecordatorios />
-
         {/* Stock Alert simulation launcher button with Spring Motion */}
         <motion.button
           whileHover={{ scale: 1.05 }}
@@ -175,6 +172,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
             <span>Fiados: {formatCOP(totalFiados)}</span>
           </div>
         )}
+
+        {/* Recordatorios (Telegram, Windows y aquí), a la derecha de Fiados */}
+        <BotonRecordatorios />
       </div>
     </header>
   );
