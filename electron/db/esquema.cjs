@@ -112,6 +112,12 @@ const TABLAS = {
     columnas: ['id', 'origen', 'estado', 'nota', 'empleado_id', 'empleado_nombre', 'revisado_en'],
     booleanas: [],
   },
+  // ---- Versión 8: recordatorios (por audio o texto en Telegram, o desde la caja) ----
+  // estado: pendiente → avisado (ya sonó, se ve en la campanita) → listo
+  recordatorios: {
+    columnas: ['id', 'texto', 'cuando', 'origen', 'chat_id', 'creado_por', 'creado_en', 'estado', 'avisado_en', 'dicho'],
+    booleanas: [],
+  },
 };
 
 // Columnas que se agregaron después de la versión 1 (la versión 1 se crea sin ellas)
@@ -121,6 +127,7 @@ const COLUMNAS_NUEVAS = {
 };
 const TABLAS_V2 = ['gastos', 'pagos_proveedor', 'cuadres'];
 const TABLAS_V4 = ['revisiones_transferencia'];
+const TABLAS_V8 = ['recordatorios'];
 // Versión 3: costo de cada producto vendido (para la ganancia real) y enlace con Nuno-Baños
 const COLUMNAS_V3 = {
   venta_items: ['costo_unitario'],
@@ -153,7 +160,7 @@ const crearTabla = (nombre) => {
   const despues = COLUMNAS_V7[nombre] || []; // se agregan con ALTER aunque la tabla sea de la versión 2 o 4
   const cols = t.columnas
     .filter((c) => !despues.includes(c))
-    .filter((c) => TABLAS_V2.includes(nombre) || TABLAS_V4.includes(nombre) || !nuevas.includes(c))
+    .filter((c) => TABLAS_V2.includes(nombre) || TABLAS_V4.includes(nombre) || TABLAS_V8.includes(nombre) || !nuevas.includes(c))
     .map((c) => (c === pk ? `${c} TEXT PRIMARY KEY` : `${c}`));
   let fk = '';
   if (nombre === 'venta_items' || nombre === 'venta_pagos') {
@@ -168,7 +175,7 @@ const crearTabla = (nombre) => {
 // Cada elemento es una versión del esquema (PRAGMA user_version = índice + 1)
 const MIGRACIONES = [
   [
-    ...Object.keys(TABLAS).filter((t) => !TABLAS_V2.includes(t) && !TABLAS_V4.includes(t)).map(crearTabla),
+    ...Object.keys(TABLAS).filter((t) => !TABLAS_V2.includes(t) && !TABLAS_V4.includes(t) && !TABLAS_V8.includes(t)).map(crearTabla),
     `CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT, ${COLUMNAS_SYNC});`,
     'CREATE INDEX idx_ventas_turno ON ventas(turno_id);',
     'CREATE INDEX idx_ventas_fecha ON ventas(fecha_hora);',
@@ -192,6 +199,7 @@ const MIGRACIONES = [
   [...Object.entries(COLUMNAS_V5).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
   [...Object.entries(COLUMNAS_V6).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
   [...Object.entries(COLUMNAS_V7).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
+  [...TABLAS_V8.map(crearTabla), 'CREATE INDEX idx_recordatorios_cuando ON recordatorios(cuando);'].join('\n'),
 ];
 
 const aplicarMigraciones = (db) => {

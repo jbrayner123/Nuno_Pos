@@ -11,6 +11,7 @@ import { usarClientesBanos } from './components/clientes/usarClientesBanos';
 import { AvisosStockTelegram } from './components/common/AvisosStockTelegram';
 import { RecordatorioClientesTelegram } from './components/common/RecordatorioClientesTelegram';
 import { RecordatorioFiadosTelegram } from './components/common/RecordatorioFiadosTelegram';
+import { MotorRecordatorios, AvisosRecordatorio } from './components/common/Recordatorios';
 import { InventarioView } from './components/inventario/InventarioView';
 import { NuevoProductoModal } from './components/inventario/NuevoProductoModal';
 import { CajaView } from './components/caja/CajaView';
@@ -363,6 +364,8 @@ export default function App() {
       <AvisosStockTelegram />
       <RecordatorioClientesTelegram />
       <RecordatorioFiadosTelegram />
+      <MotorRecordatorios />
+      <AvisosRecordatorio />
       <MainApp />
     </AppProvider>
   );

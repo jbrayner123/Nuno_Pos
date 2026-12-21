@@ -3,6 +3,7 @@ import { InterruptorAtajos } from '../caja/partes/verAtajos';
 import { motion } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { formatCOP } from '../../utils/formatters';
+import { BotonRecordatorios } from './Recordatorios';
 
 interface HeaderProps {
   onOpenShiftModal?: () => void;
@@ -128,6 +129,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
             <span>Abrir caja</span>
           </button>
         )}
+
+        {/* Recordatorios (Telegram, Windows y aquí) */}
+        <BotonRecordatorios />
 
         {/* Stock Alert simulation launcher button with Spring Motion */}
         <motion.button

@@ -7,6 +7,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   minimize: () => ipcRenderer.send('window-minimize'),
   maximize: () => ipcRenderer.send('window-maximize'),
   close: () => ipcRenderer.send('window-close'),
+  // Notificaciones de Windows (recordatorios)
+  avisos: {
+    windows: (titulo, cuerpo) => ipcRenderer.invoke('aviso:windows', titulo, cuerpo),
+    alAbrir: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on('aviso:abrir', handler);
+      return () => ipcRenderer.removeListener('aviso:abrir', handler);
+    },
+  },
   db: {
     cargarTodo: () => ipcRenderer.invoke('db:cargarTodo'),
     ejecutar: (operaciones) => ipcRenderer.sendSync('db:ejecutar', operaciones),
@@ -48,6 +57,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     buscarPersonas: () => ipcRenderer.invoke('telegram:buscarPersonas'),
     quitarPersona: (id) => ipcRenderer.invoke('telegram:quitarPersona', id),
     enviar: (texto, botones) => ipcRenderer.invoke('telegram:enviar', texto, botones),
+    mensajes: () => ipcRenderer.invoke('telegram:mensajes'),
+    bajarAudio: (fileId) => ipcRenderer.invoke('telegram:bajarAudio', fileId),
+    responder: (chatId, texto) => ipcRenderer.invoke('telegram:responder', chatId, texto),
   },
   lector: {
     estado: () => ipcRenderer.invoke('lector:estado'),
