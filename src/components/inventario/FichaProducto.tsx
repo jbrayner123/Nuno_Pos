@@ -1,8 +1,10 @@
 // Ficha de un producto (se abre al tocarlo en Inventario): precio, unidades,
 // datos y, solo para la administradora, cuánto se gana.
-import React from 'react';
-import { Producto } from '../../types';
+import React, { useState } from 'react';
+import { CambioPrecio, Producto } from '../../types';
 import { formatCOP } from '../../utils/formatters';
+import { useApp } from '../../context/AppContext';
+import { haceCuanto, historialDe, ultimosCambios } from '../../utils/precios';
 import { Ventana, botonPrincipal, botonSuave, botonChico } from '../common/formulario';
 
 const enPlural = (n: number, palabra: string) => {
@@ -10,6 +12,54 @@ const enPlural = (n: number, palabra: string) => {
   if (n === 1) return p;
   return /[aeiou]$/.test(p) ? `${p}s` : `${p}es`;
 };
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const fechaCorta = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
+};
+const fechaHora = (iso: string) =>
+  `${fechaCorta(iso)} · ${new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}`;
+const ORIGEN: Record<CambioPrecio['origen'], { txt: string; icono: string }> = {
+  nuevo: { txt: 'Producto creado', icono: 'add_box' },
+  editar: { txt: 'Editado en Inventario', icono: 'edit' },
+  celular: { txt: 'Desde el celular', icono: 'smartphone' },
+};
+
+/** "Cambió hace 3 días (18 dic 2026)" o, si nunca se ha guardado, null. */
+const UltimaVez: React.FC<{ cambio?: CambioPrecio; claro?: boolean }> = ({ cambio, claro }) =>
+  cambio ? (
+    <span className={`text-xs mt-1 flex items-center gap-1 ${claro ? 'text-[#6b6f7b]' : 'text-[#5b6577]'}`} data-ultima-vez>
+      <span className="material-symbols-outlined text-[14px]">history</span>
+      {cambio.origen === 'nuevo' ? 'Desde' : 'Cambió'} {haceCuanto(cambio.fecha)} ({fechaCorta(cambio.fecha)})
+    </span>
+  ) : null;
+
+/** Una línea "antes → ahora" de un precio dentro del historial. */
+const Paso: React.FC<{ etiqueta: string; antes?: number; ahora?: number; subirEsBueno?: boolean }> = ({ etiqueta, antes, ahora, subirEsBueno }) => {
+  if (ahora === undefined) return null;
+  const sube = antes !== undefined && ahora > antes;
+  const baja = antes !== undefined && ahora < antes;
+  const bueno = subirEsBueno ? sube : baja; // subir la venta es bueno; subir el costo, no
+  return (
+    <span className="flex items-center gap-1.5 text-[13.5px] flex-wrap">
+      <span className="text-[#8a8f9c] w-[52px] shrink-0">{etiqueta}</span>
+      {antes !== undefined && (
+        <>
+          <span className="text-[#8a8f9c] line-through">{formatCOP(antes)}</span>
+          <span className="material-symbols-outlined text-[15px] text-[#8a8f9c]">arrow_forward</span>
+        </>
+      )}
+      <span className="font-semibold text-[#1c1c1e]">{formatCOP(ahora)}</span>
+      {(sube || baja) && (
+        <span className={`px-1.5 rounded-full text-[11.5px] font-semibold ${bueno ? 'bg-[#dcf3ee] text-[#1f6b63]' : 'bg-[#fde2e1] text-[#b42318]'}`}>
+          {sube ? '+' : '−'}
+          {formatCOP(Math.abs(ahora - (antes ?? 0)))}
+        </span>
+      )}
+    </span>
+  );
+};
+
 const porciento = (n: number) => `${n.toLocaleString('es-CO', { maximumFractionDigits: 1 })}%`;
 
 export const FichaProducto: React.FC<{
@@ -21,6 +71,14 @@ export const FichaProducto: React.FC<{
   onAjustar: (tipo: '+' | '-') => void;
   onRevisado: () => void;
 }> = ({ producto: p, categoria, isAdmin, onCerrar, onEditar, onAjustar, onRevisado }) => {
+  const { cambiosPrecio } = useApp();
+  const [verTodo, setVerTodo] = useState(false);
+  // La empleada solo ve los cambios del precio de venta; el costo es de la administradora
+  const historial = historialDe(cambiosPrecio, p.id)
+    .map((c) => (isAdmin ? c : { ...c, compra: undefined, compra_antes: undefined }))
+    .filter((c) => c.venta !== undefined || c.compra !== undefined);
+  const ultimo = ultimosCambios(historial);
+  const visibles = verTodo ? historial : historial.slice(0, 4);
   const agotado = p.stock_actual <= 0;
   const pocas = !agotado && p.stock_actual <= p.stock_minimo;
   const estado = agotado
@@ -94,6 +152,7 @@ export const FichaProducto: React.FC<{
             <span className="text-[13px] font-semibold text-[#5b6577]">Precio</span>
             <span className="font-display font-bold text-[34px] leading-none text-[#1c1c1e] mt-2">{formatCOP(p.precio_venta)}</span>
             <span className="text-xs text-[#8a8f9c] mt-2">Lo que paga el cliente</span>
+            <UltimaVez cambio={ultimo.venta} />
           </div>
           <div className="rounded-[20px] border border-[#ecedf2] p-5 flex flex-col">
             <div className="flex items-center justify-between gap-2">
@@ -161,6 +220,7 @@ export const FichaProducto: React.FC<{
                   <div>
                     <span className="block text-xs text-[#6b6f7b]">Te costó</span>
                     <span className="block font-display font-bold text-lg text-[#1c1c1e]">{formatCOP(costo)}</span>
+                    <UltimaVez cambio={ultimo.compra} claro />
                   </div>
                   <div className="text-right">
                     <span className={`block text-xs ${pierde ? 'text-[#b42318]' : 'text-[#1f6b63]'}`}>{pierde ? 'Pierdes' : 'Ganas'}</span>
@@ -197,6 +257,55 @@ export const FichaProducto: React.FC<{
               )}
             </div>
           ))}
+
+        {/* Historial de precios */}
+        <div className="rounded-[20px] border border-[#ecedf2] p-4" data-historial-precios>
+          <div className="flex items-center gap-2.5 mb-1">
+            <span className="material-symbols-outlined w-9 h-9 rounded-xl bg-[#e9e8f7] text-[#4b4790] flex items-center justify-center text-[20px]">history</span>
+            <div className="flex-1 min-w-0">
+              <span className="block font-display font-bold text-[17px] text-[#1c1c1e]">Historial de precios</span>
+              <span className="block text-xs text-[#8a8f9c]">
+                {isAdmin ? 'Los 2 últimos cambios de lo que te cuesta o lo que paga el cliente' : 'Los 2 últimos cambios de lo que paga el cliente'}
+              </span>
+            </div>
+          </div>
+          {historial.length === 0 ? (
+            <p className="text-[13px] text-[#5b6577] bg-[#f5f6fa] rounded-2xl px-4 py-3 mt-2">
+              Todavía no hay cambios guardados. Desde ahora, cuando cambie el precio queda anotado aquí con la fecha (se guardan los 2 últimos cambios).
+            </p>
+          ) : (
+            <ol className="mt-2 flex flex-col">
+              {visibles.map((c, i) => (
+                <li key={c.id} className="flex gap-3" data-fila-precio>
+                  <span className="flex flex-col items-center shrink-0">
+                    <span className={`w-8 h-8 rounded-full flex items-center justify-center ${i === 0 ? 'bg-[#a6dcd4] text-[#1c1c1e]' : 'bg-[#f5f6fa] text-[#5b6577]'}`}>
+                      <span className="material-symbols-outlined text-[17px]">{ORIGEN[c.origen].icono}</span>
+                    </span>
+                    {i < visibles.length - 1 && <span className="w-[2px] flex-1 bg-[#ecedf2] my-1" />}
+                  </span>
+                  <div className="flex-1 min-w-0 pb-3">
+                    <span className="flex items-baseline justify-between gap-2 flex-wrap">
+                      <span className="text-[13.5px] font-semibold text-[#1c1c1e]">{fechaHora(c.fecha)}</span>
+                      <span className="text-xs text-[#8a8f9c]">{haceCuanto(c.fecha)}</span>
+                    </span>
+                    <span className="block text-xs text-[#5b6577] mb-1">
+                      {ORIGEN[c.origen].txt}
+                      {c.origen !== 'celular' ? ` · ${c.empleado_nombre}` : ''}
+                      {c.nota ? ` · ${c.nota}` : ''}
+                    </span>
+                    <Paso etiqueta="Venta" antes={c.venta_antes} ahora={c.venta} subirEsBueno />
+                    <Paso etiqueta="Costo" antes={c.compra_antes} ahora={c.compra} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+          {historial.length > 4 && (
+            <button type="button" onClick={() => setVerTodo((v) => !v)} className="text-[13px] font-semibold text-[#2f7d7d] hover:underline cursor-pointer">
+              {verTodo ? 'Ver menos' : `Ver todos (${historial.length})`}
+            </button>
+          )}
+        </div>
 
         <div className="flex gap-2.5 pt-1">
           {isAdmin && onEditar && (

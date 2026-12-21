@@ -12,6 +12,7 @@ import {
   AuditoriaLog,
   RevisionTransferencia,
   Recordatorio,
+  CambioPrecio,
   Configuracion,
   ViewTab,
   TipoMovimientoStock,
@@ -43,6 +44,7 @@ import {
   INITIAL_CONFIGURACION,
 } from '../data/mockData';
 import { numeroVenta } from '../utils/numeroVenta';
+import { cambioDePrecio, sobrantesDe } from '../utils/precios';
 import { resolveAvatarUrl } from '../utils/avatarHelper';
 import {
   hayElectron,
@@ -123,6 +125,8 @@ interface AppContextType {
   recordatorios: Recordatorio[];
   guardarRecordatorio: (r: Recordatorio) => boolean;
   borrarRecordatorio: (id: string) => boolean;
+  /** Historial de precios (costo y precio de venta), del más nuevo al más viejo. */
+  cambiosPrecio: CambioPrecio[];
   /** Ventas hechas en el celular con la caja apagada (sin luz). Se guardan al conectarse. */
   registrarVentasCelular: (lista: VentaDelCelular[]) => ResultadoVentaCelular[];
   /** Mercancía que llegó (Rellenar inventario en el celular): suma unidades. No se suma dos veces. */
@@ -240,6 +244,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [cuadres, setCuadres] = useState<Cuadre[]>([]);
   const [revisionesTransferencia, setRevisionesTransferencia] = useState<RevisionTransferencia[]>([]);
   const [recordatorios, setRecordatorios] = useState<Recordatorio[]>([]);
+  const [cambiosPrecio, setCambiosPrecio] = useState<CambioPrecio[]>([]);
   const [configuracion, setConfiguracion] = useState<Configuracion>(INITIAL_CONFIGURACION);
 
   const [activeAlertModal, setActiveAlertModal] = useState<'stock_bajo' | 'agotado' | 'resumen_venta' | null>(null);
@@ -271,6 +276,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCuadres(d.cuadres || []);
     setRevisionesTransferencia(d.revisionesTransferencia || []);
     setRecordatorios(d.recordatorios || []);
+    setCambiosPrecio(d.cambiosPrecio || []);
     const conf = { ...INITIAL_CONFIGURACION, ...(d.configuracion || {}) };
     // Desde hoy se revisan las transferencias; las de antes ya se tomaban como buenas
     if (!conf.transferencias_desde) {
@@ -462,6 +468,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const reemplazar = <T extends { id: string }>(lista: T[], cambiados: T[]): T[] =>
     lista.map((x) => cambiados.find((c) => c.id === x.id) || x);
 
+  // Historial de precios: fila nueva si cambió el costo o el precio de venta
+  const filaPrecio = (antes: Producto | null, despues: Producto, origen: CambioPrecio['origen'], nota?: string) =>
+    cambioDePrecio(antes, despues, {
+      id: nuevoId('precio'),
+      fecha: ahora(),
+      origen,
+      empleado_id: currentUser?.id || 'emp-anon',
+      empleado_nombre: origen === 'celular' ? 'Celular' : currentUser?.nombre_completo || 'Administrador',
+      ...(nota ? { nota } : {}),
+    });
+  // Solo quedan los 2 últimos cambios de cada producto: al guardar el tercero se borra el más viejo
+  const preciosVivos = useRef<CambioPrecio[]>([]);
+  preciosVivos.current = cambiosPrecio;
+  const opsPrecio = (filas: (CambioPrecio | null)[]): { ops: Operacion[]; aplicar: () => void } => {
+    let lista = preciosVivos.current;
+    const ops: Operacion[] = [];
+    for (const f of filas) {
+      if (!f) continue;
+      lista = [f, ...lista];
+      ops.push(up('cambios_precio', f));
+      const sobran = sobrantesDe(lista, f.producto_id);
+      lista = lista.filter((c) => !sobran.includes(c.id));
+      ops.push(...sobran.map((id): Operacion => ({ tipo: 'borrar', tabla: 'cambios_precio', id })));
+    }
+    return {
+      ops,
+      aplicar: () => {
+        if (!ops.length) return;
+        preciosVivos.current = lista;
+        setCambiosPrecio(lista);
+      },
+    };
+  };
+
   // Adjust stock
   const ajustarStock = (productoId: string, cantidad: number, motivo: string, tipo: TipoMovimientoStock) => {
     const prod = productos.find((p) => p.id === productoId);
@@ -505,10 +545,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       'Administrador'
     );
-    if (!persistir([up('productos', newProduct), up('auditoria', newAudit)])) {
+    const precio = opsPrecio([filaPrecio(null, newProduct, 'nuevo', newProduct.proveedor || undefined)]);
+    if (!persistir([up('productos', newProduct), up('auditoria', newAudit), ...precio.ops])) {
       avisarError();
       return newProduct;
     }
+    precio.aplicar();
     setProductos((prev) => [newProduct, ...prev]);
     setAuditoria((prev) => [newAudit, ...prev]);
     return newProduct;
@@ -537,7 +579,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       'Administrador'
     );
-    if (!persistir([up('productos', actualizado), up('auditoria', newAudit)])) return avisarError();
+    const precio = opsPrecio([filaPrecio(prevProd, actualizado, 'editar')]);
+    if (!persistir([up('productos', actualizado), up('auditoria', newAudit), ...precio.ops])) return avisarError();
+    precio.aplicar();
     setProductos((prev) => reemplazar(prev, [actualizado]));
     setAuditoria((prev) => [newAudit, ...prev]);
   };
@@ -1102,6 +1146,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const filas: FilaEntradaCelular[] = [];
     const ops: Operacion[] = [];
     const proveedor = (e.proveedor || '').trim();
+    const precios: (CambioPrecio | null)[] = [];
     const motivo = `Entrada desde el celular${proveedor ? ` · ${proveedor}` : ''}`;
     for (const it of e.items) {
       const q = it.code.trim().toLowerCase();
@@ -1123,6 +1168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prods = prods.map((x) => (x.id === prod.id ? nuevo : x));
       cambiados.set(nuevo.id, nuevo);
       ops.push(up('movimientos_inventario', movInventario(prod.id, 'compra', cantidad, nuevo.stock_actual, motivo)));
+      precios.push(filaPrecio(prod, nuevo, 'celular', proveedor ? `Llegó mercancía · ${proveedor}` : 'Llegó mercancía'));
       filas.push({
         code: it.code,
         producto_id: prod.id,
@@ -1148,8 +1194,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     const entrada: EntradaCelular = { id: e.id, ts: ahora(), ...(proveedor ? { proveedor } : {}), filas };
     const nuevasEntradas = [entrada, ...lista].slice(0, 40);
+    const cambiosEntrada = opsPrecio(precios);
+    ops.push(...cambiosEntrada.ops);
     ops.push(...[...cambiados.values()].map((p) => up('productos', p)), up('auditoria', audit), { tipo: 'config', clave: 'lector_entradas', valor: nuevasEntradas });
     if (!persistir(ops)) return { estado: 'espera', motivo: 'La caja no pudo guardar, se intenta otra vez', filas: [] };
+    cambiosEntrada.aplicar();
     vivos.current = { ...vivos.current, productos: prods };
     entradasVivas.current = nuevasEntradas;
     const cambiadosLista = [...cambiados.values()];
@@ -1166,6 +1215,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let prods = vivos.current.productos;
     const cambiados = new Map<string, Producto>();
     const ops: Operacion[] = [];
+    const preciosDeshechos: (CambioPrecio | null)[] = [];
     for (const f of e.filas) {
       if (f.error || !f.producto_id) continue;
       const prod = prods.find((x) => x.id === f.producto_id);
@@ -1181,14 +1231,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prods = prods.map((x) => (x.id === prod.id ? nuevo : x));
       cambiados.set(nuevo.id, nuevo);
       ops.push(up('movimientos_inventario', movInventario(prod.id, 'ajuste', -(prod.stock_actual - nuevo.stock_actual), nuevo.stock_actual, 'Se deshizo una entrada del celular')));
+      preciosDeshechos.push(filaPrecio(prod, nuevo, 'editar', 'Se deshizo una entrada del celular'));
     }
     const audit = auditar({ accion: 'ajuste_stock', entidad: 'productos', entidad_id: id, detalle: 'Se deshizo una entrada de mercancía hecha desde el celular' });
     const nuevasEntradas = lista.map((x) => (x.id === id ? { ...x, deshecha: true } : x));
+    const cambiosDeshechos = opsPrecio(preciosDeshechos);
+    ops.push(...cambiosDeshechos.ops);
     ops.push(...[...cambiados.values()].map((p) => up('productos', p)), up('auditoria', audit), { tipo: 'config', clave: 'lector_entradas', valor: nuevasEntradas });
     if (!persistir(ops)) {
       avisarError();
       return false;
     }
+    cambiosDeshechos.aplicar();
     vivos.current = { ...vivos.current, productos: prods };
     entradasVivas.current = nuevasEntradas;
     const cambiadosLista = [...cambiados.values()];
@@ -1758,6 +1812,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         recordatorios,
         guardarRecordatorio,
         borrarRecordatorio,
+        cambiosPrecio,
         anularVenta,
         registrarDevolucion,
         turnoActual,
