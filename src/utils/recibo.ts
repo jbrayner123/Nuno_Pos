@@ -64,6 +64,7 @@ export const htmlRecibo = (v: Venta, d: DatosRecibo): string => {
   .linea { border-top: 1px dashed #000; margin: 6px 0; }
   .fila { display: flex; justify-content: space-between; gap: 8px; }
   .fila span:last-child { white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
   .suave { color: #333; }
   .item { margin-bottom: 4px; }
   .total { font-size: ${letra + 4}px; font-weight: 700; }
@@ -76,7 +77,7 @@ export const htmlRecibo = (v: Venta, d: DatosRecibo): string => {
     ${d.telefono ? `<div class="chico">Tel. ${escapar(d.telefono)}</div>` : ''}
   </div>
   <div class="linea"></div>
-  ${fila(`Recibo ${escapar(v.numero)}`, escapar(formatDateConHora(v.fecha_hora)), 'chico')}
+  ${fila(`<span class="nowrap">Recibo ${escapar(v.numero)}</span>`, escapar(formatDateConHora(v.fecha_hora)), 'chico')}
   ${d.cajero ? fila('Atendió', escapar(d.cajero), 'chico') : ''}
   ${d.cliente ? fila('Cliente', escapar(d.cliente), 'chico') : ''}
   ${anulada ? '<div class="anulada">VENTA ANULADA</div>' : ''}
