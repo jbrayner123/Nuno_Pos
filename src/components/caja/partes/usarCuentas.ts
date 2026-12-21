@@ -57,7 +57,7 @@ export const usarCuentas = () => {
       const ya = cuenta.cart.find((l) => l.producto.id === p.id);
       if (!esComun(p) && (ya?.cantidad ?? 0) + cantidad > p.stock_actual) return false;
       cambiarLineas((cart) =>
-        ya ? cart.map((l) => (l.producto.id === p.id ? { ...l, cantidad: l.cantidad + cantidad } : l)) : [...cart, { producto: p, cantidad }]
+        ya ? cart.map((l) => (l.producto.id === p.id ? { ...l, producto: p, cantidad: l.cantidad + cantidad } : l)) : [...cart, { producto: p, cantidad }]
       );
       return true;
     },
