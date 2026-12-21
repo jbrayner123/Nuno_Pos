@@ -8,12 +8,15 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Display;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -37,6 +40,11 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private FrameLayout rootLayout;
+    private static final String PAGINA = "file:///android_asset/index.html";
+    // Algunos celulares (ColorOS, MIUI…) matan el navegador interno en segundo plano y la app
+    // queda en blanco. Se revisa al volver y, si la página no responde, se vuelve a crear.
+    private final Handler revisor = new Handler(Looper.getMainLooper());
+    private int revision = 0;
     private static final int CAMERA_PERMISSION_REQUEST = 101;
     private PermissionRequest pendingPermissionRequest = null;
 
@@ -81,14 +89,7 @@ public class MainActivity extends AppCompatActivity {
         rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(0xFF0E1C2E);
 
-        webView = new WebView(this);
-        webView.setBackgroundColor(0xFF0E1C2E);
-
-        FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        );
-        rootLayout.addView(webView, layoutParams);
+        crearWebView();
 
         // Insets de barras + notch => variables CSS. Con teclado abierto, la WebView se reduce.
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (view, windowInsets) -> {
@@ -112,15 +113,76 @@ public class MainActivity extends AppCompatActivity {
 
         // Animaciones a la tasa de refresco nativa de la pantalla (90/120/144 Hz)
         requestHighestRefreshRate();
-        if (Build.VERSION.SDK_INT >= 35) {
-            webView.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
-        }
-
-        setupWebView();
         checkAndRequestCameraPermission();
 
         // Cargar la interfaz empaquetada localmente en assets
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl(PAGINA);
+        revisarPagina(8000);
+    }
+
+    /** Crea la WebView (también para reemplazar una que el sistema mató). */
+    private void crearWebView() {
+        if (webView != null) {
+            rootLayout.removeView(webView);
+            try {
+                webView.destroy();
+            } catch (Exception ignored) {
+            }
+        }
+        webView = new WebView(this);
+        webView.setBackgroundColor(0xFF0E1C2E);
+        FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        );
+        rootLayout.addView(webView, 0, layoutParams);
+        if (Build.VERSION.SDK_INT >= 35) {
+            webView.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
+        }
+        setupWebView();
+    }
+
+    /** Vuelve a crear la WebView y carga la página otra vez. */
+    private void recargarTodo() {
+        crearWebView();
+        webView.loadUrl(PAGINA);
+        ViewCompat.requestApplyInsets(rootLayout);
+        revisarPagina(8000);
+    }
+
+    /**
+     * Pregunta a la página si está viva (tiene su pantalla puesta). Si no contesta
+     * en el tiempo dado, o está vacía, se recarga todo.
+     */
+    private void revisarPagina(long esperaMs) {
+        if (webView == null) return;
+        final int esta = ++revision;
+        final boolean[] contesto = {false};
+        try {
+            webView.evaluateJavascript(
+                    "(function(){return document.body && document.body.children.length > 0 && document.readyState !== 'loading' ? 'ok' : 'vacia';})()",
+                    valor -> {
+                        if (esta != revision) return;
+                        if (valor != null && valor.contains("ok")) contesto[0] = true;
+                        else if (valor != null && valor.contains("vacia")) return; // aún cargando: se espera
+                    });
+        } catch (Exception ignored) {
+        }
+        revisor.postDelayed(() -> {
+            if (esta != revision || isFinishing()) return;
+            if (!contesto[0]) {
+                // Segunda pregunta antes de recargar, por si solo estaba cargando
+                final boolean[] segunda = {false};
+                try {
+                    webView.evaluateJavascript("(function(){return document.body && document.body.children.length > 0 ? 'ok' : 'vacia';})()",
+                            valor -> { if (valor != null && valor.contains("ok")) segunda[0] = true; });
+                } catch (Exception ignored) {
+                }
+                revisor.postDelayed(() -> {
+                    if (esta == revision && !isFinishing() && !segunda[0]) recargarTodo();
+                }, 1500);
+            }
+        }, esperaMs);
     }
 
     /**
@@ -236,6 +298,15 @@ public class MainActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 injectSafeAreaInsets();
             }
+
+            // El sistema mató el proceso que dibuja la página (pasa en segundo plano en algunos
+            // celulares): sin esto la app queda en azul. Se crea otra WebView y se carga de nuevo.
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != webView) return true;
+                runOnUiThread(MainActivity.this::recargarTodo);
+                return true;
+            }
         });
     }
 
@@ -277,11 +348,13 @@ public class MainActivity extends AppCompatActivity {
         if (webView != null) {
             webView.onResume();
             webView.evaluateJavascript("if (window.onAppForeground) { window.onAppForeground(); }", null);
+            revisarPagina(2500);
         }
     }
 
     @Override
     protected void onDestroy() {
+        revisor.removeCallbacksAndMessages(null);
         if (webView != null) {
             webView.evaluateJavascript("if (window.onAppBackground) { window.onAppBackground(); }", null);
             webView.destroy();
