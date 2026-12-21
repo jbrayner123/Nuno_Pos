@@ -20,6 +20,8 @@ export const Recibo: React.FC<{
   const [estado, setEstado] = useState<{ tipo: 'ok' | 'error' | 'info'; texto: string } | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [imagen, setImagen] = useState<string | null>(null);
+  // La ventana se abre cuando la imagen está lista (o si tarda/falla), para que no salte de tamaño
+  const [listo, setListo] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const anchoMm = configuracion.papel_mm === 58 ? 58 : 80;
   const html = htmlRecibo(venta, datosRecibo(configuracion, venta, empleados, clientes, recibido));
@@ -39,9 +41,15 @@ export const Recibo: React.FC<{
   // El recibo se convierte en imagen (si no se puede, se muestra como antes)
   useEffect(() => {
     let vivo = true;
-    void imagenRecibo(html, anchoMm).then((r) => vivo && r.ok && r.imagen && setImagen(r.imagen));
+    const espera = setTimeout(() => vivo && setListo(true), 2500);
+    void imagenRecibo(html, anchoMm).then((r) => {
+      if (!vivo) return;
+      if (r.ok && r.imagen) setImagen(r.imagen);
+      setListo(true);
+    });
     return () => {
       vivo = false;
+      clearTimeout(espera);
     };
   }, [html, anchoMm]);
 
@@ -59,6 +67,8 @@ export const Recibo: React.FC<{
   useEffect(() => {
     if (nueva && configuracion.imprimir_siempre && configuracion.impresora) void imprimir();
   }, []);
+
+  if (!listo) return null;
 
   return (
     <Ventana
