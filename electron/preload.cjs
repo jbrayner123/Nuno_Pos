@@ -27,6 +27,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     elegirCarpetaCopias: () => ipcRenderer.invoke('db:elegirCarpetaCopias'),
     copiaAutomatica: (carpeta, guardar) => ipcRenderer.invoke('db:copiaAutomatica', carpeta, guardar),
   },
+  // La sesión sigue 20 minutos después de cerrar la app
+  sesion: {
+    recuperar: () => ipcRenderer.invoke('sesion:recuperar'),
+    guardar: (id) => ipcRenderer.invoke('sesion:guardar', id),
+  },
   impresora: {
     lista: () => ipcRenderer.invoke('impresora:lista'),
     imprimir: (html, opciones) => ipcRenderer.invoke('impresora:imprimir', html, opciones),

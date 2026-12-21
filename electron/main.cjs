@@ -11,6 +11,7 @@ const { registrarVoz } = require('./voz.cjs');
 const { registrarImpresora } = require('./impresora.cjs');
 const { registrarLector } = require('./lector/lector.cjs');
 const { prepararAvisosWindows, registrarAvisosWindows } = require('./avisos.cjs');
+const { registrarSesion } = require('./sesion.cjs');
 const fs = require('fs');
 
 // Las fotos guardadas en datos/imagenes/ se muestran con nuno-img://
@@ -27,6 +28,7 @@ if (!tieneBloqueo) {
 }
 
 let servicioDatos = null;
+let sesion = null;
 
 let mainWindow = null;
 
@@ -83,6 +85,9 @@ function createWindow() {
   // Al volver a la app deja de parpadear en la barra de tareas (recordatorios)
   mainWindow.on('focus', () => mainWindow?.flashFrame(false));
 
+  // Desde que se cierra la ventana corren los 20 minutos de la sesión
+  mainWindow.on('close', () => sesion?.alCerrar());
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -131,6 +136,7 @@ app.whenReady().then(() => {
     return;
   }
   registrarIpc({ ipcMain, dialog, getVentana: () => mainWindow, servicio: servicioDatos });
+  sesion = registrarSesion({ ipcMain, carpeta: carpetaDatos });
   registrarIpcBanos({ ipcMain, cliente: crearClienteBanos({ carpetaDatos, safeStorage }) });
   registrarIpcTelegram({
     ipcMain,

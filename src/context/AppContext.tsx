@@ -204,6 +204,9 @@ export type EstadoDatos = 'cargando' | 'listo' | 'sin-electron' | 'error';
 // Unidades que la app ofrece siempre, además de las que se agreguen
 const UNIDADES_POR_DEFECTO = ['unidad', 'bolsa', 'frasco', 'caja', 'paquete', 'litro', 'kg'];
 
+const sesionApi = () =>
+  (window as unknown as { electronAPI?: { sesion?: { recuperar: () => Promise<string | null>; guardar: (id: string | null) => Promise<void> } } }).electronAPI?.sesion;
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Estado de la carga desde la base de datos local (SQLite)
   const [estadoDatos, setEstadoDatos] = useState<EstadoDatos>(() => (hayElectron() ? 'cargando' : 'sin-electron'));
@@ -346,6 +349,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [recargarDatos]);
 
 
+  // Si se cerró la app hace menos de 20 minutos, entra con la misma persona sin pedir PIN
+  const sesionRevisada = useRef(false);
+  useEffect(() => {
+    if (estadoDatos !== 'listo' || sesionRevisada.current || !empleados.length) return;
+    sesionRevisada.current = true;
+    const api = sesionApi();
+    if (!api) return;
+    void api.recuperar().then((id) => {
+      const quien = id ? empleados.find((e) => e.id === id && e.activo) : undefined;
+      if (!quien) return;
+      perfilBanos(quien.rol === 'administrador' ? 'admin' : 'cajero');
+      void api.guardar(quien.id);
+      setCurrentUser((ya) => ya ?? quien);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estadoDatos, empleados]);
+
   // Real Production Login Handler (Strict validation of Doña Milena, Katherin & employees)
   const login = (usernameOrEmail: string, password?: string): boolean => {
     const cleanUser = usernameOrEmail.trim().toLowerCase();
@@ -367,6 +387,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (found) {
       // Antes que cualquier pantalla pida baños: así usan la cuenta que le toca
       perfilBanos(found.rol === 'administrador' ? 'admin' : 'cajero');
+      void sesionApi()?.guardar(found.id);
       setCurrentUser(found);
       return true;
     }
@@ -375,6 +396,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logout = () => {
     perfilBanos('cajero');
+    void sesionApi()?.guardar(null);
     setCurrentUser(null);
     setActiveTab('caja');
   };
@@ -383,6 +405,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const match = empleados.find((e) => e.rol === role && e.activo) || empleados[0];
     if (match) {
       perfilBanos(match.rol === 'administrador' ? 'admin' : 'cajero');
+      void sesionApi()?.guardar(match.id);
       setCurrentUser(match);
       if (role !== 'administrador' && activeTab === 'administracion') {
         setActiveTab('inventario');
