@@ -8,6 +8,7 @@ import { CopiasAutomaticas } from './CopiasAutomaticas';
 import { ReciboImpresora } from './ReciboImpresora';
 import { CajonMonedero } from './CajonMonedero';
 import { DetalleCierre } from './DetalleCierre';
+import { NotasCierre } from './NotasCierre';
 import { gananciaDe } from '../../utils/ganancia';
 import { useApp } from '../../context/AppContext';
 import { Role, TurnoCaja, Empleado } from '../../types';
@@ -1006,153 +1007,17 @@ export const AdminView: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL DE OBSERVACIONES Y CUADRE DE CAJA */}
+      {/* Notas de un cierre (quién cerró, si cuadró y la nota) */}
       {selectedTurnoObs && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedTurnoObs(null);
+        <NotasCierre
+          turno={selectedTurnoObs}
+          onCerrar={() => setSelectedTurnoObs(null)}
+          onVerCompleto={() => {
+            const t = selectedTurnoObs;
+            setSelectedTurnoObs(null);
+            setSelectedTurnoDetail(t);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1c1e]/70 backdrop-blur-sm p-4 font-body cursor-pointer"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white border-[3px] border-[#1c1c1e] neo-shadow-xl max-w-lg w-full cursor-default flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
-          >
-            {/* Modal Header */}
-            <div className="bg-[#1c1c1e] text-white p-4 border-b-[3px] border-[#1c1c1e] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 bg-[#fadadd] border-2 border-white text-[#1c1c1e] flex items-center justify-center">
-                  <span className="material-symbols-outlined text-xl">speaker_notes</span>
-                </div>
-                <div>
-                  <h3 className="font-display font-black text-sm uppercase">
-                    Notas del cierre
-                  </h3>
-                  <p className="font-mono text-[11px] text-gray-300">
-                    Caja del {formatFechaLegible(selectedTurnoObs.abierto_en)}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedTurnoObs(null)}
-                className="w-8 h-8 bg-white text-[#1c1c1e] border-2 border-white font-black text-sm hover:bg-[#ffdad6] flex items-center justify-center cursor-pointer transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-5 flex flex-col gap-4">
-              {/* Cajero & Horario Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-[#f2f3f8] border-2 border-[#1c1c1e]">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 bg-[#a6dcd4] border border-[#1c1c1e] rounded-full flex items-center justify-center font-display font-black text-[11px] text-[#1c1c1e]">
-                    {(empleados.find((e) => e.id === selectedTurnoObs.empleado_id)?.nombre_completo || 'Cajero')
-                      .split(' ')
-                      .map((n) => n[0])
-                      .join('')
-                      .substring(0, 2)
-                      .toUpperCase()}
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-gray-500 font-bold block uppercase">Quién cerró</span>
-                    <strong className="text-xs text-[#1c1c1e]">
-                      {empleados.find((e) => e.id === selectedTurnoObs.empleado_id)?.nombre_completo || 'Cajero'}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="text-right font-mono text-[11px]">
-                  <span className="text-[10px] text-gray-500 font-bold block uppercase">Horario</span>
-                  <span className="font-bold text-[#1c1c1e]">
-                    {formatHoraSolo(selectedTurnoObs.abierto_en)} → {selectedTurnoObs.cerrado_en ? formatHoraSolo(selectedTurnoObs.cerrado_en) : 'En curso'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Resumen del Cuadre */}
-              <div className="grid grid-cols-3 gap-2 font-mono text-center">
-                <div className="p-2.5 bg-[#f5f6fa] border-2 border-[#1c1c1e]">
-                  <span className="text-[10px] text-gray-500 uppercase font-bold block">Esperado</span>
-                  <strong className="text-xs text-[#1c1c1e]">
-                    {selectedTurnoObs.efectivo_esperado !== undefined ? formatCOP(selectedTurnoObs.efectivo_esperado) : '—'}
-                  </strong>
-                </div>
-                <div className="p-2.5 bg-[#f0fdf4] border-2 border-[#16a34a]">
-                  <span className="text-[10px] text-[#166534] uppercase font-bold block">Contado</span>
-                  <strong className="text-xs text-[#15803d]">
-                    {selectedTurnoObs.efectivo_contado !== undefined ? formatCOP(selectedTurnoObs.efectivo_contado) : '—'}
-                  </strong>
-                </div>
-                <div className={`p-2.5 border-2 ${
-                  selectedTurnoObs.estado === 'abierto'
-                    ? 'bg-[#eff6ff] border-[#3b82f6]'
-                    : (selectedTurnoObs.diferencia || 0) === 0
-                    ? 'bg-[#dcfce7] border-[#16a34a]'
-                    : (selectedTurnoObs.diferencia || 0) > 0
-                    ? 'bg-[#fef9c3] border-[#ca8a04]'
-                    : 'bg-[#fee2e2] border-[#dc2626]'
-                }`}>
-                  <span className="text-[10px] uppercase font-bold block">Diferencia</span>
-                  <strong className="text-xs">
-                    {selectedTurnoObs.estado === 'abierto'
-                      ? 'En Curso'
-                      : (selectedTurnoObs.diferencia || 0) === 0
-                      ? 'Exacto ($0)'
-                      : (selectedTurnoObs.diferencia || 0) > 0
-                      ? `+${formatCOP(selectedTurnoObs.diferencia || 0)}`
-                      : formatCOP(selectedTurnoObs.diferencia || 0)}
-                  </strong>
-                </div>
-              </div>
-
-              {/* Observaciones del Cajero */}
-              <div className="bg-[#fffbeb] border-[3px] border-[#1c1c1e] p-3.5 neo-shadow-sm">
-                <div className="flex items-center gap-1.5 mb-2 text-[#92400e]">
-                  <span className="material-symbols-outlined text-base">chat_bubble</span>
-                  <h4 className="font-headline font-black text-xs uppercase tracking-wider">
-                    Lo que anotaron al cerrar:
-                  </h4>
-                </div>
-
-                {selectedTurnoObs.notas_cierre ? (
-                  <div className="bg-white p-3 border-2 border-[#1c1c1e] font-body text-xs text-[#1c1c1e] font-medium leading-relaxed">
-                    "{selectedTurnoObs.notas_cierre}"
-                  </div>
-                ) : (
-                  <div className="bg-white/80 p-3 border border-[#1c1c1e]/30 text-gray-500 font-mono text-xs italic text-center">
-                    No dejaron notas.
-                  </div>
-                )}
-              </div>
-
-              {/* Footer Actions */}
-              <div className="flex items-center justify-between gap-2 pt-2 border-t-2 border-[#1c1c1e]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const t = selectedTurnoObs;
-                    setSelectedTurnoObs(null);
-                    setSelectedTurnoDetail(t);
-                  }}
-                  className="px-3.5 py-2 bg-[#a6dcd4] hover:bg-[#6be8d8] text-[#1c1c1e] border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-black text-xs uppercase cursor-pointer flex items-center gap-1.5 transition-transform active:translate-x-0.5 active:translate-y-0.5"
-                >
-                  <span className="material-symbols-outlined text-base">receipt_long</span>
-                  <span>Ver el cierre completo</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedTurnoObs(null)}
-                  className="px-4 py-2 bg-[#f2f3f8] hover:bg-gray-200 text-[#1c1c1e] border-2 border-[#1c1c1e] neo-shadow-xs font-headline font-bold text-xs uppercase cursor-pointer"
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        />
       )}
 
       {/* DETALLE COMPLETO DE ARQUEO Y VENTAS DE TURNO (ADMIN-ONLY MODAL) */}
