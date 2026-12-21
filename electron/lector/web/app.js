@@ -61,6 +61,9 @@ document.querySelectorAll('[data-ico]').forEach((el) => { el.innerHTML = svgIcon
 // UTILIDADES
 // =============================================================
 const $ = (id) => document.getElementById(id);
+// En el navegador (iPhone o cualquiera) se entra con usuario y PIN cada vez que se conecta.
+// Dentro de la app del celular (APK) no hace falta: esa ya quedó vinculada con el QR.
+const ES_WEB = !window.NativeUI;
 const escapar = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pesos = (n) => '$' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const diaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -416,6 +419,11 @@ class ScannerEngine {
   }
 
   send(payload) {
+    if (ES_WEB) {
+      // La página web solo habla con la caja después de entrar con usuario y PIN
+      if (!this.autorizado && payload.type !== 'LOGIN' && payload.type !== 'PING') return false;
+      payload = { ...payload, web: true };
+    }
     if (this.ws && this.ws.readyState === WebSocket.OPEN && this.pcOnline !== false) {
       try {
         // Lo grande (p. ej. un producto con foto) va en partes: el relay de Internet bota lo de más de 8 KB
@@ -469,9 +477,9 @@ class ScannerEngine {
         updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
         this.vistoConectado = Date.now();
         this.startPing();
-        this.flushPendingQueue();
-        pedirLista();
-        pasarVentas();
+        this.autorizado = false;
+        if (ES_WEB) return pedirEntrada(); // cada conexión: usuario y PIN otra vez
+        this.sincronizar();
       };
 
       socket.onmessage = (event) => {
@@ -492,9 +500,7 @@ class ScannerEngine {
           this.vistoConectado = Date.now();
           if (this.pcOnline === false) {
             this.pcOnline = true;
-            this.flushPendingQueue();
-            pedirLista();
-            pasarVentas();
+            this.sincronizar();
           }
           updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
         } else if (data.type === 'PC_STATUS') {
@@ -502,9 +508,8 @@ class ScannerEngine {
           if (this.pcOnline) {
             this.vistoConectado = Date.now();
             updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
-            this.flushPendingQueue();
-            pedirLista();
-            pasarVentas();
+            if (ES_WEB && !this.autorizado) pedirEntrada();
+            else this.sincronizar();
           } else {
             this.vistoConectado = 0;
             sinCaja('apagada');
@@ -521,6 +526,15 @@ class ScannerEngine {
           recibirEntradaAck(data);
         } else if (data.type === 'PRODUCTOS_ACK') {
           recibirProductosAck(data);
+        } else if (data.type === 'LOGIN_OK') {
+          this.autorizado = true;
+          entradaLista(data.nombre);
+          this.sincronizar();
+        } else if (data.type === 'LOGIN_FAIL') {
+          entradaFallo(data.motivo);
+        } else if (data.type === 'AUTH_REQUIRED') {
+          this.autorizado = false;
+          if (ES_WEB) pedirEntrada();
         } else if (data.type === 'SCAN_ACK') {
           recibirConfirmacion(data);
         } else if (data.type === 'LOOKUP_RESULT') {
@@ -534,6 +548,7 @@ class ScannerEngine {
 
       socket.onclose = () => {
         if (this.ws !== socket) return;
+        this.autorizado = false;
         this.stopPing();
         this.failCount = (this.failCount || 0) + 1;
         const enlaceViejo = this.wsUrl && this.wsUrl.includes('trycloudflare.com');
@@ -554,6 +569,14 @@ class ScannerEngine {
     } catch (e) {
       this.scheduleReconnect(1500);
     }
+  }
+
+  // Pone al día con la caja: lo que estaba en espera, la lista de precios y las ventas sin luz
+  sincronizar() {
+    if (ES_WEB && !this.autorizado) return;
+    this.flushPendingQueue();
+    pedirLista();
+    pasarVentas();
   }
 
   // Manda lo que estaba en espera (micro-cortes o caja apagada)
@@ -1373,6 +1396,7 @@ const BARRAS = { // [iconos oscuros arriba, iconos oscuros abajo, color]
   'rell-hoja': [false, true, '#0e1c2e'],
   'rell-pedido': [true, true, '#fbfbf9'],
   'rell-listo': [false, false, '#006a61'],
+  'entrar-hoja': [false, true, '#0e1c2e'],
   rellenar: [true, true, '#f8db42'],
   onboarding: [true, true, '#fbcfe8'],
 };
@@ -2716,3 +2740,58 @@ $('rl-seguir').addEventListener('click', () => {
 });
 
 ponerApartado(apartado, true);
+
+
+// =============================================================
+// ENTRAR CON USUARIO Y PIN (solo la página web)
+// =============================================================
+function pedirEntrada() {
+  if (!ES_WEB) return;
+  const hoja = $('entrar-hoja');
+  if (!hoja) return;
+  $('entrar-error').textContent = '';
+  $('entrar-pin').value = '';
+  $('entrar-boton').disabled = false;
+  $('entrar-estado').textContent = scannerEngine.pcOnline === false ? 'La caja está apagada: cuando la prendan podrás entrar.' : `Conectado por ${scannerEngine.connectionLabel()}`;
+  if (!pila.includes('entrar-hoja')) abrir('entrar-hoja');
+  setTimeout(() => ($('entrar-usuario').value ? $('entrar-pin') : $('entrar-usuario')).focus(), 250);
+}
+
+function entradaLista(nombre) {
+  $('entrar-pin').value = '';
+  if (pila.includes('entrar-hoja')) cerrar('entrar-hoja');
+  mostrarToast(nombre ? `Hola, ${nombre}. Ya estás conectado.` : 'Ya estás conectado.');
+}
+
+function entradaFallo(motivo) {
+  $('entrar-boton').disabled = false;
+  $('entrar-pin').value = '';
+  $('entrar-error').textContent = motivo || 'Usuario o PIN incorrecto.';
+  $('entrar-pin').focus();
+}
+
+if ($('entrar-form')) {
+  // Solo el usuario se recuerda (nunca el PIN)
+  $('entrar-usuario').value = localStorage.getItem('nuno_web_usuario') || '';
+  $('entrar-pin').addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+  });
+  $('entrar-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const usuario = $('entrar-usuario').value.trim();
+    const pin = $('entrar-pin').value.trim();
+    if (!usuario) return $('entrar-usuario').focus();
+    if (!/^\d{4}$/.test(pin)) {
+      $('entrar-error').textContent = 'El PIN tiene 4 números.';
+      return $('entrar-pin').focus();
+    }
+    localStorage.setItem('nuno_web_usuario', usuario);
+    $('entrar-error').textContent = '';
+    if (!scannerEngine.send({ type: 'LOGIN', usuario, pin, id: nuevoId() })) {
+      $('entrar-error').textContent = 'No hay conexión con la caja. Intenta otra vez en un momento.';
+      return;
+    }
+    $('entrar-boton').disabled = true;
+    setTimeout(() => { if (pila.includes('entrar-hoja')) $('entrar-boton').disabled = false; }, 4000);
+  });
+}

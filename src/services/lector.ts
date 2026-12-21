@@ -42,6 +42,7 @@ interface ApiLector {
   onProductos?: (registrar: (lista: ProductoDelCelular[]) => ResultadoProductoCelular[] | undefined) => () => void;
   onFormulario?: (dar: () => FormularioCelular | undefined) => () => void;
   onEntrada?: (registrar: (entrada: EntradaDelCelular) => ResultadoEntradaCelular | undefined) => () => void;
+  onLogin?: (revisar: (datos: { usuario: string; pin: string }) => { ok: boolean; nombre?: string }) => () => void;
 }
 
 /** Un producto nuevo creado en el celular (ya revisado por electron/lector). */

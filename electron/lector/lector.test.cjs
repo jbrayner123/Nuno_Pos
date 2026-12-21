@@ -438,3 +438,57 @@ test('rellenar inventario: la entrada se limpia (códigos repetidos se juntan) y
   ws.close();
   await lector.apagar();
 });
+
+test('página web: no hace nada hasta entrar con usuario y PIN; cada conexión pide entrar otra vez', async () => {
+  const lecturas = [];
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18471,
+    relayUrl: '',
+    alLeer: (l) => lecturas.push(l),
+    buscarProducto: () => null,
+    validarUsuario: ({ usuario, pin }) => (usuario === 'katheadmin' && pin === '1112' ? { ok: true, nombre: 'Katherin' } : { ok: false }),
+  });
+  await lector.encender();
+  const conectar = async () => {
+    const ws = new WebSocket('wss://127.0.0.1:18471/ws', { rejectUnauthorized: false });
+    const r = [];
+    ws.on('message', juntador(r));
+    await new Promise((ok) => ws.on('open', ok));
+    return { ws, r };
+  };
+  let { ws, r } = await conectar();
+  // Sin entrar: la caja no lee el código
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7701', id: 's1', web: true }));
+  await esperar(() => r.some((x) => x.type === 'AUTH_REQUIRED' && x.id === 's1'));
+  assert.strictEqual(lecturas.length, 0);
+  // PIN malo
+  ws.send(JSON.stringify({ type: 'LOGIN', usuario: 'katheadmin', pin: '0000', id: 'l1', web: true }));
+  await esperar(() => r.some((x) => x.id === 'l1'));
+  assert.strictEqual(r.find((x) => x.id === 'l1').type, 'LOGIN_FAIL');
+  // Ya sin la marca "web", sigue pidiendo entrar (la conexión quedó marcada)
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7701', id: 's2' }));
+  await esperar(() => r.some((x) => x.type === 'AUTH_REQUIRED' && x.id === 's2'));
+  // PIN bueno: ahora sí
+  ws.send(JSON.stringify({ type: 'LOGIN', usuario: 'katheadmin', pin: '1112', id: 'l2', web: true }));
+  await esperar(() => r.some((x) => x.id === 'l2'));
+  assert.deepStrictEqual(r.find((x) => x.id === 'l2'), { type: 'LOGIN_OK', id: 'l2', nombre: 'Katherin' });
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7701', id: 's3', web: true }));
+  await esperar(() => r.some((x) => x.type === 'SCAN_ACK' && x.id === 's3'));
+  assert.strictEqual(lecturas.length, 1);
+  ws.close();
+  // Conexión nueva: hay que entrar otra vez
+  ({ ws, r } = await conectar());
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7701', id: 's4', web: true }));
+  await esperar(() => r.some((x) => x.type === 'AUTH_REQUIRED' && x.id === 's4'));
+  assert.strictEqual(lecturas.length, 1);
+  ws.close();
+  // La app del celular (sin la marca web) sigue funcionando como siempre
+  ({ ws, r } = await conectar());
+  ws.send(JSON.stringify({ type: 'SCAN', code: '7702', id: 'a1' }));
+  await esperar(() => r.some((x) => x.type === 'SCAN_ACK' && x.id === 'a1'));
+  assert.strictEqual(lecturas.length, 2);
+  ws.close();
+  await lector.apagar();
+});

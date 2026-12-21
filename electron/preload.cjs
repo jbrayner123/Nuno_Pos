@@ -170,6 +170,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('lector:formulario', handler);
       return () => ipcRenderer.removeListener('lector:formulario', handler);
     },
+    // Usuario y PIN de la página web del lector: ({usuario, pin}) => {ok, nombre?}
+    onLogin: (revisar) => {
+      const handler = async (_event, pedido) => {
+        let login;
+        try {
+          login = await revisar({ usuario: String(pedido?.usuario || ''), pin: String(pedido?.pin || '') });
+        } catch {
+          login = undefined;
+        }
+        ipcRenderer.send('lector:respuesta', { id: pedido?.id, login });
+      };
+      ipcRenderer.on('lector:login', handler);
+      return () => ipcRenderer.removeListener('lector:login', handler);
+    },
   },
   voz: {
     estado: () => ipcRenderer.invoke('voz:estado'),

@@ -487,3 +487,12 @@ input.n-campo:focus, .n-plata:focus-within { border-color: var(--verde); box-sha
 .rl-r span em { font-style: normal; color: #0b7a5e; }
 .rl-r.no b, .rl-r.no span { color: #9b1c1c; }
 .rl-tot { display: flex; justify-content: space-between; padding-top: 12px; font-weight: 700; font-size: 15px; }
+
+/* Entrar con usuario y PIN (página web) */
+.v-hoja.entrar { gap: 0; }
+.v-hoja.entrar .v-si { margin-top: 6px; }
+.e-lbl { display: block; font-size: 13px; font-weight: 700; color: var(--suave); margin: 14px 2px 6px; }
+.e-campo { width: 100%; height: 54px; border-radius: 16px; border: 1.5px solid #e3e6ec; background: #fff; color: #1c1c1e; font-size: 17px; padding: 0 16px; outline: none; -webkit-appearance: none; appearance: none; }
+.e-campo:focus { border-color: #2f7d7d; box-shadow: 0 0 0 3px rgba(47,125,125,.15); }
+.e-pin { letter-spacing: 10px; font-size: 22px; text-align: center; }
+.e-error { min-height: 20px; margin: 10px 2px 4px; font-size: 14px; font-weight: 600; color: #b42318; }

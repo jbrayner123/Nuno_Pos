@@ -22,3 +22,20 @@ export const pinesFijados = <T extends { id: string; username?: string; password
   }
   return cambios;
 };
+
+/** La persona que entra con ese usuario (o correo o nombre) y PIN, igual que en la pantalla de entrada. */
+export const empleadoQueEntra = <T extends { activo: boolean; username?: string; email?: string; nombre_completo: string; password?: string }>(
+  empleados: T[],
+  usuario: string,
+  pin: string
+): T | undefined => {
+  const u = usuario.trim().toLowerCase();
+  const p = pin.trim();
+  if (!u) return undefined;
+  return empleados.find(
+    (e) =>
+      e.activo &&
+      ((e.username && e.username.toLowerCase() === u) || (e.email && e.email.toLowerCase() === u) || e.nombre_completo.toLowerCase() === u) &&
+      pinCorrecto(e.password, p)
+  );
+};

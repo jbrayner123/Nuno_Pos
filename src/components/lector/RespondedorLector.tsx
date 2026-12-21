@@ -4,6 +4,7 @@
 //   - "estas son las ventas que hice sin luz" (entran a Ventas y descuentan unidades)
 //   - "creé este producto nuevo" (entra al inventario marcado "Del celular · por revisar")
 //   - "llegó esta mercancía" (apartado Rellenar inventario: suma unidades; nunca dos veces el mismo pedido)
+//   - "soy fulana y este es mi PIN" (la página web del lector entra así cada vez que se conecta)
 import { useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -18,6 +19,7 @@ import {
 import { avisar } from '../../utils/dialogos';
 import { formatCOP } from '../../utils/formatters';
 import { EVENTO_ENTRADA_CELULAR } from './EntradaCelular';
+import { empleadoQueEntra } from '../../utils/pin';
 
 /** Aviso en la caja cuando llega un producto del celular (lo pinta AvisoProductoCelular). */
 export const EVENTO_PRODUCTO_CELULAR = 'nuno:producto-celular';
@@ -85,6 +87,10 @@ export const RespondedorLector = () => {
         unidades: ultimos.current.unidadesMedida,
       })),
       api.onProductos?.(registrarProductos),
+      api.onLogin?.(({ usuario, pin }) => {
+        const quien = empleadoQueEntra(ultimos.current.empleados, usuario, pin);
+        return quien ? { ok: true, nombre: quien.nombre_completo } : { ok: false };
+      }),
       api.onEntrada?.((entrada) => {
         const r = ultimos.current.registrarEntradaCelular(entrada);
         // La ventana se abre cuando React ya pintó la entrada guardada

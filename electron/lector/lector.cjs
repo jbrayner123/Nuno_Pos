@@ -50,7 +50,7 @@ function limpiarCodigo(valor) {
   return String(valor ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CODIGO);
 }
 
-function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, registrarVentas, pedirFormulario, registrarProductos, registrarEntrada, relayUrl, puerto = PUERTO, carpetaViejo }) {
+function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, pedirCatalogo, registrarVentas, pedirFormulario, registrarProductos, registrarEntrada, validarUsuario, relayUrl, puerto = PUERTO, carpetaViejo }) {
   fs.mkdirSync(carpeta, { recursive: true });
   const archivoConfig = path.join(carpeta, 'lector.json');
 
@@ -432,12 +432,64 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     }
   };
 
-  const recibir = (data, origen, responderDirecto) => {
+  // ---------------- Página web (iPhone): usuario y PIN en cada conexión ----------------
+  // La app del celular (APK) se vincula con el QR. La página web, en cambio, tiene que
+  // entrar con usuario y PIN cada vez que se conecta: hasta entonces la caja no le hace caso.
+  const SESION_WEB_MS = 10 * 60 * 60 * 1000;
+  const conexionesWeb = new Map(); // clave de la conexión -> { nombre, vence } | { pendiente: true }
+  const intentosLogin = []; // horas de los intentos fallidos (todas las conexiones)
+  const olvidarConexion = (clave) => conexionesWeb.delete(clave);
+  const entrar = async (data, clave, responder) => {
+    const id = typeof data.id === 'string' ? data.id.slice(0, 40) : undefined;
+    const ahora = Date.now();
+    while (intentosLogin.length && ahora - intentosLogin[0] > 5 * 60000) intentosLogin.shift();
+    if (intentosLogin.length >= 8) {
+      responder({ type: 'LOGIN_FAIL', id, motivo: 'Demasiados intentos. Espera unos minutos.' });
+      return;
+    }
+    const usuario = texto(data.usuario, 60);
+    const pin = typeof data.pin === 'string' ? data.pin.slice(0, 8) : '';
+    let quien;
+    try {
+      if (!usuario || !/^\d{4}$/.test(pin)) quien = { ok: false };
+      else quien = typeof validarUsuario === 'function' ? await validarUsuario({ usuario, pin }) : undefined;
+    } catch {
+      quien = undefined;
+    }
+    if (quien && quien.ok) {
+      conexionesWeb.set(clave, { nombre: texto(quien.nombre, 60), vence: ahora + SESION_WEB_MS });
+      responder({ type: 'LOGIN_OK', id, nombre: texto(quien.nombre, 60) });
+    } else {
+      intentosLogin.push(ahora);
+      conexionesWeb.set(clave, { pendiente: true });
+      responder({ type: 'LOGIN_FAIL', id, motivo: quien === undefined ? 'La caja no contestó. Revisa que esté abierta.' : 'Usuario o PIN incorrecto.' });
+    }
+  };
+  /** true si la conexión es de la página web y todavía no entró (o se le venció). */
+  const faltaEntrar = (data, clave) => {
+    const c = conexionesWeb.get(clave);
+    const esWeb = data.web === true || !!c;
+    if (!esWeb) return false;
+    if (c && !c.pendiente && c.vence > Date.now()) return false;
+    if (c && !c.pendiente) conexionesWeb.set(clave, { pendiente: true });
+    if (!c) conexionesWeb.set(clave, { pendiente: true });
+    return true;
+  };
+
+  const recibir = (data, origen, responderDirecto, clave = origen) => {
     if (!data || typeof data !== 'object') return;
     const responder = enTrozos(responderDirecto);
     if (data.type === 'TROZO') {
       const junto = juntarTrozo(data);
-      if (junto) recibir(junto, origen, responderDirecto);
+      if (junto) recibir(junto, origen, responderDirecto, clave);
+      return;
+    }
+    if (data.type === 'LOGIN') {
+      void entrar(data, clave, responder);
+      return;
+    }
+    if (data.type !== 'PING' && faltaEntrar(data, clave)) {
+      responder({ type: 'AUTH_REQUIRED', id: typeof data.id === 'string' ? data.id.slice(0, 40) : undefined });
       return;
     }
     if (data.type === 'PING') {
@@ -583,9 +635,10 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
           } catch {
             return;
           }
-          recibir(data, origen, responder);
+          recibir(data, origen, responder, socket);
         });
         socket.on('close', () => {
+          olvidarConexion(socket);
           estado.celulares[origen] = Math.max(0, estado.celulares[origen] - 1);
           avisar();
         });
@@ -687,9 +740,10 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
         enviar(tel, { type: 'CONFIG_SYNC', suffix: 'enter' });
       } else if (env.event === 'leave') {
         telefonosRelay.delete(tel);
+        olvidarConexion('relay:' + tel);
       } else if (env.event === 'msg') {
         telefonosRelay.add(tel);
-        recibir(env.data, 'internet', (msg) => enviar(tel, msg));
+        recibir(env.data, 'internet', (msg) => enviar(tel, msg), 'relay:' + tel);
       }
       if (estado.celulares.internet !== telefonosRelay.size) {
         estado.celulares.internet = telefonosRelay.size;
@@ -894,11 +948,16 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     const r = await preguntar('lector:ventas', { ventas }, 7000);
     return Array.isArray(r) ? r : undefined;
   };
+  // Usuario y PIN de la página web: los revisa la ventana de la caja (igual que al entrar)
+  const validarUsuario = async (datos) => {
+    const r = await preguntar('lector:login', datos, 2500);
+    return r && typeof r === 'object' ? r : undefined;
+  };
   ipcMain.on('lector:respuesta', (_e, r) => {
     const listo = r && esperando.get(r.id);
     if (!listo) return;
     esperando.delete(r.id);
-    listo('resultados' in r ? r.resultados : 'catalogo' in r ? r.catalogo : 'formulario' in r ? r.formulario : 'resultado' in r ? r.resultado : r.producto);
+    listo('resultados' in r ? r.resultados : 'catalogo' in r ? r.catalogo : 'formulario' in r ? r.formulario : 'resultado' in r ? r.resultado : 'login' in r ? r.login : r.producto);
   });
   const lector = crearLector({
     buscarProducto,
@@ -907,6 +966,7 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
     pedirFormulario,
     registrarProductos,
     registrarEntrada,
+    validarUsuario,
     carpeta,
     carpetaWeb,
     carpetaViejo: process.env.APPDATA ? path.join(process.env.APPDATA, 'NUNO-Lector') : undefined,
