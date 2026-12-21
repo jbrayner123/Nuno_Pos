@@ -90,6 +90,8 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
   };
   const sala = () => crypto.createHash('sha256').update(secreto()).digest('hex').slice(0, 32);
   const relay = () => (relayUrl ?? leerConfig().relay ?? RELAY_POR_DEFECTO).trim().replace(/\/+$/, '');
+  // Dirección donde está publicada la página web del lector (para iPhone por Internet)
+  const paginaWeb = () => String(process.env.NUNO_PAGINA_WEB || leerConfig().paginaWeb || '').trim().replace(/\/+$/, '');
 
   // ---------------- Estado que ve la pantalla "Lector celular" ----------------
   const estado = {
@@ -104,6 +106,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     ultimos: [],
     adb: leerConfig().adb || '',
     usb: '',
+    paginaWeb: '',
   };
   const avisar = () => {
     try {
@@ -112,7 +115,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
       /* ventana cerrada */
     }
   };
-  const ver = () => ({ ...estado, celulares: { ...estado.celulares }, ultimos: [...estado.ultimos], secretoDelExe: !!leerConfig().secretoDelExe });
+  const ver = () => ({ ...estado, celulares: { ...estado.celulares }, ultimos: [...estado.ultimos], secretoDelExe: !!leerConfig().secretoDelExe, paginaWeb: paginaWeb() });
 
   // Pregunta a la caja qué producto es. Devuelve {nombre, precio}, null (no existe)
   // o undefined (no se sabe: la ventana no contestó a tiempo).
@@ -837,6 +840,24 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     return { ok: false, mensaje: estado.usb, sinAdb: true };
   };
 
+  // Guarda dónde quedó publicada la página web (solo https). Vacío = quitarla.
+  const cambiarPaginaWeb = (url) => {
+    let limpia = String(url || '').trim().replace(/\/+$/, '');
+    if (limpia && !/^https?:\/\//i.test(limpia)) limpia = 'https://' + limpia;
+    if (limpia) {
+      try {
+        const u = new URL(limpia);
+        if (u.protocol !== 'https:' || u.hash || u.search) throw new Error();
+        limpia = u.origin + u.pathname.replace(/\/+$/, '');
+      } catch (e) {
+        return { ok: false, mensaje: 'La dirección no es válida. Debe empezar por https://', estado: ver() };
+      }
+    }
+    guardarConfig({ paginaWeb: limpia });
+    avisar();
+    return { ok: true, mensaje: limpia ? 'Página guardada.' : 'Página quitada.', estado: ver() };
+  };
+
   const elegirAdb = (ruta) => {
     if (!ruta || !fs.existsSync(ruta)) return ver();
     guardarConfig({ adb: ruta });
@@ -871,6 +892,8 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
   const qr = async (modo, ip) => {
     let texto;
     if (modo === 'internet') texto = relay() ? `${relay()}/phone/${sala()}?pair=nuno` : '';
+    // iPhone (o cualquier celular sin la app): abre la página web ya apuntando al relay de esta caja
+    else if (modo === 'iphone') texto = relay() && paginaWeb() ? `${paginaWeb()}/#${relay().replace(/^https?:\/\//, '')}/phone/${sala()}` : '';
     else if (modo === 'usb') texto = `https://localhost:${puerto}?pair=nuno`;
     else texto = `https://${ip && estado.ips.includes(ip) ? ip : estado.ip || ipPrincipal(ipsLocales())}:${puerto}?pair=nuno`;
     if (!texto) return { texto: '', imagen: '' };
@@ -896,7 +919,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     return ver();
   };
 
-  return { encender, apagar, cambiarEncendido, qr, nuevaVinculacion, conectarUsb, elegirAdb, reintentar, estado: ver, sala };
+  return { encender, apagar, cambiarEncendido, qr, nuevaVinculacion, cambiarPaginaWeb, conectarUsb, elegirAdb, reintentar, estado: ver, sala };
 }
 
 /** Conecta el lector con la ventana: avisos a la pantalla y botones de la pantalla "Lector celular". */
@@ -980,6 +1003,7 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
   ipcMain.handle('lector:encendido', (_e, si) => lector.cambiarEncendido(si));
   ipcMain.handle('lector:qr', (_e, modo, ip) => lector.qr(String(modo), ip ? String(ip) : undefined));
   ipcMain.handle('lector:nuevaVinculacion', () => lector.nuevaVinculacion());
+  ipcMain.handle('lector:paginaWeb', (_e, url) => lector.cambiarPaginaWeb(String(url || '')));
   ipcMain.handle('lector:usb', () => lector.conectarUsb());
   ipcMain.handle('lector:reintentar', () => lector.reintentar());
   ipcMain.handle('lector:buscarAdb', async () => {

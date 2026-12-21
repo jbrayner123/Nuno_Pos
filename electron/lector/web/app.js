@@ -64,6 +64,18 @@ const $ = (id) => document.getElementById(id);
 // En el navegador (iPhone o cualquiera) se entra con usuario y PIN cada vez que se conecta.
 // Dentro de la app del celular (APK) no hace falta: esa ya quedó vinculada con el QR.
 const ES_WEB = !window.NativeUI;
+
+// Enlace del QR "iPhone" de la caja: https://<página>/#<relay>/phone/<sala>.
+// Se guarda como la caja de este celular y se quita de la barra de direcciones.
+(function vincularDesdeEnlace() {
+  try {
+    const m = decodeURIComponent(location.hash || '').match(/^#([a-z0-9.-]+(?::\d+)?)\/phone\/([a-f0-9]{32})$/i);
+    if (!m) return;
+    localStorage.setItem('lan_scanner_host', `${m[1].toLowerCase()}/phone/${m[2].toLowerCase()}`);
+    localStorage.setItem('nuno_lector_vinculado', String(Date.now()));
+    history.replaceState(null, '', location.pathname + location.search);
+  } catch (e) {}
+})();
 const escapar = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pesos = (n) => '$' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const diaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -649,7 +661,9 @@ class ScannerEngine {
 function getTargetHost() {
   const saved = localStorage.getItem('lan_scanner_host');
   if (saved) return saved;
-  if (window.location.host && window.location.protocol !== 'file:') return window.location.host;
+  // Servida por la caja (IP:8443 o localhost) la caja es la misma página; publicada en Internet, no
+  const h = window.location.host;
+  if (h && window.location.protocol !== 'file:' && (/:\d+$/.test(h) || /^\d+\.\d+\.\d+\.\d+$/.test(h) || h.startsWith('localhost'))) return h;
   return '';
 }
 

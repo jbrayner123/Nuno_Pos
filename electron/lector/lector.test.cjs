@@ -492,3 +492,65 @@ test('página web: no hace nada hasta entrar con usuario y PIN; cada conexión p
   ws.close();
   await lector.apagar();
 });
+
+test('iPhone por Internet: QR a la página web publicada y usuario y PIN por el relay', async () => {
+  const relay = http.createServer();
+  const wssRelay = new WebSocketServer({ server: relay });
+  let pc = null;
+  const alCelular = [];
+  wssRelay.on('connection', (s) => {
+    pc = s;
+    s.on('message', (m) => {
+      const t = m.toString();
+      if (t === 'ping') return s.send('pong');
+      alCelular.push(JSON.parse(t));
+    });
+  });
+  await new Promise((ok) => relay.listen(18472, '127.0.0.1', ok));
+  const lecturas = [];
+  const lector = crearLector({
+    carpeta: carpetaTemp(),
+    carpetaWeb: web,
+    puerto: 18473,
+    relayUrl: 'http://127.0.0.1:18472',
+    alLeer: (l) => lecturas.push(l),
+    validarUsuario: ({ usuario, pin }) => (usuario === 'katheadmin' && pin === '1112' ? { ok: true, nombre: 'Katherin' } : { ok: false }),
+  });
+  await lector.encender();
+  await esperar(() => lector.estado().relay === 'conectado');
+
+  // Sin dirección guardada no hay QR de iPhone
+  assert.strictEqual((await lector.qr('iphone')).texto, '');
+  assert.strictEqual(lector.cambiarPaginaWeb('http://inseguro.com').ok, false);
+  assert.strictEqual(lector.cambiarPaginaWeb('nuno-lector.pages.dev/').ok, true);
+  assert.strictEqual(lector.estado().paginaWeb, 'https://nuno-lector.pages.dev');
+  const qr = await lector.qr('iphone');
+  assert.strictEqual(qr.texto, `https://nuno-lector.pages.dev/#127.0.0.1:18472/phone/${lector.sala()}`);
+
+  const de = (id) => alCelular.find((e) => e.data && e.data.id === id);
+  pc.send(JSON.stringify({ event: 'join', from: 'ip-1' }));
+  pc.send(JSON.stringify({ event: 'msg', from: 'ip-1', data: { type: 'SCAN', code: '555', id: 'x1', web: true } }));
+  await esperar(() => de('x1'));
+  assert.strictEqual(de('x1').data.type, 'AUTH_REQUIRED');
+  pc.send(JSON.stringify({ event: 'msg', from: 'ip-1', data: { type: 'LOGIN', usuario: 'KatheAdmin', pin: '1112', id: 'x2', web: true } }));
+  await esperar(() => de('x2'));
+  // el usuario distingue mayúsculas en esta prueba: con la caja real no (empleadoQueEntra)
+  assert.strictEqual(de('x2').data.type, 'LOGIN_FAIL');
+  pc.send(JSON.stringify({ event: 'msg', from: 'ip-1', data: { type: 'LOGIN', usuario: 'katheadmin', pin: '1112', id: 'x3', web: true } }));
+  await esperar(() => de('x3'));
+  assert.strictEqual(de('x3').data.type, 'LOGIN_OK');
+  assert.strictEqual(de('x3').to, 'ip-1');
+  pc.send(JSON.stringify({ event: 'msg', from: 'ip-1', data: { type: 'SCAN', code: '555', id: 'x4', web: true } }));
+  await esperar(() => lecturas.length === 1);
+  // Si el iPhone se va y vuelve, pide entrar otra vez
+  pc.send(JSON.stringify({ event: 'leave', from: 'ip-1' }));
+  pc.send(JSON.stringify({ event: 'join', from: 'ip-1' }));
+  pc.send(JSON.stringify({ event: 'msg', from: 'ip-1', data: { type: 'SCAN', code: '556', id: 'x5', web: true } }));
+  await esperar(() => de('x5'));
+  assert.strictEqual(de('x5').data.type, 'AUTH_REQUIRED');
+  assert.strictEqual(lecturas.length, 1);
+
+  await lector.apagar();
+  wssRelay.close();
+  relay.close();
+});

@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     encendido: (si) => ipcRenderer.invoke('lector:encendido', si),
     qr: (modo, ip) => ipcRenderer.invoke('lector:qr', modo, ip),
     nuevaVinculacion: () => ipcRenderer.invoke('lector:nuevaVinculacion'),
+    paginaWeb: (url) => ipcRenderer.invoke('lector:paginaWeb', url),
     usb: () => ipcRenderer.invoke('lector:usb'),
     buscarAdb: () => ipcRenderer.invoke('lector:buscarAdb'),
     reintentar: () => ipcRenderer.invoke('lector:reintentar'),

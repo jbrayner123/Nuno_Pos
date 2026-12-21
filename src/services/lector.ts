@@ -1,7 +1,7 @@
 // Puente con el lector del celular (electron/lector/lector.cjs).
 import { useEffect, useState } from 'react';
 
-export type ModoLector = 'internet' | 'wifi' | 'usb';
+export type ModoLector = 'internet' | 'iphone' | 'wifi' | 'usb';
 export type OrigenLectura = 'wifi' | 'usb' | 'internet';
 
 export interface Lectura {
@@ -24,6 +24,7 @@ export interface EstadoLector {
   adb: string;
   usb: string;
   secretoDelExe: boolean;
+  paginaWeb?: string;
 }
 
 interface ApiLector {
@@ -31,6 +32,7 @@ interface ApiLector {
   encendido: (si: boolean) => Promise<EstadoLector>;
   qr: (modo: ModoLector, ip?: string) => Promise<{ texto: string; imagen: string }>;
   nuevaVinculacion: () => Promise<EstadoLector>;
+  paginaWeb?: (url: string) => Promise<{ ok: boolean; mensaje: string; estado: EstadoLector }>;
   usb: () => Promise<{ ok: boolean; mensaje: string; sinAdb?: boolean }>;
   buscarAdb: () => Promise<EstadoLector>;
   reintentar: () => Promise<EstadoLector>;
