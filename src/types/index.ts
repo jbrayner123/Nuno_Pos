@@ -232,6 +232,23 @@ export interface BanoDelDia {
   base?: number; // solo el precio del baño (sin adicionales)
 }
 
+/** Un cambio del costo o del precio de venta de un producto (historial de precios). */
+export interface CambioPrecio {
+  id: string;
+  producto_id: string;
+  fecha: string;
+  /** nuevo: al crear el producto · editar: desde Inventario · celular: Rellenar inventario · caja: otro */
+  origen: 'nuevo' | 'editar' | 'celular';
+  compra_antes?: number;
+  compra?: number;
+  venta_antes?: number;
+  venta?: number;
+  empleado_id: string;
+  empleado_nombre: string;
+  /** Proveedor u otra nota */
+  nota?: string;
+}
+
 /** Recordatorio: llega por Telegram, como notificación de Windows y en la campanita de la caja. */
 export interface Recordatorio {
   id: string;
@@ -377,7 +394,8 @@ export type TablaDB =
   | 'pagos_proveedor'
   | 'cuadres'
   | 'revisiones_transferencia'
-  | 'recordatorios';
+  | 'recordatorios'
+  | 'cambios_precio';
 
 export type Operacion =
   | { tipo: 'upsert'; tabla: TablaDB; fila: object }
@@ -403,6 +421,7 @@ export interface Datos {
   cuadres: Cuadre[];
   revisionesTransferencia?: RevisionTransferencia[];
   recordatorios?: Recordatorio[];
+  cambiosPrecio?: CambioPrecio[];
   configuracion: Partial<Configuracion> | null;
   meta: { migracion_localstorage?: string; pines_4_digitos?: string };
 }

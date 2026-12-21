@@ -201,3 +201,12 @@ test('versión 8: recordatorios se guardan, cambian de estado y se borran', () =
   ejecutar(db, [{ tipo: 'borrar', tabla: 'recordatorios', id: 'rec-1' }]);
   assert.deepEqual(cargarTodo(db).recordatorios, []);
 });
+
+test('versión 9: historial de precios se guarda y vuelve del más nuevo al más viejo', () => {
+  const db = abrirBase(path.join(carpetaTemporal(), 'nuno.db'));
+  assert.deepEqual(cargarTodo(db).cambiosPrecio, []);
+  const viejo = { id: 'cp-1', producto_id: 'p1', fecha: '2026-11-01T15:00:00.000Z', origen: 'nuevo', compra: 25000, venta: 32000, empleado_id: 'e', empleado_nombre: 'Katherin' };
+  const nuevo = { id: 'cp-2', producto_id: 'p1', fecha: '2026-12-20T15:00:00.000Z', origen: 'celular', compra_antes: 25000, compra: 26500, empleado_id: 'e', empleado_nombre: 'Celular', nota: 'Agroventa' };
+  assert.deepEqual(ejecutar(db, [{ tipo: 'upsert', tabla: 'cambios_precio', fila: viejo }, { tipo: 'upsert', tabla: 'cambios_precio', fila: nuevo }]), { ok: true });
+  assert.deepEqual(cargarTodo(db).cambiosPrecio, [nuevo, viejo]);
+});
