@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   impresora: {
     lista: () => ipcRenderer.invoke('impresora:lista'),
     imprimir: (html, opciones) => ipcRenderer.invoke('impresora:imprimir', html, opciones),
+    imagen: (html, opciones) => ipcRenderer.invoke('impresora:imagen', html, opciones),
+    copiarImagen: (dataUrl) => ipcRenderer.invoke('impresora:copiarImagen', dataUrl),
   },
   banos: {
     estado: () => ipcRenderer.invoke('banos:estado'),
