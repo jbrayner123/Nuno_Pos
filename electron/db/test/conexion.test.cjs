@@ -187,3 +187,17 @@ test('guarda gastos, pagos a proveedor, cuadres y el conteo de apertura (JSON)',
   assert.deepEqual(d.cuadres[0].resumen, { diferencia: 0 });
   assert.equal(d.movimientosFiado[0].metodo, 'transferencia');
 });
+
+test('versión 8: recordatorios se guardan, cambian de estado y se borran', () => {
+  const ruta = path.join(carpetaTemporal(), 'nuno.db');
+  const db = abrirBase(ruta);
+  assert.deepEqual(cargarTodo(db).recordatorios, []);
+  const fila = { id: 'rec-1', texto: 'Llamar a Agroventa', cuando: '2026-12-22T20:00:00.000Z', origen: 'telegram', chat_id: '111', creado_por: 'Milena', creado_en: '2026-12-21T15:00:00.000Z', estado: 'pendiente', dicho: 'recuérdame mañana a las 3 llamar a Agroventa' };
+  assert.deepEqual(ejecutar(db, [{ tipo: 'upsert', tabla: 'recordatorios', fila }]), { ok: true });
+  assert.deepEqual(cargarTodo(db).recordatorios[0], fila);
+  const avisado = { ...fila, estado: 'avisado', avisado_en: '2026-12-22T20:00:05.000Z' };
+  ejecutar(db, [{ tipo: 'upsert', tabla: 'recordatorios', fila: avisado }]);
+  assert.deepEqual(cargarTodo(db).recordatorios, [avisado]);
+  ejecutar(db, [{ tipo: 'borrar', tabla: 'recordatorios', id: 'rec-1' }]);
+  assert.deepEqual(cargarTodo(db).recordatorios, []);
+});

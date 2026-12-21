@@ -39,6 +39,18 @@ interface ApiTelegram {
   buscarPersonas: () => Promise<RespuestaTelegram>;
   quitarPersona: (id: string) => Promise<RespuestaTelegram>;
   enviar: (texto: string, botones?: BotonTelegram[]) => Promise<RespuestaTelegram>;
+  mensajes?: () => Promise<{ ok: boolean; error?: string; mensajes: MensajeTelegram[] }>;
+  bajarAudio?: (fileId: string) => Promise<{ ok: boolean; error?: string; base64?: string; tipo?: string }>;
+  responder?: (chatId: string, texto: string) => Promise<RespuestaTelegram>;
+}
+
+/** Lo que una persona conectada le escribió o grabó al bot. */
+export interface MensajeTelegram {
+  chatId: string;
+  nombre: string;
+  texto: string;
+  audio: { fileId: string; duracion: number; tamano: number } | null;
+  fecha: string;
 }
 
 const api = (): ApiTelegram | null => {
@@ -75,3 +87,57 @@ export const buscarPersonasTelegram = () => seguro((a) => a.buscarPersonas());
 export const quitarPersonaTelegram = (id: string) => seguro((a) => a.quitarPersona(id));
 /** Manda el aviso a todas las personas conectadas. Nunca falla hacia afuera. */
 export const enviarTelegram = (texto: string, botones?: BotonTelegram[]) => seguro((a) => a.enviar(texto, botones));
+
+/** Mensajes nuevos de las personas conectadas (para los recordatorios). */
+export const mensajesTelegram = async (): Promise<MensajeTelegram[]> => {
+  const a = api();
+  if (!a || !a.mensajes) return [];
+  try {
+    const r = await a.mensajes();
+    return r && Array.isArray(r.mensajes) ? r.mensajes : [];
+  } catch {
+    return [];
+  }
+};
+/** Baja una nota de voz que mandaron al bot. */
+export const bajarAudioTelegram = async (fileId: string): Promise<Blob | null> => {
+  const a = api();
+  if (!a || !a.bajarAudio) return null;
+  try {
+    const r = await a.bajarAudio(fileId);
+    if (!r.ok || !r.base64) return null;
+    const bin = atob(r.base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: r.tipo || 'audio/ogg' });
+  } catch {
+    return null;
+  }
+};
+/** Responde solo a una persona conectada. */
+export const responderTelegram = (chatId: string, texto: string) => seguro((a) => (a.responder ? a.responder(chatId, texto) : Promise.resolve(SIN_APP)));
+
+// ---- Notificaciones de Windows ----
+interface ApiAvisos {
+  windows: (titulo: string, cuerpo: string) => Promise<{ ok: boolean; error?: string }>;
+  alAbrir: (cb: () => void) => () => void;
+}
+const avisos = (): ApiAvisos | null => {
+  const e = typeof window !== 'undefined' ? (window as any).electronAPI : undefined;
+  return e && e.avisos ? (e.avisos as ApiAvisos) : null;
+};
+/** Notificación de Windows (abajo a la derecha). Si no se puede, no pasa nada. */
+export const avisoWindows = async (titulo: string, cuerpo: string) => {
+  const a = avisos();
+  if (!a) return { ok: false };
+  try {
+    return await a.windows(titulo, cuerpo);
+  } catch {
+    return { ok: false };
+  }
+};
+/** Cuando tocan la notificación de Windows. */
+export const alTocarAvisoWindows = (cb: () => void): (() => void) => {
+  const a = avisos();
+  return a ? a.alAbrir(cb) : () => {};
+};

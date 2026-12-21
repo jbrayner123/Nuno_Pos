@@ -232,6 +232,20 @@ export interface BanoDelDia {
   base?: number; // solo el precio del baño (sin adicionales)
 }
 
+/** Recordatorio: llega por Telegram, como notificación de Windows y en la campanita de la caja. */
+export interface Recordatorio {
+  id: string;
+  texto: string; // qué hay que recordar
+  cuando: string; // ISO
+  origen: 'telegram' | 'caja';
+  chat_id?: string; // quién lo pidió por Telegram (se le avisa a esa persona)
+  creado_por?: string; // nombre de quien lo creó
+  creado_en: string;
+  estado: 'pendiente' | 'avisado' | 'listo';
+  avisado_en?: string;
+  dicho?: string; // lo que se dijo o escribió tal cual (si vino por audio, el texto del audio)
+}
+
 /** Revisión de un pago por transferencia: si la plata llegó o no. Sin revisión = por confirmar. */
 export interface RevisionTransferencia {
   id: string; // id del pago (venta) o del abono de fiado
@@ -362,7 +376,8 @@ export type TablaDB =
   | 'gastos'
   | 'pagos_proveedor'
   | 'cuadres'
-  | 'revisiones_transferencia';
+  | 'revisiones_transferencia'
+  | 'recordatorios';
 
 export type Operacion =
   | { tipo: 'upsert'; tabla: TablaDB; fila: object }
@@ -387,6 +402,7 @@ export interface Datos {
   pagosProveedor: PagoProveedor[];
   cuadres: Cuadre[];
   revisionesTransferencia?: RevisionTransferencia[];
+  recordatorios?: Recordatorio[];
   configuracion: Partial<Configuracion> | null;
   meta: { migracion_localstorage?: string; pines_4_digitos?: string };
 }

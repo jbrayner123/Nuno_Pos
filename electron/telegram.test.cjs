@@ -154,3 +154,44 @@ test('enviar con botones de enlace (WhatsApp): solo https, también al reintenta
   assert.strictEqual(tg.enviados.at(-1).text, 'Guardado');
   assert.deepStrictEqual(tg.enviados.at(-1).reply_markup.inline_keyboard, [[{ text: 'WA', url: 'https://wa.me/573001112233' }]]);
 });
+
+test('mensajes y audios de las personas conectadas; los desconocidos no cuentan', async () => {
+  const carpeta = carpetaNueva();
+  const tg = falso();
+  const fetchFn = async (url, op) => {
+    if (url.endsWith('/getFile')) {
+      const { file_id } = JSON.parse(op.body);
+      return { ok: true, status: 200, json: async () => ({ ok: true, result: { file_id, file_size: 9, file_path: 'voice/file_1.oga' } }) };
+    }
+    if (url.includes('/file/bot')) {
+      assert.ok(url.endsWith(`/file/bot${TOKEN}/voice/file_1.oga`));
+      return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode('OggS-audio').buffer };
+    }
+    return tg.fetch(url, op);
+  };
+  const t = crearTelegram({ carpetaDatos: carpeta, safeStorage: null, fetchFn });
+  await t.guardarToken(TOKEN);
+  const { codigo } = t.nuevoCodigo();
+  tg.updates.push(msg(1, 111, `hola ${codigo}`));
+  await t.buscarPersonas();
+  tg.updates.push(msg(2, 111, 'recuérdame mañana a las 3 llamar a Agroventa'));
+  tg.updates.push({ update_id: 3, message: { voice: { file_id: 'voz-1', duration: 4, file_size: 9 }, date: 1766300000, chat: { id: 111, type: 'private', first_name: 'Milena' } } });
+  tg.updates.push(msg(4, 999, 'recuérdame algo', 'Extraño'));
+  const r = await t.mensajes();
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.mensajes.length, 2);
+  assert.deepStrictEqual(r.mensajes.map((m) => m.chatId), ['111', '111']);
+  assert.strictEqual(r.mensajes[0].texto, 'recuérdame mañana a las 3 llamar a Agroventa');
+  assert.deepStrictEqual(r.mensajes[1].audio, { fileId: 'voz-1', duracion: 4, tamano: 9 });
+  // Ya se entregaron: no se repiten
+  assert.strictEqual((await t.mensajes()).mensajes.length, 0);
+  const a = await t.bajarAudio('voz-1');
+  assert.strictEqual(a.ok, true);
+  assert.strictEqual(Buffer.from(a.base64, 'base64').toString(), 'OggS-audio');
+  assert.strictEqual(a.tipo, 'audio/ogg');
+  // Solo se le responde a quien está conectado
+  assert.strictEqual((await t.responder('111', 'Listo')).ok, true);
+  assert.strictEqual((await t.responder('999', 'Hola')).ok, false);
+  assert.deepStrictEqual(tg.enviados.filter((e) => e.text === 'Listo').map((e) => e.chat_id), [111]);
+  assert.strictEqual(tg.enviados.some((e) => e.chat_id === 999), false);
+});

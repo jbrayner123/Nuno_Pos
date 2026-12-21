@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, dialog, protocol, net, safeStorage } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, dialog, protocol, net, safeStorage, Notification } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { crearServicioDatos, registrarIpc } = require('./db/ipc.cjs');
@@ -10,6 +10,7 @@ const { registrarIpcExcel } = require('./excel/ipc.cjs');
 const { registrarVoz } = require('./voz.cjs');
 const { registrarImpresora } = require('./impresora.cjs');
 const { registrarLector } = require('./lector/lector.cjs');
+const { prepararAvisosWindows, registrarAvisosWindows } = require('./avisos.cjs');
 const fs = require('fs');
 
 // Las fotos guardadas en datos/imagenes/ se muestran con nuno-img://
@@ -79,6 +80,9 @@ function createWindow() {
     mainWindow?.webContents.send('window-maximized-state', false);
   });
 
+  // Al volver a la app deja de parpadear en la barra de tareas (recordatorios)
+  mainWindow.on('focus', () => mainWindow?.flashFrame(false));
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -133,6 +137,9 @@ app.whenReady().then(() => {
     telegram: crearTelegram({ carpetaDatos, safeStorage, api: process.env.NUNO_TELEGRAM_API || undefined }),
   });
   registrarIpcExcel({ ipcMain, dialog, getVentana: () => mainWindow });
+  // Notificaciones de Windows para los recordatorios
+  prepararAvisosWindows({ app, shell });
+  registrarAvisosWindows({ ipcMain, Notification, getVentana: () => mainWindow });
   // Impresora directa y cajón monedero (programa nuno-hw, en Rust)
   registrarHardware({
     ipcMain,

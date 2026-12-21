@@ -11,6 +11,7 @@ import {
   MovimientoFiado,
   AuditoriaLog,
   RevisionTransferencia,
+  Recordatorio,
   Configuracion,
   ViewTab,
   TipoMovimientoStock,
@@ -118,6 +119,10 @@ interface AppContextType {
   /** Revisión de transferencias: si la plata llegó (confirmada), no llegó, o null para dejarla por confirmar otra vez. */
   revisionesTransferencia: RevisionTransferencia[];
   revisarTransferencia: (t: { id: string; origen: 'venta' | 'abono' }, estado: 'confirmada' | 'no_llego' | null, nota?: string) => boolean;
+  /** Recordatorios (Telegram, notificación de Windows y campanita). Ordenados por cuándo suenan. */
+  recordatorios: Recordatorio[];
+  guardarRecordatorio: (r: Recordatorio) => boolean;
+  borrarRecordatorio: (id: string) => boolean;
   /** Ventas hechas en el celular con la caja apagada (sin luz). Se guardan al conectarse. */
   registrarVentasCelular: (lista: VentaDelCelular[]) => ResultadoVentaCelular[];
   /** Mercancía que llegó (Rellenar inventario en el celular): suma unidades. No se suma dos veces. */
@@ -234,6 +239,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [pagosProveedor, setPagosProveedor] = useState<PagoProveedor[]>([]);
   const [cuadres, setCuadres] = useState<Cuadre[]>([]);
   const [revisionesTransferencia, setRevisionesTransferencia] = useState<RevisionTransferencia[]>([]);
+  const [recordatorios, setRecordatorios] = useState<Recordatorio[]>([]);
   const [configuracion, setConfiguracion] = useState<Configuracion>(INITIAL_CONFIGURACION);
 
   const [activeAlertModal, setActiveAlertModal] = useState<'stock_bajo' | 'agotado' | 'resumen_venta' | null>(null);
@@ -264,6 +270,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPagosProveedor(d.pagosProveedor || []);
     setCuadres(d.cuadres || []);
     setRevisionesTransferencia(d.revisionesTransferencia || []);
+    setRecordatorios(d.recordatorios || []);
     const conf = { ...INITIAL_CONFIGURACION, ...(d.configuracion || {}) };
     // Desde hoy se revisan las transferencias; las de antes ya se tomaban como buenas
     if (!conf.transferencias_desde) {
@@ -951,6 +958,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
     setRevisionesTransferencia((prev) => [rev, ...prev.filter((r) => r.id !== t.id)]);
+    return true;
+  };
+
+  // Recordatorios: se guarda el recordatorio entero (nuevo o con su estado cambiado)
+  const guardarRecordatorio = (r: Recordatorio): boolean => {
+    if (!persistir([up('recordatorios', r)])) {
+      avisarError();
+      return false;
+    }
+    setRecordatorios((prev) => [...prev.filter((x) => x.id !== r.id), r].sort((a, b) => a.cuando.localeCompare(b.cuando)));
+    return true;
+  };
+  const borrarRecordatorio = (id: string): boolean => {
+    if (!persistir([{ tipo: 'borrar', tabla: 'recordatorios', id }])) {
+      avisarError();
+      return false;
+    }
+    setRecordatorios((prev) => prev.filter((x) => x.id !== id));
     return true;
   };
 
@@ -1730,6 +1755,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deshacerEntradaCelular,
         revisionesTransferencia,
         revisarTransferencia,
+        recordatorios,
+        guardarRecordatorio,
+        borrarRecordatorio,
         anularVenta,
         registrarDevolucion,
         turnoActual,

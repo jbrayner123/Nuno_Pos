@@ -3,6 +3,7 @@ import { InterruptorAtajos } from '../caja/partes/verAtajos';
 import { motion } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { formatCOP } from '../../utils/formatters';
+import { BotonRecordatorios } from './Recordatorios';
 
 interface HeaderProps {
   onOpenShiftModal?: () => void;
@@ -171,6 +172,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onOpenMobileMe
             <span>Fiados: {formatCOP(totalFiados)}</span>
           </div>
         )}
+
+        {/* Recordatorios (Telegram, Windows y aquí), a la derecha de Fiados */}
+        <BotonRecordatorios />
       </div>
     </header>
   );

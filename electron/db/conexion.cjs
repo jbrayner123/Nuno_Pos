@@ -167,6 +167,7 @@ const cargarTodo = (db) => {
     pagosProveedor: leerTabla(db, 'pagos_proveedor', 'creado_en'),
     cuadres: leerTabla(db, 'cuadres', 'fecha DESC'),
     revisionesTransferencia: leerTabla(db, 'revisiones_transferencia', 'revisado_en DESC'),
+    recordatorios: leerTabla(db, 'recordatorios', 'cuando ASC'),
     configuracion: Object.keys(configuracion).length > 0 ? configuracion : null,
     meta,
   };

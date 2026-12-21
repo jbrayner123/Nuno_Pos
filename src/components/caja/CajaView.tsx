@@ -22,6 +22,7 @@ import { EVENTO_ELEGIR_CLIENTE, usarAtajosCaja, type AccionCaja } from './partes
 import { ListaAtajos } from './partes/ListaAtajos';
 import { esComun } from './partes/tipos';
 import { cajonDe } from '../../services/cajon';
+import { FaltanUnidades } from './partes/FaltanUnidades';
 
 type Ventanita = null | 'cobrar' | 'cliente' | 'clienteFiado' | 'comun' | 'ventas' | 'atajos';
 
@@ -64,7 +65,7 @@ const usarPanelRapidos = () => {
 };
 
 export const CajaView: React.FC = () => {
-  const { productos, categorias, clientes, mascotas, ventas, turnoActual, registrarVenta, currentUser, getStockStatus, getClienteSaldoFiado, configuracion, abrirCajon } = useApp();
+  const { productos, categorias, clientes, mascotas, ventas, turnoActual, registrarVenta, ajustarStock, currentUser, getStockStatus, getClienteSaldoFiado, configuracion, abrirCajon } = useApp();
   const cajaAbierta = turnoActual?.estado === 'abierto';
   const esAdmin = currentUser?.rol === 'administrador';
   const c = usarCuentas();
@@ -76,6 +77,7 @@ export const CajaView: React.FC = () => {
   const [ventana, setVentana] = useState<Ventanita>(null);
   const [recibo, setRecibo] = useState<{ venta: Venta; recibido?: number } | null>(null);
   const [aviso, setAviso] = useState('');
+  const [faltan, setFaltan] = useState<Producto | null>(null);
   const ultimoCodigo = useRef({ codigo: '', cuando: 0 });
 
   useEffect(() => {
@@ -100,6 +102,11 @@ export const CajaView: React.FC = () => {
     }
     if (!c.agregar(p, cantidad)) {
       pitido('aviso');
+      if (cantidad === 1) {
+        // No hay unidades en el sistema pero el producto está ahí: se pregunta cuántas sumar.
+        setFaltan(p);
+        return false;
+      }
       setAviso(p.stock_actual <= 0 ? `${p.nombre}: no quedan unidades.` : `${p.nombre}: solo quedan ${p.stock_actual}.`);
       return false;
     }
@@ -128,7 +135,7 @@ export const CajaView: React.FC = () => {
   };
 
   usarLector({
-    pausado: ventana !== null || recibo !== null,
+    pausado: ventana !== null || recibo !== null || faltan !== null,
     onCodigo: procesarCodigo,
     onAnterior: c.anterior,
     onSiguiente: c.siguiente,
@@ -159,7 +166,7 @@ export const CajaView: React.FC = () => {
         if (!ultima) return;
         if (!esComun(ultima.producto) && ultima.cantidad >= ultima.producto.stock_actual) {
           pitido('aviso');
-          setAviso(`${ultima.producto.nombre}: solo quedan ${ultima.producto.stock_actual}.`);
+          setFaltan(productos.find((p) => p.id === ultima.producto.id) ?? ultima.producto);
           return;
         }
         return c.sumar(ultima.producto.id, 1);
@@ -187,7 +194,7 @@ export const CajaView: React.FC = () => {
       }
     }
   };
-  usarAtajosCaja({ pausado: ventana !== null || recibo !== null, hacer: atajo });
+  usarAtajosCaja({ pausado: ventana !== null || recibo !== null || faltan !== null, hacer: atajo });
 
   const t = totalesDe(cuenta);
   const resumen = {
@@ -332,6 +339,20 @@ export const CajaView: React.FC = () => {
       )}
       {ventana === 'ventas' && <VentasDelDia onCerrar={() => setVentana(null)} />}
       {ventana === 'atajos' && <ListaAtajos onCerrar={() => setVentana(null)} />}
+      {faltan && (
+        <FaltanUnidades
+          producto={faltan}
+          enTicket={enTicket(faltan.id)}
+          onCerrar={() => setFaltan(null)}
+          onAgregar={(n) => {
+            ajustarStock(faltan.id, n, 'Llegó mercancía (agregado desde la caja al vender)', 'compra');
+            c.agregar({ ...faltan, stock_actual: faltan.stock_actual + n }, 1);
+            pitido('bien');
+            setTexto('');
+            setFaltan(null);
+          }}
+        />
+      )}
       {recibo && <Recibo venta={recibo.venta} recibido={recibo.recibido} nueva onCerrar={() => setRecibo(null)} />}
     </div>
   );
