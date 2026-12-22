@@ -12,7 +12,21 @@ fs.mkdirSync(SALE, { recursive: true });
 const ps = (x) => execFileSync('powershell', ['-NoProfile', '-Command', x], { encoding: 'utf8' }).trim();
 const duerme = (ms) => new Promise((l) => setTimeout(l, ms));
 let puerto = 9300;
+const base = carpetaTemp();
 
+/** Una foto de la pantalla, también en el registro (reducida) para poder verla sin bajar nada */
+const pantallazo = (n) => {
+  const f = path.resolve(SALE, n);
+  ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[System.Windows.Forms.SystemInformation]::VirtualScreen; $b=New-Object System.Drawing.Bitmap $s.Width,$s.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('${f}'); $c=New-Object System.Drawing.Bitmap $b,([int]($s.Width*0.8)),([int]($s.Height*0.8)); $c.Save('${f}.jpg',[System.Drawing.Imaging.ImageFormat]::Jpeg)`);
+  console.log(`FOTO ${n} ${fs.readFileSync(`${f}.jpg`).toString('base64')}`);
+};
+/** Si no abre: qué procesos y ventanas hay */
+const diagnostico = (pid) => {
+  for (const x of [`Get-Process | Where-Object MainWindowTitle | Format-Table Id,ProcessName,MainWindowTitle -Auto | Out-String -Width 200`, `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq ${pid} -or $_.Name -like 'msedgewebview2*' -or $_.Name -like 'NUNO*' } | ForEach-Object { "$($_.ProcessId) <- $($_.ParentProcessId) $($_.CommandLine)" } | Select-Object -First 4`]) console.log(ps(x));
+  const f = path.join(base, 'ultimo-fallo.txt');
+  if (fs.existsSync(f)) console.log(fs.readFileSync(f, 'utf8'));
+  pantallazo('no-abre.png');
+};
 const abrir = async (exe, env = {}) => {
   const p = ++puerto;
   const t = performance.now();
@@ -22,7 +36,7 @@ const abrir = async (exe, env = {}) => {
   const b = await esperar(async () => {
     if (salio !== null) throw new Error(`salió con ${salio}`);
     return chromium.connectOverCDP(`http://127.0.0.1:${p}`, { timeout: 2000 }).catch(() => null);
-  }, 60000);
+  }, 45000).catch((e) => { diagnostico(h.pid); throw e; });
   const w = await esperar(() => b.contexts()[0]?.pages().find((x) => !/^(about:|devtools:)/.test(x.url())), 30000);
   const errores = [];
   w.on('pageerror', (e) => errores.push(String(e)));
@@ -43,7 +57,6 @@ const paso = async (nombre, f) => {
   console.log('✔', nombre, r ?? '');
 };
 
-const base = carpetaTemp();
 const env = { NUNO_BASE: base, NUNO_ACCESO: '1', NUNO_RELAY_URL: 'http://127.0.0.1:9', NUNO_LECTOR_PUERTO: '19443' };
 let p = await abrir(NUEVO, env);
 const pide = (ruta, ...a) => p.w.evaluate(async ([r, x]) => { const y = await (await fetch(`/api/${r}`, { method: 'POST', body: JSON.stringify(x) })).json(); if ('error' in y) throw new Error(y.error); return y.ok; }, [ruta, a]);
@@ -53,7 +66,6 @@ const entrar = async () => {
   await p.w.keyboard.press('Enter');
   await p.w.getByPlaceholder('PIN de 4 números').waitFor({ state: 'detached' });
 };
-const pantallazo = (n) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[System.Windows.Forms.SystemInformation]::VirtualScreen; $b=New-Object System.Drawing.Bitmap $s.Width,$s.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('${path.resolve(SALE, n)}')`);
 
 await paso('abre y entra', async () => { await entrar(); await duerme(1500); pantallazo('caja.png'); return `${p.ms} ms`; });
 await paso('maximizar y restaurar', async () => {

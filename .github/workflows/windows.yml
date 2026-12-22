@@ -4,7 +4,7 @@ name: Programa (Windows)
 on:
   push:
     branches: [desarrollo, 'desarrollo-**']
-    paths: ['rust/**', 'src/**', 'pruebas/**', 'package.json', '.github/workflows/windows.yml']
+    paths: ['rust/**', 'src/**', 'pruebas/**', 'package.json', '.cargo/**', '.github/workflows/windows.yml']
   workflow_dispatch:
     inputs:
       comparar:
@@ -16,6 +16,11 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # msvc: un solo .exe. gnu: el que se arma desde Linux (lleva WebView2Loader.dll al lado)
+        destino: [x86_64-pc-windows-msvc, x86_64-pc-windows-gnu]
     timeout-minutes: 40
     defaults:
       run:
@@ -28,22 +33,37 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: guardado
         with:
           path: |
             ~/.cargo/registry
             rust/target
-          key: rust-windows-${{ hashFiles('rust/Cargo.lock') }}
+          key: rust-${{ matrix.destino }}-${{ hashFiles('rust/Cargo.lock', '.cargo/config.toml') }}
       - run: npm ci --legacy-peer-deps
       - run: npm run build
-      - run: cargo build --release --manifest-path rust/Cargo.toml -p nuno
+      - name: Armar el programa
+        run: |
+          rustup target add ${{ matrix.destino }}
+          cargo build --release --manifest-path rust/Cargo.toml -p nuno --target ${{ matrix.destino }}
+          mkdir programa
+          cp rust/target/${{ matrix.destino }}/release/NUNO-Pet-Shop.exe programa/
+          if [ ${{ matrix.destino }} = x86_64-pc-windows-gnu ]; then cp ~/.cargo/registry/src/*/webview2-com-sys-*/x64/WebView2Loader.dll programa/; fi
+          ls -l programa
+      - uses: actions/cache/save@v4
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: ${{ steps.guardado.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
-          name: NUNO-Pet-Shop
-          path: rust/target/release/NUNO-Pet-Shop.exe
+          name: NUNO-Pet-Shop-${{ matrix.destino }}
+          path: programa
       # La última versión con Electron, para comparar arranque y memoria
       - name: Versión anterior
-        if: contains(github.event.head_commit.message, '[comparar]') || inputs.comparar
+        if: matrix.destino == 'x86_64-pc-windows-gnu' && (contains(github.event.head_commit.message, '[comparar]') || inputs.comparar)
         run: |
           git worktree add ../vieja ${{ inputs.comparar || '1d55369' }}
           cd ../vieja
@@ -57,9 +77,9 @@ jobs:
           npm install --no-save --legacy-peer-deps playwright-core
           V=../vieja/dist-electron/win-unpacked/"NUNO Pet Shop.exe"
           [ -f "$V" ] || V=-
-          node pruebas/ventana.mjs rust/target/release/NUNO-Pet-Shop.exe "$V" resultados
+          node pruebas/ventana.mjs programa/NUNO-Pet-Shop.exe "$V" resultados
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: resultados
+          name: resultados-${{ matrix.destino }}
           path: resultados
