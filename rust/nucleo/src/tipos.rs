@@ -125,9 +125,9 @@ impl Op {
     }
     pub fn a_json(&self) -> Value {
         match self {
-            Op::Poner(t, f) => serde_json::json!({ "tabla": t, "fila": f }),
-            Op::Borrar(t, id) => serde_json::json!({ "tabla": t, "borrar": id }),
-            Op::Ajuste(c, v) => serde_json::json!({ "clave": c, "valor": v }),
+            Op::Poner(t, f) => serde_json::json!({ "tipo": "upsert", "tabla": t, "fila": f }),
+            Op::Borrar(t, id) => serde_json::json!({ "tipo": "borrar", "tabla": t, "id": id }),
+            Op::Ajuste(c, v) => serde_json::json!({ "tipo": "config", "clave": c, "valor": v }),
         }
     }
 }
