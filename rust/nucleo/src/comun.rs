@@ -27,6 +27,8 @@ pub enum Tarea {
     /// La base se abrió otra vez: el stock de ahora es el nuevo punto de partida
     StockNuevo,
     Copia,
+    /// Terminó de conectarse (o no) con Google Drive
+    Drive(bool),
 }
 
 pub struct Comun {

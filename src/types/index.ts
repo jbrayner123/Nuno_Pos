@@ -373,6 +373,11 @@ export interface Configuracion {
   copias_guardar?: number; // Cuántas copias se dejan (5 si no se cambia)
   copias_ultima?: string; // Fecha y hora ISO de la última copia automática
   copias_error?: string;
+  // Copias en Google Drive (lo pone el programa según la conexión de este computador)
+  drive_correo?: string;
+  drive_desde?: string;
+  drive_ultima?: string;
+  drive_error?: string;
   // Las transferencias desde esta fecha se revisan (¿llegó la plata?); las de antes cuentan como confirmadas
   transferencias_desde?: string;
 }

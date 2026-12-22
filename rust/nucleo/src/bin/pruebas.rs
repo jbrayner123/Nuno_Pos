@@ -87,7 +87,7 @@ fn main() {
         ["servir", carpeta, puerto, ref resto @ ..] => {
             let base = PathBuf::from(carpeta);
             let p = Arc::new(Falsa { oyen: Mutex::default(), carpeta: base.clone() });
-            let n = Nuno::abrir(Lugares::en(&base), "2.0.0", p.clone()).unwrap_or_else(|e| panic!("{e}"));
+            let n = Nuno::abrir(Lugares::en(&base), env!("CARGO_PKG_VERSION"), p.clone()).unwrap_or_else(|e| panic!("{e}"));
             let s = TcpListener::bind(format!("127.0.0.1:{puerto}")).expect("puerto");
             println!("listo {}", s.local_addr().unwrap());
             let dist = PathBuf::from(resto.first().copied().unwrap_or("dist"));

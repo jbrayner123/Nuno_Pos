@@ -40,6 +40,9 @@ pub struct Respuesta {
     pub estado: u16,
     pub largo: Option<u64>,
     pub rango: Option<String>,
+    /// "location" y "range": dónde se sube un archivo y hasta dónde llegó
+    pub lugar: Option<String>,
+    pub recibido: Option<String>,
     pub cuerpo: Box<dyn Read + Send>,
 }
 
@@ -54,12 +57,13 @@ pub fn abrir(metodo: &str, url: &str, cabeceras: &[(&str, &str)], cuerpo: Option
         let r = r.map_err(|_| SinRed)?;
         let c = |k: &str| r.headers().get(k).and_then(|v| v.to_str().ok()).map(String::from);
         let (largo, rango) = (c("content-length").and_then(|x| x.parse().ok()), c("content-range"));
-        Ok(Respuesta { estado: r.status().as_u16(), largo, rango, cuerpo: Box::new(r.into_body().into_reader()) })
+        Ok(Respuesta { estado: r.status().as_u16(), largo, rango, lugar: c("location"), recibido: c("range"), cuerpo: Box::new(r.into_body().into_reader()) })
     };
     match cuerpo {
         Some(c) => {
             let p = p.body(c).map_err(|_| SinRed)?;
-            listo(agente().run(agente().configure_request(p).timeout_global(espera).build()))
+            // Lo que se manda no se manda a otra parte (y Drive contesta 308 para decir "sigue")
+            listo(agente().run(agente().configure_request(p).timeout_global(espera).max_redirects(0).max_redirects_will_error(false).build()))
         }
         None => {
             let p = p.body(()).map_err(|_| SinRed)?;

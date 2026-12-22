@@ -78,6 +78,11 @@ jobs:
           V=../vieja/dist-electron/win-unpacked/"NUNO Pet Shop.exe"
           [ -f "$V" ] || V=-
           node pruebas/ventana.mjs programa/NUNO-Pet-Shop.exe "$V" resultados
+      - name: Copias en Google Drive (con un Google de mentira)
+        if: matrix.destino == 'x86_64-pc-windows-msvc'
+        run: |
+          cargo build --release --manifest-path rust/Cargo.toml -p nuno-nucleo --target ${{ matrix.destino }}
+          NUNO_NUCLEO=rust/target/${{ matrix.destino }}/release/nuno-pruebas.exe node --test --test-timeout=120000 --test-reporter=spec pruebas/drive.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

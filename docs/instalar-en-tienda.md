@@ -25,5 +25,6 @@ Cierra la 2.0 y abre la 1.1.0: sirve con los mismos datos.
 
 ## Recomendación
 
-En *Administración → Copias automáticas* elige una carpeta (ojalá la de Google Drive): se hace una copia cada día y otra
-al cerrar la caja. No compartas esa carpeta: las copias traen los datos de los clientes y los PIN.
+En *Administración → Copias en Google Drive* conecta la cuenta de Google del negocio (la guía sale ahí mismo y está en
+[google-drive.md](google-drive.md)). Se sube una copia cada día y otra al cerrar la caja. También puedes elegir una
+carpeta, por ejemplo una USB. No compartas esas copias: traen los datos de los clientes y los PIN.

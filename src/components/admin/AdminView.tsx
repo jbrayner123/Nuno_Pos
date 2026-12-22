@@ -4,6 +4,7 @@ import { AjustesCuadre } from './AjustesCuadre';
 import { AjustesTelegram } from './AjustesTelegram';
 import { Destacado, tarjeta } from '../cuadre/piezasVisuales';
 import { avisosPrendidos } from '../../utils/avisosTelegram';
+import { CopiasDrive } from './CopiasDrive';
 import { CopiasAutomaticas } from './CopiasAutomaticas';
 import { ReciboImpresora } from './ReciboImpresora';
 import { CajonMonedero } from './CajonMonedero';
@@ -553,6 +554,7 @@ export const AdminView: React.FC = () => {
               </div>
             </section>
 
+            <CopiasDrive />
             <CopiasAutomaticas />
               </div>
             )}

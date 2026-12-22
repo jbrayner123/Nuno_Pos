@@ -78,6 +78,7 @@ impl Pantalla for Windows {
                     pide.send_event(Pide::Abrir).ok();
                 }));
             }
+            "abrirEnlace" => sistema::abrir_enlace(a[0].as_str().unwrap_or("")),
             "copiarImagen" => return bien(sistema::copiar_imagen(hwnd, a[0].as_str().unwrap_or(""))),
             "imprimir" => return imprimir::pedir(hwnd, a, |t, tx| self.manda(Pide::Imprimir(t, tx))),
             _ => return json!({ "ok": false, "error": format!("No existe {que} en {}", self.base.display()) }),

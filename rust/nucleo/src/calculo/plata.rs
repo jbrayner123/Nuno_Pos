@@ -446,12 +446,20 @@ pub fn pines_fijados(empleados: &[Empleado]) -> Vec<Empleado> {
 /// ¿Están saliendo bien las copias de seguridad automáticas?
 pub fn problema_copias(c: &Map<String, Value>, hoy: i64) -> Option<String> {
     let t = |k: &str| c.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
-    if t("copias_carpeta").is_none() {
-        return Some("No se están haciendo copias de seguridad: falta elegir la carpeta. Si este computador se daña, se pierde todo.".into());
+    let dias = |k: &str| Some((hoy - js::ms(t(k)?)?).div_euclid(86_400_000));
+    let (carpeta, drive) = (t("copias_carpeta").is_some(), t("drive_correo").is_some());
+    if !carpeta && !drive {
+        return Some("No se están haciendo copias de seguridad: falta elegir la carpeta o conectar Google Drive. Si este computador se daña, se pierde todo.".into());
     }
-    if let Some(m) = t("copias_error") {
+    if let Some(m) = t("drive_error").filter(|_| drive) {
+        return Some(format!("Las copias no están subiendo a Google Drive: {m}"));
+    }
+    if let Some(d) = dias("drive_ultima").or_else(|| dias("drive_desde")).filter(|d| drive && *d >= 3) {
+        return Some(format!("Hace {d} días no sube una copia a Google Drive. Revisa el internet de este computador."));
+    }
+    if let Some(m) = t("copias_error").filter(|_| carpeta) {
         return Some(format!("La última copia de seguridad falló: {m}"));
     }
-    let dias = (hoy - js::ms(t("copias_ultima")?)?).div_euclid(86_400_000); // recién elegida: la primera sale sola
+    let dias = dias("copias_ultima").filter(|_| carpeta)?; // recién elegida: la primera sale sola
     (dias >= 3).then(|| format!("Hace {dias} días no se hace una copia de seguridad."))
 }

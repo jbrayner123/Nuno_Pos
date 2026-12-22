@@ -127,6 +127,8 @@ interface AppContextType {
 
   exportarCopiaSeguridad: () => Promise<{ success: boolean; error?: string; cancelado?: boolean }>;
   abrirCajon: (motivo: 'boton' | 'efectivo', referencia?: string) => Promise<{ success: boolean; error?: string }>;
+  /** Después de recuperar una copia: se vuelve a cargar todo y se entra de nuevo. */
+  trasRecuperar: () => Promise<void>;
   importarCopiaSeguridad: () => Promise<{ success: boolean; error?: string; cancelado?: boolean }>;
 
   // Base de datos local
@@ -395,14 +397,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (res.cancelado) return { success: false, cancelado: true };
     return res.ok ? { success: true } : { success: false, error: res.error || 'No se pudo guardar la copia de seguridad.' };
   };
+  const trasRecuperar = async () => {
+    logout();
+    await recargarDatos();
+  };
   // Reemplaza los datos de este equipo por los del respaldo (.zip o .json antiguo) y pide entrar de nuevo
   const importarCopiaSeguridad = async () => {
     const res = await importarRespaldo();
     if (res.cancelado) return { success: false, cancelado: true };
-    if (res.ok || res.recargar) {
-      logout();
-      await recargarDatos();
-    }
+    if (res.ok || res.recargar) await trasRecuperar();
     return res.ok ? { success: true } : { success: false, error: res.error || 'No se pudo recuperar la copia de seguridad.' };
   };
 
@@ -461,6 +464,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSelectedAlertProduct,
         exportarCopiaSeguridad,
         abrirCajon,
+        trasRecuperar,
         importarCopiaSeguridad,
         estadoDatos,
         recargarDatos,

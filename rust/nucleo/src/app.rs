@@ -2,6 +2,7 @@
 use crate::banos::Banos;
 use crate::calculo::{self, avisos};
 use crate::comun::{mio, Comun, Pantalla, Tarea};
+use crate::drive::{Drive, Falla};
 use crate::lector::{Lector, Opciones, PUERTO};
 use crate::sesion::Sesion;
 use crate::telegram::Telegram;
@@ -51,6 +52,7 @@ pub struct Nuno {
     lector: Arc<Lector>,
     telegram: Telegram,
     banos: Banos,
+    drive: Arc<Drive>,
     sesion: Mutex<Sesion>,
     voz: Voz,
     datos: PathBuf,
@@ -93,6 +95,7 @@ impl Nuno {
         let n = Arc::new(Nuno {
             telegram: Telegram::nuevo(&l.datos, var("NUNO_TELEGRAM_API")),
             banos: Banos::nuevo(&l.datos, var("NUNO_BANOS_URL")),
+            drive: Arc::new(Drive::nuevo(&l.datos, var("NUNO_GOOGLE_URL"))),
             sesion: Mutex::new(Sesion::nueva(&l.datos)),
             voz: Voz::nueva(l.voz, var("NUNO_VOZ_ORIGEN")),
             datos: l.datos,
@@ -116,9 +119,11 @@ impl Nuno {
     }
 
     // ---------------- Lo que se hace solo ----------------
-    fn por_detras(&self, tareas: Receiver<Tarea>) {
+    fn por_detras(self: Arc<Self>, tareas: Receiver<Tarea>) {
         let foto = || self.comun.con(|t| t.d.productos.iter().map(|p| (p.id.clone(), p.stock_actual)).collect::<HashMap<_, _>>());
         let mut antes = foto();
+        self.cuadrar_drive();
+        let mut drive = Instant::now() + Duration::from_secs(20);
         let (mut stock, mut telegram, mut copia) = (None::<Instant>, Instant::now() + Duration::from_secs(60), Instant::now() + Duration::from_secs(20));
         loop {
             let toca = stock.unwrap_or(telegram).min(telegram).min(copia);
@@ -129,6 +134,13 @@ impl Nuno {
                 Ok(Tarea::RevisarStock) => stock = stock.or(Some(Instant::now() + ESPERA_STOCK)),
                 Ok(Tarea::StockNuevo) => (antes, stock) = (foto(), None),
                 Ok(Tarea::Copia) => self.copia_automatica(),
+                Ok(Tarea::Drive(bien)) => {
+                    self.cuadrar_drive();
+                    self.comun.pantalla.evento("drive", Value::Null);
+                    if bien {
+                        self.a_drive(None);
+                    }
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -147,11 +159,23 @@ impl Nuno {
             }
             // Una copia de seguridad al día
             if ahora >= copia {
-                let ya = self.comun.con(|t| js::fecha_local(t.d.texto("copias_ultima")));
-                if ya != js::hoy_local() {
+                let hoy = js::hoy_local();
+                let (carpeta, nube) = self.comun.con(|t| (js::fecha_local(t.d.texto("copias_ultima")) != hoy && !t.d.texto("copias_carpeta").is_empty(), js::fecha_local(t.d.texto("drive_ultima")) != hoy));
+                let espera = self.drive.pendiente().is_some_and(|p| p.to_string_lossy().contains(&format!("{}{hoy}", respaldo::PREFIJO_AUTO)));
+                if carpeta {
                     self.copia_automatica();
+                } else if nube && !espera {
+                    self.a_drive(None);
                 }
                 copia = Instant::now() + Duration::from_secs(3600);
+            }
+            // La copia que no alcanzó a subir (sin internet, o se cerró el programa)
+            if ahora >= drive {
+                if self.drive.pendiente().is_some() && self.drive.correo().is_some() && self.drive.libre() {
+                    let yo = self.clone();
+                    std::thread::spawn(move || yo.subir_drive());
+                }
+                drive = Instant::now() + Duration::from_secs(300);
             }
         }
     }
@@ -172,11 +196,122 @@ impl Nuno {
             avisos::texto_stock(&pocos, &agotados, &avisos::prendidos(t.d.conf.get("telegram_avisos")), Some(&js::ahora_iso()))
         })
     }
-    fn copia_automatica(&self) {
+    fn copia_automatica(self: &Arc<Self>) {
         let (carpeta, cuantas) = self.comun.con(|t| (t.d.texto("copias_carpeta").to_string(), t.d.conf.get("copias_guardar").and_then(Value::as_f64)));
-        if !carpeta.is_empty() {
-            self.copiar(&carpeta, cuantas);
+        let r = if carpeta.is_empty() { Value::Null } else { self.copiar(&carpeta, cuantas) };
+        self.a_drive(r["ruta"].as_str().map(PathBuf::from));
+    }
+
+    // ---------------- Google Drive ----------------
+    /// Los ajustes dicen lo que de verdad pasa en este computador (la conexión no viaja en las copias)
+    fn cuadrar_drive(&self) {
+        let correo = self.drive.correo().unwrap_or_default();
+        self.comun.con(|t| {
+            if t.d.texto("drive_correo") != correo {
+                t.hacer("updateConfiguracion", &json!({ "data": { "drive_correo": correo, "drive_desde": js::ahora_iso(), "drive_ultima": "", "drive_error": "" } })).ok();
+            } else if !t.d.texto("drive_error").is_empty() && self.drive.estado()["aviso"]["ok"] == true {
+                t.hacer("updateConfiguracion", &json!({ "data": { "drive_error": "" } })).ok();
+            }
+        });
+    }
+    /// Hace una copia para Drive (o usa la que se acaba de guardar en la carpeta) y la sube, sin que nadie espere
+    fn a_drive(self: &Arc<Self>, ya: Option<PathBuf>) {
+        if self.drive.correo().is_some() {
+            let yo = self.clone();
+            std::thread::spawn(move || match yo.preparar_drive(ya) {
+                Ok(()) => yo.subir_drive(),
+                Err(f) => yo.fallo_drive(&f),
+            });
         }
+    }
+    fn preparar_drive(&self, ya: Option<PathBuf>) -> Result<(), Falla> {
+        self.drive.preparar(|destino| match &ya {
+            Some(r) => std::fs::copy(r, destino).map(|_| ()).map_err(|e| e.to_string()),
+            None => self.comun.con(|t| respaldo::exportar(t.db.as_ref().ok_or("La base de datos está cerrada")?, &self.datos, destino)),
+        })
+    }
+    fn subir_drive(&self) -> Value {
+        let dejar = self.comun.con(|t| t.d.conf.get("copias_guardar").and_then(Value::as_f64)).filter(|n| *n >= 1.0).unwrap_or(5.0).min(30.0) as usize;
+        let r = self.drive.subir(dejar, &self.avance_drive());
+        let v = match r {
+            Ok(Some(v)) => {
+                self.comun.con(|t| t.hacer("updateConfiguracion", &json!({ "data": { "drive_ultima": v["fecha"], "drive_error": "" } })).ok());
+                json!({ "ok": true, "bytes": v["bytes"], "quedan": v["quedan"] })
+            }
+            Ok(None) => json!({ "ok": true }),
+            Err(f) => self.fallo_drive(&f),
+        };
+        self.comun.pantalla.evento("drive", Value::Null);
+        v
+    }
+    fn fallo_drive(&self, f: &Falla) -> Value {
+        // Sin internet no es un problema todavía: la copia espera y sube sola
+        if !f.pasajera {
+            self.comun.con(|t| {
+                if t.d.texto("drive_error") != f.mensaje {
+                    t.hacer("updateConfiguracion", &json!({ "data": { "drive_error": f.mensaje } })).ok();
+                }
+            });
+        }
+        json!({ "ok": false, "error": f.mensaje, "espera": f.pasajera })
+    }
+    fn avance_drive(&self) -> impl Fn(u64, u64) + '_ {
+        let ultimo = std::cell::Cell::new(None::<Instant>);
+        move |va, total| {
+            if va == total || ultimo.get().is_none_or(|u| u.elapsed() > Duration::from_millis(200)) {
+                ultimo.set(Some(Instant::now()));
+                self.comun.pantalla.evento("drive:avance", json!({ "va": va, "total": total }));
+            }
+        }
+    }
+    fn pedir_drive(&self, que: &str, a: &Value) -> R<Value> {
+        let t = |i: usize| a[i].as_str().unwrap_or("");
+        let d = &self.drive;
+        if que == "estado" {
+            return Ok(d.estado());
+        }
+        if !self.comun.con(|t| t.usuario.as_ref().is_some_and(|u| u.rol == "administrador")) {
+            return Err("Solo una administradora puede cambiar las copias en Google Drive.".into());
+        }
+        let anotar = |detalle: String| self.comun.con(|t| t.hacer("anotar", &json!({ "accion": "copia_seguridad", "entidad": "sistema", "entidad_id": "drive", "detalle": detalle })).ok());
+        let r = match que {
+            "guardarAcceso" => d.guardar_acceso(t(0), t(1)).map(|_| {
+                self.cuadrar_drive();
+                json!({ "ok": true })
+            }),
+            "conectar" => d.empezar().map(|(espera, url)| {
+                self.comun.pantalla.hacer("abrirEnlace", &json!([url]));
+                let (d, c) = (d.clone(), self.comun.clone());
+                std::thread::spawn(move || {
+                    if let Some(bien) = d.esperar(espera) {
+                        if bien {
+                            let detalle = format!("Google Drive conectado para las copias ({})", d.correo().unwrap_or_default());
+                            c.con(|t| t.hacer("anotar", &json!({ "accion": "copia_seguridad", "entidad": "sistema", "entidad_id": "drive", "detalle": detalle })).ok());
+                        }
+                        c.encargar(Tarea::Drive(bien));
+                    }
+                });
+                json!({ "ok": true })
+            }),
+            "cancelar" => {
+                d.cancelar();
+                Ok(json!({ "ok": true }))
+            }
+            "desconectar" => d.desconectar().map(|_| {
+                self.cuadrar_drive();
+                anotar("Google Drive desconectado de las copias".into());
+                json!({ "ok": true })
+            }),
+            "copiar" => self.preparar_drive(None).map(|_| self.subir_drive()),
+            "lista" => d.lista().map(|l| json!({ "ok": true, "copias": l })),
+            "recuperar" => d.bajar(t(0), &self.avance_drive()).map(|p| {
+                let r = self.importar_de(&p);
+                std::fs::remove_file(p).ok();
+                r
+            }),
+            _ => return Err(format!("No existe drive/{que}")),
+        };
+        Ok(r.unwrap_or_else(|f| error(f.mensaje)))
     }
     /// Hace una copia y anota cómo salió
     fn copiar(&self, carpeta: &str, cuantas: Option<f64>) -> Value {
@@ -249,6 +384,7 @@ impl Nuno {
                 None => json!({ "ok": false, "cancelado": true }),
             },
             ("db", "copiaAutomatica") => self.copiar(t(0), a[1].as_f64()),
+            ("drive", _) => return self.pedir_drive(que, a),
             ("banos", "estado") => self.banos.estado(),
             ("banos", "guardarCuenta") => self.banos.guardar_cuenta(t(0), t(1), t(2)),
             ("banos", "olvidarCuenta") => self.banos.olvidar_cuenta(t(0)),
@@ -318,9 +454,12 @@ impl Nuno {
     /// Reemplaza los datos por los de la copia. La pantalla recarga todo, salga bien o mal.
     fn importar(&self) -> Value {
         let Some(ruta) = self.comun.pantalla.elegir_archivo("Elegir copia de seguridad", ("Copia de seguridad", &["zip", "json"])) else { return json!({ "ok": false, "cancelado": true }) };
+        self.importar_de(&ruta)
+    }
+    fn importar_de(&self, ruta: &Path) -> Value {
         let mut r = self.comun.con(|t| {
             let r = if ruta.extension().is_some_and(|x| x.eq_ignore_ascii_case("json")) {
-                let leer = || -> R<Value> { serde_json::from_slice(&std::fs::read(&ruta).map_err(|e| e.to_string())?).map_err(|e| e.to_string()) };
+                let leer = || -> R<Value> { serde_json::from_slice(&std::fs::read(ruta).map_err(|e| e.to_string())?).map_err(|e| e.to_string()) };
                 match (leer(), &t.db) {
                     (Ok(v), Some(db)) => respaldo::importar_json(db, &self.datos, &v),
                     (Err(m), _) => error(m),
@@ -328,7 +467,7 @@ impl Nuno {
                 }
             } else {
                 t.cerrar(); // para poder cambiar el archivo
-                respaldo::importar(&ruta, &self.datos).map_or_else(error, |_| json!({ "ok": true }))
+                respaldo::importar(ruta, &self.datos).map_or_else(error, |_| json!({ "ok": true }))
             };
             t.usuario = None;
             match t.reabrir() {
@@ -337,6 +476,7 @@ impl Nuno {
             }
         });
         r["recargar"] = json!(true);
+        self.cuadrar_drive();
         self.comun.encargar(Tarea::StockNuevo);
         r
     }

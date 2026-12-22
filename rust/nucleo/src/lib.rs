@@ -5,6 +5,7 @@ pub mod base;
 pub mod calculo;
 pub mod cifrado;
 pub mod comun;
+pub mod drive;
 pub mod esquema;
 pub mod hw;
 pub mod imagenes;

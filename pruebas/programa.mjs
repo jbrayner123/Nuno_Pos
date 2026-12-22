@@ -89,8 +89,8 @@ export const servidor = async (contesta) => {
   const s = http.createServer(async (q, p) => {
     const b = [];
     for await (const c of q) b.push(c);
-    const [estado, d, tipo] = await contesta(q.url, Buffer.concat(b), q);
-    p.writeHead(estado, { 'content-type': tipo || (Buffer.isBuffer(d) ? 'application/octet-stream' : 'application/json') });
+    const [estado, d, tipo, mas] = await contesta(q.url, Buffer.concat(b), q);
+    p.writeHead(estado, { 'content-type': tipo || (Buffer.isBuffer(d) ? 'application/octet-stream' : 'application/json'), ...mas });
     p.end(Buffer.isBuffer(d) ? d : JSON.stringify(d));
   });
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
