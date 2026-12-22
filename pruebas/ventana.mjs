@@ -95,17 +95,24 @@ await paso('copiar el recibo como imagen', async () => {
   assert.equal(ps(`Add-Type -AssemblyName System.Windows.Forms; $i=[System.Windows.Forms.Clipboard]::GetImage(); "$($i.Width)x$($i.Height) $($i.GetPixel(150,20).Name) $($i.GetPixel(150,180).Name)"`), '301x200 ffff0000 ffffffff');
   assert.equal((await pide('impresora/copiarImagen', 'data:image/png;base64,AAAA')).ok, false);
 });
-await paso('imprime el recibo del tamaño del papel', async () => {
-  const f = path.resolve(SALE, 'recibo.pdf');
-  ps(`Add-PrinterPort -Name '${f}'; Add-Printer -Name 'NUNO-Recibo' -DriverName 'Microsoft Print To PDF' -PortName '${f}'`);
-  const html = '<!doctype html><meta charset="utf-8"><style>@page{margin:0}body{margin:0;width:72mm;font:16px Arial;padding:4mm}</style><body><b>NUNO Pet Shop</b><p>Collar 2 x 10.000<br>Total $20.000</p><div style="height:300px;background:#ddd">fondo</div>FIN</body>';
-  assert.ok((await pide('impresora/lista')).some((x) => x.nombre === 'NUNO-Recibo'));
-  assert.deepEqual(await pide('impresora/imprimir', html, { impresora: 'NUNO-Recibo', anchoMm: 80, copias: 1 }), { ok: true });
+const RECIBO = '<!doctype html><meta charset="utf-8"><style>@page{margin:0}body{margin:0;width:72mm;font:16px Arial;padding:4mm}</style><body><b>NUNO Pet Shop</b><p>Collar 2 x 10.000<br>Total $20.000</p><div style="height:300px;background:#ddd">fondo</div>FIN</body>';
+/** Imprime en una impresora que deja un PDF y lo pone en el registro */
+const enPdf = async (nombre, imprime) => {
+  const f = path.resolve(SALE, `${nombre}.pdf`);
+  ps(`Add-PrinterPort -Name '${f}'; Add-Printer -Name '${nombre}' -DriverName 'Microsoft Print To PDF' -PortName '${f}'`);
+  const r = await imprime(RECIBO, { impresora: nombre, anchoMm: 80, copias: 1 });
+  assert.deepEqual(r, { ok: true });
   await esperar(() => fs.existsSync(f) && fs.statSync(f).size > 1000, 30000);
   await duerme(1500);
-  const r = await pide('impresora/imprimir', html, { impresora: 'No existe', anchoMm: 80 });
-  assert.match(r.error, /No se pudo imprimir en "No existe"/);
+  console.log(`FOTO ${nombre}.pdf ${fs.readFileSync(f).toString('base64')}`);
   return [...fs.readFileSync(f, 'latin1').matchAll(/\/MediaBox\s*\[[^\]]*\]/g)].map((x) => x[0]).join(' ');
+};
+await paso('imprime el recibo del tamaño del papel', async () => {
+  const papel = await enPdf('NUNO-Recibo', (h, o) => pide('impresora/imprimir', h, o));
+  assert.ok((await pide('impresora/lista')).some((x) => x.nombre === 'NUNO-Recibo'));
+  const r = await pide('impresora/imprimir', RECIBO, { impresora: 'No existe', anchoMm: 80 });
+  assert.match(r.error, /No se pudo imprimir en "No existe"/);
+  return papel;
 });
 await paso('cajón: los bytes exactos por la impresora de Windows', async () => {
   const f = path.resolve(SALE, 'cajon.bin');
@@ -152,6 +159,12 @@ if (VIEJO && VIEJO !== '-') {
   const r = { '1.1.0': await medir(VIEJO), '2.0.0': await medir(NUEVO) };
   console.table(r);
   fs.writeFileSync(path.join(SALE, 'medidas.json'), JSON.stringify(r, null, 2));
+  await paso('la 1.1.0 imprime el recibo así', async () => {
+    const a = await abrir(VIEJO);
+    const papel = await enPdf('NUNO-Recibo-Viejo', (h, o) => a.w.evaluate(([h, o]) => window.electronAPI.impresora.imprimir(h, o), [h, o]));
+    await a.acaba();
+    return papel;
+  });
   await paso('con la 1.1.0 abierta, la 2.0 no entra (y al revés)', async () => {
     const a = await abrir(VIEJO);
     const n = spawn(NUEVO, []);
