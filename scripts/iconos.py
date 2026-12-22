@@ -11,7 +11,7 @@ from fontTools.varLib import instancer
 
 raiz = pathlib.Path(__file__).parent.parent
 base = raiz / "node_modules/material-symbols"
-texto = " ".join(p.read_text("utf-8") for d, e in (("src", "ts*"), ("rust/nucleo/src", "*s*")) for p in sorted((raiz / d).rglob(f"*.{e}")) if ".test." not in p.name)
+texto = " ".join(p.read_text("utf-8") for d, e in (("src", "ts*"), ("rust/nucleo/src", "*s*")) for p in sorted((raiz / d).rglob(f"*.{e}")) if ".test." not in p.name and p.stem != "reciboDibujos")
 palabras = set(re.findall(r"\w+", texto))
 f = TTFont(base / "material-symbols-outlined.woff2")
 LETRAS = "abcdefghijklmnopqrstuvwxyz0123456789_"

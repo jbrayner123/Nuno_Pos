@@ -13,10 +13,13 @@ type Respuesta = { ok: boolean; error?: string; cancelado?: boolean };
 export const listaImpresoras = () => pide<Impresora[]>('impresora/lista').catch(() => [] as Impresora[]);
 export const imprimirHtml = (html: string, opciones: { impresora?: string; anchoMm?: number; copias?: number }) => pideSeguro<Respuesta>('impresora/imprimir', html, opciones);
 
+/** Las térmicas pintan 8 puntos por milímetro */
+const PUNTOS_MM = 8;
+
 /** El recibo como imagen PNG (data URL), igual a como sale en el papel y al doble de tamaño para que se lea bien en WhatsApp. */
 export const imagenRecibo = async (html: string, anchoMm: number, anchoPx?: number): Promise<{ ok: boolean; imagen?: string; error?: string }> => {
   const ancho = Math.round(((anchoMm === 58 ? 58 : 80) * 96) / 25.4);
-  const W = anchoPx ?? ancho * 2;
+  const W = anchoPx ?? anchoMm * PUNTOS_MM * 2;
   // Se arma en una hoja aparte (no se ve) para medir el alto
   const hoja = document.createElement('iframe');
   hoja.style.cssText = `position:fixed;left:-9999px;top:0;width:${ancho}px;height:10px;border:0`;
@@ -27,6 +30,9 @@ export const imagenRecibo = async (html: string, anchoMm: number, anchoPx?: numb
       hoja.srcdoc = html;
     });
     const d = hoja.contentDocument!;
+    // Sin las letras puestas el alto sale mal
+    d.body.getBoundingClientRect();
+    await d.fonts.ready;
     const alto = Math.min(4000, Math.ceil(d.body.getBoundingClientRect().height));
     d.body.style.width = `${ancho}px`;
     const H = Math.round((alto * W) / ancho);
@@ -49,9 +55,6 @@ export const imagenRecibo = async (html: string, anchoMm: number, anchoPx?: numb
     hoja.remove();
   }
 };
-
-/** Las térmicas pintan 8 puntos por milímetro */
-const PUNTOS_MM = 8;
 
 /** El recibo a la impresora elegida: directo si es de recibos, o como hoja de Windows. */
 export const imprimirHtmlRecibo = async (html: string, cfg: Configuracion): Promise<Respuesta> => {

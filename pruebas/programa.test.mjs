@@ -102,6 +102,7 @@ test('sin elegir carpeta hay copias en el computador; al cerrar la caja avisa, y
   let p = await conJefa({ carpeta, env });
   await esperar(async () => (await p.todo()).configuracion.copias_carpeta === aqui);
   assert.equal((await p.todo()).configuracion.telefono_contacto, '320 701 2126');
+  assert.equal((await p.todo()).configuracion.instagram, 'nunopetshop');
   const cierre = async () => {
     const n = p.eventos.filter((e) => e[0] === 'copia').length;
     await p.hacer('abrirTurno', { monto: 1000 });

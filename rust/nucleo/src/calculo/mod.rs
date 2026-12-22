@@ -216,6 +216,12 @@ fn cual(nombre: &str, a: &Value, d: &Datos) -> R<Value> {
         "pinesFijados" => salida(plata::pines_fijados(&p.lista("empleados", &d.empleados)?)),
         "quienEntra" => salida(plata::quien_entra(&p.lista("empleados", &d.empleados)?, p.t("usuario"), p.t("pin"))),
         "problemaCopias" => Ok(json!(plata::problema_copias(a.get("configuracion").and_then(Value::as_object).unwrap_or(&d.conf), p.cuando("hoy").timestamp_millis()))),
+        // Un QR como dibujo SVG de lado×lado cuadritos (el del recibo)
+        "qr" => Ok(qrcode::QrCode::with_error_correction_level(p.t("texto"), qrcode::EcLevel::L).map_or(Value::Null, |q| {
+            let lado = q.width();
+            let camino: String = q.to_colors().iter().enumerate().filter(|(_, c)| **c == qrcode::Color::Dark).map(|(i, _)| format!("M{} {}h1v1h-1z", i % lado, i / lado)).collect();
+            json!({ "lado": lado, "camino": camino })
+        })),
         "avisosPrendidos" => Ok(Value::Object(avisos::prendidos(a.get("avisos")))),
         "plata" => Ok(json!(js::plata(p.n("n")))),
         "barrita" => Ok(json!(avisos::barrita(p.n("stock"), p.n("minimo")))),

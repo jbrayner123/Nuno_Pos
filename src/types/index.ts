@@ -354,6 +354,7 @@ export interface Configuracion {
   telegram_recordados?: Record<string, string>; // cliente → último día que vino cuando se le recordó por Telegram
   lector_entradas?: EntradaCelular[]; // últimas entradas de mercancía hechas desde el celular
   telefono_contacto: string;
+  instagram?: string; // usuario o enlace: sale en el QR del recibo
   pin_fiados?: string; // PIN cashiers must type to open Fiados (set by an admin)
   base_caja?: number; // Base con la que se abre la caja cada día (160.000 si no se cambia)
   banos_usuario?: string; // Correo de la cuenta de Nuno-Baños que usa la caja (la contraseña va cifrada aparte)

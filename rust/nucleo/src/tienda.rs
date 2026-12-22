@@ -1164,9 +1164,10 @@ impl Tienda {
     // ---------- Ajustes ----------
     /// Los ajustes que importan dejan rastro; los que el programa cambia solo no
     fn cambiar_ajustes(&mut self, c: Map<String, Value>) -> Hecho {
-        const NOMBRES: [(&str, &str); 15] = [
+        const NOMBRES: [(&str, &str); 16] = [
             ("nombre_negocio", "el nombre del negocio"),
             ("telefono_contacto", "el teléfono"),
+            ("instagram", "el Instagram"),
             ("nit", "el NIT"),
             ("direccion", "la dirección"),
             ("mensaje_recibo", "el mensaje del recibo"),
