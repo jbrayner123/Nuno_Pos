@@ -30,48 +30,6 @@ import { hayVentanaEncima } from './components/caja/partes/atajos';
 import { WindowControls } from './components/common/WindowControls';
 import { ViewTab, Producto } from './types';
 
-const TAB_ORDER: ViewTab[] = [
-  'caja',
-  'inventario',
-  'agenda',
-  'clientes',
-  'fiados',
-  'cuadre',
-  'transferencias',
-  'dashboard',
-  'lector',
-  'administracion',
-];
-
-// Spring Lateral Slide & Fade Animation Variants
-const PAGE_VARIANTS = {
-  enter: (direction: number) => ({
-    x: direction > 0 ? 40 : -40,
-    opacity: 0,
-    scale: 0.99,
-  }),
-  center: {
-    x: 0,
-    opacity: 1,
-    scale: 1,
-    transition: {
-      x: { type: 'spring' as const, stiffness: 320, damping: 28, mass: 0.8 },
-      opacity: { duration: 0.22 },
-      scale: { duration: 0.22 },
-    },
-  },
-  exit: (direction: number) => ({
-    x: direction > 0 ? -40 : 40,
-    opacity: 0,
-    scale: 0.99,
-    transition: {
-      x: { type: 'spring' as const, stiffness: 320, damping: 28, mass: 0.8 },
-      opacity: { duration: 0.18 },
-      scale: { duration: 0.18 },
-    },
-  }),
-};
-
 // Pantalla mientras se cargan los datos, si no se abrió desde la app, o si falló la carga
 const EstadoDatosView: React.FC = () => {
   const { estadoDatos, recargarDatos } = useApp();
@@ -148,24 +106,11 @@ const MainApp: React.FC = () => {
   const [productToEdit, setProductToEdit] = useState<Producto | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Direction tracking for lateral sliding
-  const [direction, setDirection] = useState(1);
-  const [prevTab, setPrevTab] = useState<ViewTab>(activeTab);
-
   // Each section opens scrolled to the top of the content panel
   const contentPanelRef = React.useRef<HTMLDivElement>(null);
   useEffect(() => {
     contentPanelRef.current?.scrollTo({ top: 0 });
   }, [activeTab]);
-
-  useEffect(() => {
-    const prevIndex = TAB_ORDER.indexOf(prevTab);
-    const currIndex = TAB_ORDER.indexOf(activeTab);
-    if (prevIndex !== currIndex) {
-      setDirection(currIndex > prevIndex ? 1 : -1);
-      setPrevTab(activeTab);
-    }
-  }, [activeTab, prevTab]);
 
   if (estadoDatos !== 'listo') {
     return <EstadoDatosView />;
@@ -275,17 +220,7 @@ const MainApp: React.FC = () => {
 
         <main className="flex-[1_0_auto] p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full overflow-x-clip">
           <AvisoCopias />
-          {/* Spring-powered Lateral Slide & Fade Global Transition Container */}
-          <AnimatePresence mode="wait" custom={direction}>
-            <motion.div
-              key={activeTab}
-              custom={direction}
-              variants={PAGE_VARIANTS}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              className="w-full"
-            >
+          <div key={activeTab} className="w-full pantalla">
               {activeTab === 'inventario' && (
                 <InventarioView
                   onOpenCreateProduct={() => {
@@ -307,8 +242,7 @@ const MainApp: React.FC = () => {
               {activeTab === 'dashboard' && (isAdmin ? <DashboardView /> : <CuadreView />)}
               {activeTab === 'lector' && <LectorView />}
               {activeTab === 'administracion' && <AdminView />}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </main>
       </div>
 

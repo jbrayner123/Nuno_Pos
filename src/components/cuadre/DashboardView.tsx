@@ -157,7 +157,7 @@ export const DashboardView: React.FC = () => {
           ))}
         </div>
         <div className="flex items-center gap-2">
-          {banos.cargando && <span className="text-xs text-gray-500">Trayendo baños…</span>}
+          {banos.cargando && !banos.porDia && <span className="text-xs text-gray-500">Trayendo baños…</span>}
           {!banos.cargando && !banos.porDia && (
             <span className="text-xs text-gray-500" title={banos.error || ''}>
               Baños: solo los de cuadres guardados

@@ -201,7 +201,10 @@ export const CuadreView: React.FC = () => {
     }
   };
 
+  // Con los baños en vivo se guarda solo cuando ya llegó lo último
+  const esperaBanos = !usarManual && banos.cargando;
   const guardar = () => {
+    if (esperaBanos) return;
     const ok = guardarCuadre({
       fecha,
       total_banos: totalBanos,
@@ -307,7 +310,7 @@ export const CuadreView: React.FC = () => {
             <span className="material-symbols-outlined text-lg">download</span>
             {exportando ? 'Preparando…' : 'Descargar Excel'}
           </button>
-          <button type="button" className={botonPrincipal} onClick={guardar}>
+          <button type="button" className={botonPrincipal} onClick={guardar} disabled={esperaBanos} title={esperaBanos ? 'Trayendo los baños de Nuno-Baños…' : undefined}>
             <span className="material-symbols-outlined text-lg">save</span>
             Guardar cuadre
           </button>
