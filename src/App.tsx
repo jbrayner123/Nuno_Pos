@@ -6,6 +6,7 @@ import { LoginView } from './components/login/LoginView';
 import nunoLogo from './assets/nuno-logo.png';
 import { Sidebar } from './components/common/Sidebar';
 import { Header } from './components/common/Header';
+import { AvisoCopias } from './components/common/AvisoCopias';
 import { TurnoModal } from './components/common/TurnoModal';
 import { usarClientesBanos } from './components/clientes/usarClientesBanos';
 import { AvisosStockTelegram } from './components/common/AvisosStockTelegram';
@@ -280,6 +281,7 @@ const MainApp: React.FC = () => {
         />
 
         <main className="flex-[1_0_auto] p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full overflow-x-clip">
+          <AvisoCopias />
           {/* Spring-powered Lateral Slide & Fade Global Transition Container */}
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div

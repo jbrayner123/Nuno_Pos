@@ -1,0 +1,27 @@
+# Revisa los tipos, corre todas las pruebas y arma la app cada vez que se suben cambios.
+name: Pruebas de la caja
+
+on:
+  push:
+    branches: [desarrollo, 'desarrollo-**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npx tsc -b
+      - run: npm run test:db
+      - run: npm run build

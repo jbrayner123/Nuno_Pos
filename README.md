@@ -55,14 +55,13 @@ El objetivo es que la app tenga el mismo estilo que Nuno-Baños, sin mover boton
 - Diseño aprobado: [docs/superpowers/specs/2026-12-11-diseno-familia-nuno-design.md](docs/superpowers/specs/2026-12-11-diseno-familia-nuno-design.md)
 - Plan por tareas: [docs/superpowers/plans/2026-12-11-diseno-familia-nuno.md](docs/superpowers/plans/2026-12-11-diseno-familia-nuno.md)
 
-Listas las tareas 1 a 3: colores, letras e íconos locales, botón burbuja y un script que cambia los colores viejos.
-Faltan las tareas 4 a 9: pasar cada pantalla al nuevo estilo.
+Las pantallas ya usan el estilo nuevo; las pruebas de `src/estilo.test.ts` marcadas TODO dicen en qué archivos quedan colores viejos.
 
 ## Comprobar antes de subir
 
 ```powershell
-npm run lint
-npm run test:db
+npm test
+npm run build
 ```
 
 ## Dónde están los datos
@@ -70,5 +69,14 @@ npm run test:db
 En `%APPDATA%\nuno-pet-shop`. Para empezar de cero, cierra la app y borra esa carpeta completa (no se puede deshacer).
 
 **No subas** copias de seguridad, bases de datos ni archivos `.env`: pueden tener datos de clientes o claves.
+
+## Lector del celular
+
+Cada celular entra con usuario y PIN. La app (APK, `android-lector`) lo pide una sola vez y guarda su propia llave;
+la página web (iPhone, `electron/lector/web`) lo pide en cada conexión. Los celulares con permiso se ven y se quitan en
+*Lector celular → Celulares con permiso*. La app desde la 2.5.0 necesita la caja 1.1.0 o más nueva, y al revés.
+
+Las APK se firman con una llave que **no está en el repositorio** y hay que guardar: sin ella no se puede actualizar la app
+sin desinstalarla.
 
 Para instalar en la tienda: [docs/instalar-en-tienda.md](docs/instalar-en-tienda.md)

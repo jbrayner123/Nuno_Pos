@@ -61,6 +61,15 @@ public class MainActivity extends AppCompatActivity {
                 filePathCallback = null;
             });
 
+    /** Direcciones privadas (192.168.x, 10.x, 172.16-31.x) o este mismo celular (cable USB). */
+    private static boolean esDeLaTienda(String host) {
+        if (host == null) return false;
+        return host.equals("localhost") || host.equals("127.0.0.1")
+            || host.matches("192\\.168\\.\\d{1,3}\\.\\d{1,3}")
+            || host.matches("10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")
+            || host.matches("172\\.(1[6-9]|2\\d|3[01])\\.\\d{1,3}\\.\\d{1,3}");
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -289,8 +298,11 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
-                // Confía en el certificado autofirmado local del PC de caja sin advertencias
-                handler.proceed();
+                // El certificado propio de la caja solo se acepta en la red de la tienda o por cable.
+                // En Internet el certificado tiene que ser de verdad.
+                Uri direccion = Uri.parse(error.getUrl() == null ? "" : error.getUrl());
+                if (esDeLaTienda(direccion.getHost())) handler.proceed();
+                else handler.cancel();
             }
 
             @Override

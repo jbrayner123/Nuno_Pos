@@ -6,19 +6,21 @@ No necesita internet. La primera vez que se abre, pasa sola los datos de la vers
 ## Antes de empezar
 
 - Cierra NUNO Pet Shop en el computador de la tienda.
-- Lleva en una memoria USB el instalador: `NUNO Pet Shop Setup 1.0.0.exe`.
+- Lleva en una memoria USB el instalador: `NUNO Pet Shop Setup 1.1.0.exe`.
 
 ## Pasos
 
 1. **Respaldo con la versión antigua.** Abre la versión que tienes hoy, entra a
    *Administración → Copia de seguridad → Descargar copia* y guarda el archivo `.json`
    en la memoria USB. Cierra la aplicación.
-2. **Instala la nueva versión.** Abre `NUNO Pet Shop Setup 1.0.0.exe` y sigue los pasos.
+2. **Instala la nueva versión.** Abre `NUNO Pet Shop Setup 1.1.0.exe` y sigue los pasos.
    No hace falta desinstalar la anterior.
 3. **Ábrela y revisa los datos.** Verás "Cargando datos…" unos segundos y luego la
    pantalla de entrada. Ahora se entra con **usuario + PIN de 4 números**:
-   - Milena: usuario `mileadmin`, PIN `0112`
-   - Katherin: usuario `katheadmin`, PIN `1112`
+   - Milena: usuario `mileadmin`
+   - Katherin: usuario `katheadmin`
+
+   El PIN inicial te lo da quien instala. **Cámbialo apenas entres**, en *Administración → Equipo*.
 
    Revisa que estén los productos, clientes, ventas y fiados de siempre.
 4. **Otras cuentas.** Si hay más empleados (por ejemplo, una cuenta creada antes), no podrán entrar
@@ -45,5 +47,6 @@ No necesita internet. La primera vez que se abre, pasa sola los datos de la vers
 
 ## Recomendación
 
-Haz una copia `.zip` al final de cada día y guárdala fuera del computador (USB o nube).
+En *Administración → Copias automáticas* elige una carpeta (ojalá la de Google Drive): se hace una copia cada día y otra
+al cerrar la caja. No compartas esa carpeta: las copias traen los datos de los clientes y los PIN.
 Si el computador se daña, con ese archivo se recupera todo en otro equipo.
