@@ -1,8 +1,7 @@
 // Historial de precios: cada vez que cambia lo que cuesta un producto (compra)
 // o lo que paga el cliente (venta) se guarda una fila con la fecha y quién fue.
 import type { CambioPrecio, Producto } from '../types';
-
-const costoDe = (p: Partial<Producto>) => p.precio_compra ?? p.costo;
+import { calcular } from '../nucleo.ts';
 
 /**
  * Compara el producto antes y después y devuelve la fila del historial,
@@ -13,30 +12,7 @@ export const cambioDePrecio = (
   antes: Producto | null,
   despues: Producto,
   datos: Pick<CambioPrecio, 'id' | 'fecha' | 'origen' | 'empleado_id' | 'empleado_nombre'> & { nota?: string }
-): CambioPrecio | null => {
-  const compra = costoDe(despues);
-  const fila: CambioPrecio = { ...datos, producto_id: despues.id };
-  if (!fila.nota) delete fila.nota;
-  if (!antes) {
-    if (!(despues.precio_venta > 0) && !(compra && compra > 0)) return null;
-    if (compra && compra > 0) fila.compra = compra;
-    if (despues.precio_venta > 0) fila.venta = despues.precio_venta;
-    return fila;
-  }
-  const compraAntes = costoDe(antes);
-  const cambioCompra = compra !== undefined && compra !== compraAntes && !(compra === 0 && !compraAntes);
-  const cambioVenta = despues.precio_venta !== antes.precio_venta;
-  if (!cambioCompra && !cambioVenta) return null;
-  if (cambioCompra) {
-    fila.compra = compra;
-    if (compraAntes !== undefined) fila.compra_antes = compraAntes;
-  }
-  if (cambioVenta) {
-    fila.venta = despues.precio_venta;
-    fila.venta_antes = antes.precio_venta;
-  }
-  return fila;
-};
+): CambioPrecio | null => calcular('cambioDePrecio', { antes, despues, datos });
 
 /** Cambios de un producto, del más nuevo al más viejo. */
 export const historialDe = (lista: CambioPrecio[], productoId: string) =>
@@ -46,10 +22,7 @@ export const historialDe = (lista: CambioPrecio[], productoId: string) =>
 export const CAMBIOS_POR_PRODUCTO = 2;
 
 /** Ids que sobran de un producto: todo lo que quede después de los últimos N cambios. */
-export const sobrantesDe = (lista: CambioPrecio[], productoId: string, guardar = CAMBIOS_POR_PRODUCTO) =>
-  historialDe(lista, productoId)
-    .slice(guardar)
-    .map((c) => c.id);
+export const sobrantesDe = (lista: CambioPrecio[], producto: string, guardar = CAMBIOS_POR_PRODUCTO): string[] => calcular('sobrantes', { lista, producto, guardar });
 
 /** La última vez que cambió el costo y la última vez que cambió el precio de venta. */
 export const ultimosCambios = (historial: CambioPrecio[]) => ({

@@ -25,3 +25,4 @@ nuno-backup-*.json
 # Rust (nuno-hw)
 native/*/target/
 tsconfig.tsbuildinfo
+rust/target/

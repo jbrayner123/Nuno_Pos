@@ -2,7 +2,7 @@
 // queda "por confirmar" hasta que alguien mira el comprobante (WhatsApp, Nequi...)
 // y dice si la plata llegó o no. El Dashboard solo suma las confirmadas.
 import type { MovimientoFiado, RevisionTransferencia, Venta } from '../types';
-import { fechaLocal } from './cuadre.ts';
+import { calcular } from '../nucleo.ts';
 
 export type EstadoTransferencia = 'pendiente' | 'confirmada' | 'no_llego';
 
@@ -29,74 +29,29 @@ interface Entrada {
   desde?: string;
 }
 
-const resumenVenta = (v: Venta) => {
-  const nombres = v.items.map((i) => (i.cantidad > 1 ? `${i.cantidad} × ${i.nombre_producto}` : i.nombre_producto));
-  if (nombres.length <= 2) return nombres.join(', ');
-  return `${nombres.slice(0, 2).join(', ')} y ${nombres.length - 2} más`;
-};
+interface Cuantas {
+  cuantas: number;
+  total: number;
+}
+/** Lo que Rust calcula junto con la lista: se guarda para no preguntarlo otra vez. */
+interface Cuentas {
+  resumen: { pendientes: Cuantas; noLlegaron: Cuantas; confirmadas: Cuantas };
+  porDia: Record<string, number>;
+  porVenta: Record<string, number>;
+}
+const cuentas = new WeakMap<Transferencia[], Cuentas>();
+const cuentasDe = (lista: Transferencia[]): Cuentas => cuentas.get(lista) ?? calcular('cuentasTransferencias', { lista });
 
 export const listaTransferencias = ({ ventas, movimientosFiado, revisiones, desde }: Entrada): Transferencia[] => {
-  const mapa = new Map(revisiones.map((r) => [r.id, r]));
-  const inicio = desde ? new Date(desde).getTime() : 0;
-  const lista: Transferencia[] = [];
-  const poner = (t: Omit<Transferencia, 'estado' | 'revision' | 'dia'>) => {
-    if (new Date(t.fecha).getTime() < inicio) return;
-    const revision = mapa.get(t.id);
-    lista.push({ ...t, dia: fechaLocal(t.fecha), estado: revision ? revision.estado : 'pendiente', ...(revision ? { revision } : {}) });
-  };
-  for (const v of ventas) {
-    if (v.estado !== 'completada') continue;
-    for (const p of v.pagos) {
-      if (p.metodo !== 'transferencia' || !(p.monto > 0)) continue;
-      poner({
-        id: p.id,
-        origen: 'venta',
-        fecha: v.fecha_hora,
-        monto: p.monto,
-        cliente_id: v.cliente_id,
-        venta_id: v.id,
-        venta_numero: v.numero,
-        referencia: p.referencia || undefined,
-        detalle: resumenVenta(v),
-      });
-    }
-  }
-  for (const m of movimientosFiado) {
-    if (m.tipo !== 'abono' || m.devolucion_id || m.metodo !== 'transferencia' || !(m.monto > 0)) continue;
-    poner({ id: m.id, origen: 'abono', fecha: m.creado_en, monto: m.monto, cliente_id: m.cliente_id, detalle: 'Pago de deuda (fiado)' });
-  }
-  return lista.sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const r = calcular<Cuentas & { lista: Transferencia[] }>('transferencias', { ventas, movimientosFiado, revisiones, desde_revision: desde });
+  cuentas.set(r.lista, r);
+  return r.lista;
 };
 
 /** Lo que NO se debe sumar todavía en el Dashboard, por día: ventas por transferencia sin confirmar o que no llegaron. */
-export const sinConfirmarPorDia = (lista: Transferencia[]): Record<string, number> => {
-  const r: Record<string, number> = {};
-  for (const t of lista) {
-    if (t.origen !== 'venta' || t.estado === 'confirmada') continue;
-    r[t.dia] = (r[t.dia] || 0) + t.monto;
-  }
-  return r;
-};
+export const sinConfirmarPorDia = (lista: Transferencia[]): Record<string, number> => cuentasDe(lista).porDia;
 
 /** Por venta (id): cuánto se pagó con transferencias sin confirmar o que no llegaron. */
-export const sinConfirmarPorVenta = (lista: Transferencia[]): Record<string, number> => {
-  const r: Record<string, number> = {};
-  for (const t of lista) {
-    if (t.origen !== 'venta' || !t.venta_id || t.estado === 'confirmada') continue;
-    r[t.venta_id] = (r[t.venta_id] || 0) + t.monto;
-  }
-  return r;
-};
+export const sinConfirmarPorVenta = (lista: Transferencia[]): Record<string, number> => cuentasDe(lista).porVenta;
 
-export const resumenTransferencias = (lista: Transferencia[]) => {
-  const de = (e: EstadoTransferencia) => lista.filter((t) => t.estado === e);
-  const total = (l: Transferencia[]) => l.reduce((a, t) => a + t.monto, 0);
-  const pendientes = de('pendiente');
-  const noLlegaron = de('no_llego');
-  const confirmadas = de('confirmada');
-  return {
-    pendientes: { cuantas: pendientes.length, total: total(pendientes) },
-    noLlegaron: { cuantas: noLlegaron.length, total: total(noLlegaron) },
-    confirmadas: { cuantas: confirmadas.length, total: total(confirmadas) },
-  };
-};
+export const resumenTransferencias = (lista: Transferencia[]) => cuentasDe(lista).resumen;
