@@ -1,6 +1,7 @@
 //! La impresora térmica y el cajón monedero.
 pub mod escpos;
 pub mod salida;
+use base64::Engine;
 use salida::Destino;
 use serde_json::{json, Value};
 
@@ -36,6 +37,13 @@ pub fn prueba(o: &Value) -> Value {
         b.extend(escpos::pulso_cajon(pin(o)));
     }
     mandar(o, &b, "Prueba de impresora")
+}
+pub fn recibo(o: &Value) -> Value {
+    let png = o["imagen"].as_str().and_then(|x| x.strip_prefix("data:image/png;base64,")).and_then(|x| base64::engine::general_purpose::STANDARD.decode(x).ok());
+    match png.and_then(|p| escpos::recibo(&p, if o["ancho"].as_f64() == Some(58.0) { 58 } else { 80 })) {
+        Some(b) => mandar(o, &b, "Recibo NUNO"),
+        None => json!({ "ok": false, "error": "No se pudo armar el recibo." }),
+    }
 }
 pub fn impresoras() -> Value {
     salida::impresoras().map_or_else(|m| json!({ "ok": false, "error": m }), |l| json!({ "ok": true, "impresoras": l }))

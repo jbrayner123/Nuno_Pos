@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Venta } from '../types/index.ts';
-import { htmlRecibo, descuentoAlTicket } from './recibo.ts';
+import { esDeRecibos, htmlRecibo, descuentoAlTicket } from './recibo.ts';
 
 const venta: Venta = {
   id: 'v1',
@@ -24,6 +24,7 @@ test('el recibo lleva los datos del negocio, los productos, el total y el vuelto
   const html = htmlRecibo(venta, { negocio: 'NUNO Pet Shop', nit: '123.456.789-0', recibido: 60000, anchoMm: 58 });
   assert.match(html, /NIT 123\.456\.789-0/);
   assert.match(html, /size: 58mm auto/);
+  assert.match(html, /padding: 3mm 5mm/, 'la impresora de 58 mm solo pinta 48');
   assert.match(html, /\$52\.000/);
   assert.match(html, /Vuelto<\/span><span>\$8\.000/);
   assert.match(html, /3 artículos/);
@@ -43,4 +44,9 @@ test('descuento al ticket = descuento total menos el de los productos', () => {
 
 test('una venta anulada lo dice en el recibo', () => {
   assert.match(htmlRecibo({ ...venta, estado: 'anulada' }, { negocio: 'NUNO' }), /VENTA ANULADA/);
+});
+
+test('reconoce las impresoras de recibos por el nombre que les pone Windows', () => {
+  for (const n of ['POS-58', 'POS58 Printer', 'POS-5890C', 'COL-POS', 'XP-58', 'XP-80C', 'EPSON TM-T20II Receipt', 'Impresora térmica']) assert.equal(esDeRecibos(n), true, n);
+  for (const n of ['', 'HP LaserJet P1102', 'EPSON L3150 Series', 'Microsoft Print to PDF', 'Canon G3010', 'Fax']) assert.equal(esDeRecibos(n), false, n);
 });

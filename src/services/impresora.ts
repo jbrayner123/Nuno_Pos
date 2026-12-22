@@ -1,5 +1,7 @@
 // La impresora de recibos.
 import { pide, pideSeguro } from '../puente';
+import type { Configuracion } from '../types';
+import { esDeRecibos } from '../utils/recibo';
 
 export interface Impresora {
   nombre: string;
@@ -12,8 +14,9 @@ export const listaImpresoras = () => pide<Impresora[]>('impresora/lista').catch(
 export const imprimirHtml = (html: string, opciones: { impresora?: string; anchoMm?: number; copias?: number }) => pideSeguro<Respuesta>('impresora/imprimir', html, opciones);
 
 /** El recibo como imagen PNG (data URL), igual a como sale en el papel y al doble de tamaño para que se lea bien en WhatsApp. */
-export const imagenRecibo = async (html: string, anchoMm: number): Promise<{ ok: boolean; imagen?: string; error?: string }> => {
+export const imagenRecibo = async (html: string, anchoMm: number, anchoPx?: number): Promise<{ ok: boolean; imagen?: string; error?: string }> => {
   const ancho = Math.round(((anchoMm === 58 ? 58 : 80) * 96) / 25.4);
+  const W = anchoPx ?? ancho * 2;
   // Se arma en una hoja aparte (no se ve) para medir el alto
   const hoja = document.createElement('iframe');
   hoja.style.cssText = `position:fixed;left:-9999px;top:0;width:${ancho}px;height:10px;border:0`;
@@ -26,14 +29,15 @@ export const imagenRecibo = async (html: string, anchoMm: number): Promise<{ ok:
     const d = hoja.contentDocument!;
     const alto = Math.min(4000, Math.ceil(d.body.getBoundingClientRect().height));
     d.body.style.width = `${ancho}px`;
+    const H = Math.round((alto * W) / ancho);
     const dentro = new XMLSerializer().serializeToString(d.documentElement);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho * 2}" height="${alto * 2}" viewBox="0 0 ${ancho} ${alto}"><foreignObject width="${ancho}" height="${alto}">${dentro}</foreignObject></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${ancho} ${alto}"><foreignObject width="${ancho}" height="${alto}">${dentro}</foreignObject></svg>`;
     const img = new Image();
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     await img.decode();
     const lienzo = document.createElement('canvas');
-    lienzo.width = ancho * 2;
-    lienzo.height = alto * 2;
+    lienzo.width = W;
+    lienzo.height = H;
     const c = lienzo.getContext('2d')!;
     c.fillStyle = '#fff';
     c.fillRect(0, 0, lienzo.width, lienzo.height);
@@ -44,6 +48,19 @@ export const imagenRecibo = async (html: string, anchoMm: number): Promise<{ ok:
   } finally {
     hoja.remove();
   }
+};
+
+/** Las térmicas pintan 8 puntos por milímetro */
+const PUNTOS_MM = 8;
+
+/** El recibo a la impresora elegida: directo si es de recibos, o como hoja de Windows. */
+export const imprimirHtmlRecibo = async (html: string, cfg: Configuracion): Promise<Respuesta> => {
+  const anchoMm = cfg.papel_mm === 58 ? 58 : 80;
+  const impresora = cfg.impresora || '';
+  if (!impresora || !(cfg.recibo_directo ?? esDeRecibos(impresora))) return imprimirHtml(html, { impresora, anchoMm });
+  const r = await imagenRecibo(html, anchoMm, anchoMm * PUNTOS_MM);
+  if (!r.imagen) return { ok: false, error: r.error };
+  return pideSeguro<Respuesta>('hw/recibo', { destino: { tipo: 'windows', nombre: impresora }, imagen: r.imagen, ancho: anchoMm });
 };
 
 /** Copia la imagen para pegarla con Ctrl+V en WhatsApp. */

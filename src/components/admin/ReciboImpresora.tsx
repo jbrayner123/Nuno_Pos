@@ -2,8 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { Venta } from '../../types';
-import { listaImpresoras, imprimirHtml, type Impresora } from '../../services/impresora';
-import { htmlRecibo } from '../../utils/recibo';
+import { listaImpresoras, imprimirHtmlRecibo, type Impresora } from '../../services/impresora';
+import { esDeRecibos, htmlRecibo } from '../../utils/recibo';
 import { Aviso, Segmentos, botonChico, campo, etiqueta } from '../common/formulario';
 import { TituloTarjeta, tarjeta } from './piezas';
 
@@ -36,7 +36,7 @@ export const ReciboImpresora: React.FC = () => {
   const probar = async () => {
     setEstado({ tipo: 'info', texto: 'Imprimiendo la prueba…' });
     const html = htmlRecibo(PRUEBA, { negocio: cfg.nombre_negocio, nit: datos.nit, direccion: datos.direccion, telefono: cfg.telefono_contacto, mensaje: datos.mensaje_recibo, anchoMm: cfg.papel_mm === 58 ? 58 : 80 });
-    const r = await imprimirHtml(html, { impresora: cfg.impresora || '', anchoMm: cfg.papel_mm === 58 ? 58 : 80 });
+    const r = await imprimirHtmlRecibo(html, cfg);
     setEstado(r.ok ? { tipo: 'ok', texto: 'Listo: revisa que haya salido bien.' } : 'cancelado' in r && r.cancelado ? null : { tipo: 'error', texto: r.error || 'No se pudo imprimir.' });
   };
 
@@ -50,7 +50,11 @@ export const ReciboImpresora: React.FC = () => {
         <select
           id="cfg-impresora"
           value={cfg.impresora || ''}
-          onChange={(e) => updateConfiguracion({ impresora: e.target.value })}
+          onChange={(e) => {
+            const impresora = e.target.value;
+            // El nombre dice el papel (POS-58, 5890…); se puede cambiar abajo
+            updateConfiguracion({ impresora, recibo_directo: esDeRecibos(impresora), ...(esDeRecibos(impresora) && /58/.test(impresora) ? { papel_mm: 58 as const } : {}) });
+          }}
           className={`${campo} cursor-pointer`}
         >
           <option value="">Preguntar cada vez</option>
@@ -67,6 +71,18 @@ export const ReciboImpresora: React.FC = () => {
         <span className={etiqueta}>Ancho del papel</span>
         <Segmentos etiquetaAria="Ancho del papel" opciones={['80 mm (grande)', '58 mm (pequeño)']} elegida={cfg.papel_mm === 58 ? 1 : 0} onCambiar={(i) => updateConfiguracion({ papel_mm: i ? 58 : 80 })} />
       </div>
+      {cfg.impresora && (
+        <div>
+          <span className={etiqueta}>Cómo se imprime</span>
+          <Segmentos
+            etiquetaAria="Cómo se imprime"
+            opciones={['Directo (de recibos)', 'Hoja de Windows']}
+            elegida={(cfg.recibo_directo ?? esDeRecibos(cfg.impresora)) ? 0 : 1}
+            onCambiar={(i) => updateConfiguracion({ recibo_directo: i === 0 })}
+          />
+          <p className="text-xs text-gray-500 mt-1">Directo es para impresoras térmicas: el papel sale del largo justo. En una impresora normal usa “Hoja de Windows”.</p>
+        </div>
+      )}
       <label className="flex items-center gap-2 text-sm text-[#1c1c1e] cursor-pointer">
         <input type="checkbox" checked={!!cfg.imprimir_siempre} onChange={(e) => updateConfiguracion({ imprimir_siempre: e.target.checked })} className="w-4 h-4 accent-[#1c1c1e]" />
         Imprimir solo al terminar cada venta

@@ -122,6 +122,16 @@ await paso('cajón: los bytes exactos por la impresora de Windows', async () => 
   assert.equal(fs.readFileSync(f).toString('hex'), '1b401b74021b700019fa');
   assert.equal((await pide('hw/cajon', { destino: { tipo: 'windows', nombre: 'No existe' }, pin: 0 })).ok, false);
 });
+await paso('recibo directo de 58 mm: llega intacto a la impresora', async () => {
+  const f = path.resolve(SALE, 'recibo.bin');
+  ps(`Add-PrinterPort -Name '${f}'; Add-Printer -Name 'POS-58' -DriverName 'Generic / Text Only' -PortName '${f}'`);
+  const imagen = await p.w.evaluate(() => { const c = document.createElement('canvas'); c.width = 464; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 464, 200); x.fillStyle = '#000'; x.fillRect(40, 0, 384, 100); return c.toDataURL('image/png'); });
+  assert.deepEqual(await pide('hw/recibo', { destino: { tipo: 'windows', nombre: 'POS-58' }, imagen, ancho: 58 }), { ok: true });
+  const franja = (n) => Buffer.concat([Buffer.from([0x1d, 0x76, 0x30, 0, 48, 0, n, 0]), Buffer.alloc(48 * n, 255)]);
+  const debe = Buffer.concat([Buffer.from('1b401b7402', 'hex'), franja(64), franja(36), Buffer.from('0a0a0a0a1d564203', 'hex')]);
+  await esperar(() => fs.existsSync(f) && fs.statSync(f).size >= debe.length, 30000);
+  assert.ok(fs.readFileSync(f).equals(debe));
+});
 await paso('el motor de voz y las fotos llegan completos', async () => {
   const r = await p.w.evaluate(async () => { const x = await fetch('/voz/ort-wasm-simd-threaded.asyncify.wasm'); return [x.status, (await x.arrayBuffer()).byteLength]; });
   assert.equal(r[0], 200);

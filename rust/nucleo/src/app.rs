@@ -294,6 +294,7 @@ impl Nuno {
             ("hw", "impresoras") => hw::impresoras(),
             ("hw", "cajon") => hw::cajon(&a[0]),
             ("hw", "prueba") => hw::prueba(&a[0]),
+            ("hw", "recibo") => hw::recibo(&a[0]),
             ("impresora", "lista") => json!(hw::impresoras()["impresoras"].as_array().into_iter().flatten().map(|p| json!({ "nombre": p["nombre"], "visible": p["nombre"], "porDefecto": p["predeterminada"] })).collect::<Vec<_>>()),
             ("voz", "estado") => json!({ "modeloListo": self.voz.listo() }),
             ("excel", "exportarCuadres") => self.excel(&a[0]).unwrap_or_else(error),

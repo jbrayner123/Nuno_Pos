@@ -1160,7 +1160,7 @@ impl Tienda {
     // ---------- Ajustes ----------
     /// Los ajustes que importan dejan rastro; los que el programa cambia solo no
     fn cambiar_ajustes(&mut self, c: Map<String, Value>) -> Hecho {
-        const NOMBRES: [(&str, &str); 14] = [
+        const NOMBRES: [(&str, &str); 15] = [
             ("nombre_negocio", "el nombre del negocio"),
             ("telefono_contacto", "el teléfono"),
             ("nit", "el NIT"),
@@ -1174,6 +1174,7 @@ impl Tienda {
             ("cajon", "el cajón monedero"),
             ("impresora", "la impresora"),
             ("papel_mm", "el ancho del papel"),
+            ("recibo_directo", "cómo se imprime el recibo"),
             ("imprimir_siempre", "si se imprime siempre"),
         ];
         let igual = |k: &str, v: &Value| self.d.conf.get(k).map_or(v.is_null(), |x| x == v || x.as_f64().is_some_and(|n| Some(n) == v.as_f64()));

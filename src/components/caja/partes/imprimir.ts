@@ -1,7 +1,7 @@
 // Arma el recibo con los datos del negocio y lo manda a la impresora elegida en Administración.
 import type { Cliente, Configuracion, Empleado, Venta } from '../../../types';
 import { htmlRecibo } from '../../../utils/recibo';
-import { imprimirHtml } from '../../../services/impresora';
+import { imprimirHtmlRecibo } from '../../../services/impresora';
 
 export const datosRecibo = (cfg: Configuracion, v: Venta, empleados: Empleado[], clientes: Cliente[], recibido?: number) => ({
   negocio: cfg.nombre_negocio || 'NUNO Pet Shop',
@@ -16,4 +16,4 @@ export const datosRecibo = (cfg: Configuracion, v: Venta, empleados: Empleado[],
 });
 
 export const imprimirRecibo = (cfg: Configuracion, v: Venta, empleados: Empleado[], clientes: Cliente[], recibido?: number) =>
-  imprimirHtml(htmlRecibo(v, datosRecibo(cfg, v, empleados, clientes, recibido)), { impresora: cfg.impresora || '', anchoMm: cfg.papel_mm === 58 ? 58 : 80 });
+  imprimirHtmlRecibo(htmlRecibo(v, datosRecibo(cfg, v, empleados, clientes, recibido)), cfg);

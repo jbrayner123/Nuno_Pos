@@ -103,6 +103,17 @@ impl Ticket {
         self.linea(&"-".repeat(columnas))
     }
 
+    /// Una imagen en blanco y negro (GS v 0). `filas`: cada una de `ancho/8` bytes, 1 = punto negro.
+    /// Va en franjas cortas porque las impresoras económicas tienen poca memoria.
+    pub fn imagen(&mut self, ancho_bytes: usize, puntos: &[u8]) -> &mut Self {
+        for f in puntos.chunks(ancho_bytes * 64) {
+            let alto = f.len() / ancho_bytes;
+            self.bytes.extend_from_slice(&[GS, b'v', b'0', 0, ancho_bytes as u8, 0, alto as u8, 0]);
+            self.bytes.extend_from_slice(f);
+        }
+        self
+    }
+
     pub fn cajon(&mut self, pin: u8) -> &mut Self {
         self.bytes.extend_from_slice(&pulso_cajon(pin));
         self
@@ -117,6 +128,34 @@ impl Ticket {
     pub fn bytes(&self) -> Vec<u8> {
         self.bytes.clone()
     }
+}
+
+/// El recibo (PNG a 8 puntos por mm) listo para la térmica. Se quitan los bordes que no pinta
+/// (58 mm → 384 puntos, 80 mm → 576) y lo blanco del final.
+pub fn recibo(png: &[u8], ancho_mm: u32) -> Option<Vec<u8>> {
+    let mut d = png::Decoder::new(std::io::Cursor::new(png));
+    d.set_transformations(png::Transformations::normalize_to_color8());
+    let mut l = d.read_info().ok()?;
+    let mut p = vec![0; l.output_buffer_size().filter(|n| *n < 100_000_000)?];
+    let i = l.next_frame(&mut p).ok()?;
+    let c = i.color_type.samples();
+    let util: usize = if ancho_mm <= 58 { 384 } else { 576 };
+    let sobra = (i.width as usize).checked_sub(util)? / 2;
+    let mut puntos = Vec::with_capacity(util / 8 * i.height as usize);
+    for f in p.chunks_exact(i.line_size) {
+        let negro = |x: usize| {
+            let q = &f[(sobra + x) * c..][..c];
+            let gris = if c >= 3 { (q[0] as u32 * 299 + q[1] as u32 * 587 + q[2] as u32 * 114) / 1000 } else { q[0] as u32 };
+            let a = if c % 2 == 0 { q[c - 1] } else { 255 };
+            a > 127 && gris < 150
+        };
+        puntos.extend((0..util / 8).map(|b| (0..8).fold(0u8, |v, k| v << 1 | negro(b * 8 + k) as u8)));
+    }
+    let fin = puntos.iter().rposition(|b| *b != 0)? / (util / 8) + 1;
+    puntos.truncate(fin * util / 8);
+    let mut t = Ticket::nuevo();
+    t.imagen(util / 8, &puntos).texto("\n\n\n\n").cortar();
+    Some(t.bytes())
 }
 
 /// Cuántas letras caben por línea con la letra normal.
@@ -157,6 +196,27 @@ pub fn hoja_de_prueba(ancho_mm: u32, pie: Option<&str>) -> Vec<u8> {
 mod pruebas {
     use super::*;
 
+    /// 58 mm: solo los 384 puntos que pinta, sin lo blanco del final, en franjas de 64
+    #[test]
+    fn el_recibo_sale_del_ancho_que_pinta_la_impresora() {
+        let (an, al) = (464usize, 100usize);
+        let mut gris = vec![255u8; an * al];
+        for y in 0..70 {
+            gris[y * an + 40] = 0; // primer punto útil
+            gris[y * an + 39] = 0; // borde: no sale
+        }
+        let mut b = Vec::new();
+        let mut e = png::Encoder::new(&mut b, an as u32, al as u32);
+        e.set_color(png::ColorType::Grayscale);
+        e.write_header().unwrap().write_image_data(&gris).unwrap();
+        let r = recibo(&b, 58).unwrap();
+        assert_eq!(r[5..13], [GS, b'v', b'0', 0, 48, 0, 64, 0]);
+        assert_eq!(r[13..16], [0x80, 0, 0]);
+        let segunda = 13 + 48 * 64;
+        assert_eq!(r[segunda..segunda + 8], [GS, b'v', b'0', 0, 48, 0, 6, 0]);
+        assert_eq!(r.len(), segunda + 8 + 48 * 6 + 4 + 4);
+        assert!(recibo(b"nada", 58).is_none());
+    }
     #[test]
     fn pulso_del_cajon_es_el_estandar() {
         assert_eq!(pulso_cajon(0), [0x1B, 0x70, 0x00, 0x19, 0xFA]);

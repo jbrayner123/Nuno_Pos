@@ -365,6 +365,8 @@ export interface Configuracion {
   /** Cajón monedero conectado a la impresora térmica */
   cajon?: CajonConfig;
   papel_mm?: 58 | 80;
+  /** Recibo directo a la impresora térmica (si falta, se decide por el nombre de la impresora) */
+  recibo_directo?: boolean;
   imprimir_siempre?: boolean; // Imprime solo al terminar cada venta
   // Copias de seguridad automáticas
   copias_carpeta?: string;
