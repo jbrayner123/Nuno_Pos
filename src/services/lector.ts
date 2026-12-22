@@ -25,6 +25,10 @@ export interface EstadoLector {
   usb: string;
   secretoDelExe: boolean;
   paginaWeb?: string;
+  /** Celulares con llave propia (entraron una vez con usuario y PIN). */
+  dispositivos?: { id: string; equipo: string; nombre: string; creado: number; visto: number }[];
+  /** Cuándo intentó mandar algo un celular sin llave (app vieja). */
+  sinLlave?: number;
 }
 
 interface ApiLector {
@@ -33,6 +37,7 @@ interface ApiLector {
   qr: (modo: ModoLector, ip?: string) => Promise<{ texto: string; imagen: string }>;
   nuevaVinculacion: () => Promise<EstadoLector>;
   paginaWeb?: (url: string) => Promise<{ ok: boolean; mensaje: string; estado: EstadoLector }>;
+  quitarDispositivo?: (id: string) => Promise<EstadoLector>;
   usb: () => Promise<{ ok: boolean; mensaje: string; sinAdb?: boolean }>;
   buscarAdb: () => Promise<EstadoLector>;
   reintentar: () => Promise<EstadoLector>;
@@ -44,7 +49,7 @@ interface ApiLector {
   onProductos?: (registrar: (lista: ProductoDelCelular[]) => ResultadoProductoCelular[] | undefined) => () => void;
   onFormulario?: (dar: () => FormularioCelular | undefined) => () => void;
   onEntrada?: (registrar: (entrada: EntradaDelCelular) => ResultadoEntradaCelular | undefined) => () => void;
-  onLogin?: (revisar: (datos: { usuario: string; pin: string }) => { ok: boolean; nombre?: string }) => () => void;
+  onLogin?: (revisar: (datos: { usuario: string; pin: string }) => { ok: boolean; nombre?: string; admin?: boolean }) => () => void;
 }
 
 /** Un producto nuevo creado en el celular (ya revisado por electron/lector). */

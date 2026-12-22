@@ -215,14 +215,14 @@
   </section>
 
 
-  <!-- ============ ENTRAR CON USUARIO Y PIN (página web) ============ -->
+  <!-- ============ ENTRAR CON USUARIO Y PIN ============ -->
   <section class="pantalla vender" id="entrar-hoja" aria-label="Entrar a la caja">
     <div class="v-fondo"></div>
     <form class="v-hoja entrar" id="entrar-form" role="dialog" aria-labelledby="entrar-titulo" autocomplete="off">
       <span class="v-asa"></span>
       <span class="n-aviso"><i data-ico="check"></i> <span id="entrar-estado">Conectado</span></span>
       <h2 class="t" id="entrar-titulo">Entra con tu usuario y PIN</h2>
-      <p class="n-lead">Por seguridad, cada vez que este celular se conecta con la caja hay que entrar otra vez.</p>
+      <p class="n-lead" id="entrar-porque">Por seguridad, cada vez que este celular se conecta con la caja hay que entrar otra vez.</p>
       <label class="e-lbl" for="entrar-usuario">Usuario</label>
       <input class="e-campo" id="entrar-usuario" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ej: katheadmin" maxlength="60">
       <label class="e-lbl" for="entrar-pin">PIN</label>

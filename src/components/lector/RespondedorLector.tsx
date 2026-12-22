@@ -4,7 +4,7 @@
 //   - "estas son las ventas que hice sin luz" (entran a Ventas y descuentan unidades)
 //   - "creé este producto nuevo" (entra al inventario marcado "Del celular · por revisar")
 //   - "llegó esta mercancía" (apartado Rellenar inventario: suma unidades; nunca dos veces el mismo pedido)
-//   - "soy fulana y este es mi PIN" (la página web del lector entra así cada vez que se conecta)
+//   - "soy fulana y este es mi PIN" (la app entra así una vez; la página web, cada vez que se conecta)
 import { useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -89,7 +89,7 @@ export const RespondedorLector = () => {
       api.onProductos?.(registrarProductos),
       api.onLogin?.(({ usuario, pin }) => {
         const quien = empleadoQueEntra(ultimos.current.empleados, usuario, pin);
-        return quien ? { ok: true, nombre: quien.nombre_completo } : { ok: false };
+        return quien ? { ok: true, nombre: quien.nombre_completo, admin: quien.rol === 'administrador' } : { ok: false };
       }),
       api.onEntrada?.((entrada) => {
         const r = ultimos.current.registrarEntradaCelular(entrada);

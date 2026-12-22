@@ -8,7 +8,10 @@ const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 const { WebSocketServer, WebSocket } = require('ws');
-const { crearLector, limpiarCodigo, ipPrincipal } = require('./lector.cjs');
+const lectorReal = require('./lector.cjs');
+const { limpiarCodigo, ipPrincipal } = lectorReal;
+// En las pruebas siempre hay una persona que puede entrar: "prueba" con PIN 1234
+const crearLector = (o) => lectorReal.crearLector({ validarUsuario: ({ usuario, pin }) => ({ ok: usuario === 'prueba' && pin === '1234', nombre: 'Prueba', admin: true }), ...o });
 
 const web = path.join(__dirname, 'web');
 // Junta los mensajes que la caja manda en trozos (como hace el celular)
@@ -37,6 +40,12 @@ const esperar = (cond, ms = 4000) =>
       }
     }, 20);
   });
+
+// Nadie puede hablar con la caja sin identificarse: se entra y se espera la respuesta
+const entrar = async (ws, r) => {
+  ws.send(JSON.stringify({ type: 'LOGIN', usuario: 'prueba', pin: '1234' }));
+  await esperar(() => r.some((x) => x.type === 'LOGIN_OK'));
+};
 
 test('limpiarCodigo quita saltos de línea y controles', () => {
   assert.strictEqual(limpiarCodigo('  7702\r\n001\t '), '7702001');
@@ -67,6 +76,7 @@ test('Wi-Fi local: el código llega a la caja y el celular recibe confirmación'
   const respuestas = [];
   ws.on('message', (m) => respuestas.push(JSON.parse(m.toString())));
   await new Promise((ok) => ws.on('open', ok));
+  await entrar(ws, respuestas);
   ws.send(JSON.stringify({ type: 'SCAN', code: '7702001\n', format: 'EAN_13' }));
   await esperar(() => lecturas.length === 1 && respuestas.some((r) => r.type === 'SCAN_ACK'));
   assert.deepStrictEqual(lecturas[0], { codigo: '7702001', formato: 'EAN_13', origen: 'usb' }); // 127.0.0.1 = cable
@@ -119,6 +129,8 @@ test('Internet: el relay entrega el código y el PC responde al celular', async 
   assert.match(qr.imagen, /^data:image\/png;base64,/);
 
   pc.send(JSON.stringify({ event: 'join', from: 'tel-1' }));
+  pc.send(JSON.stringify({ event: 'msg', from: 'tel-1', data: { type: 'LOGIN', usuario: 'prueba', pin: '1234' } }));
+  await esperar(() => alCelular.some((e) => (e.data || e).type === 'LOGIN_OK'));
   pc.send(JSON.stringify({ event: 'msg', from: 'tel-1', data: { type: 'SCAN', code: '12345', format: 'CODE_128' } }));
   await esperar(() => lecturas.length === 1 && alCelular.some((e) => e.data && e.data.type === 'SCAN_ACK'));
   assert.deepStrictEqual(lecturas[0], { codigo: '12345', formato: 'CODE_128', origen: 'internet' });
@@ -160,6 +172,7 @@ test('la caja le dice al celular el nombre y el precio (o que no existe)', async
   const r = [];
   ws.on('message', (m) => r.push(JSON.parse(m.toString())));
   await new Promise((ok) => ws.on('open', ok));
+  await entrar(ws, r);
 
   ws.send(JSON.stringify({ type: 'SCAN', code: '7701', format: 'EAN_13', id: 'a1' }));
   ws.send(JSON.stringify({ type: 'SCAN', code: '999', format: 'EAN_13', id: 'a2' }));
@@ -201,6 +214,7 @@ test('lista de precios para el celular: llega por partes y no se repite si no ca
     juntar(m);
   });
   await new Promise((ok) => ws.on('open', ok));
+  await entrar(ws, r);
 
   ws.send(JSON.stringify({ type: 'CATALOG_REQUEST', version: '' }));
   await esperar(() => r.filter((x) => x.type === 'CATALOG').length === 3);
@@ -246,6 +260,7 @@ test('ventas hechas sin luz: se limpian, la caja contesta por cada una y sin caj
   const r = [];
   ws.on('message', (m) => r.push(JSON.parse(m.toString())));
   await new Promise((ok) => ws.on('open', ok));
+  await entrar(ws, r);
 
   ws.send(JSON.stringify({
     type: 'VENTAS',
@@ -290,6 +305,7 @@ test('productos nuevos desde el celular: se limpian, la caja contesta por cada u
   const r = [];
   ws.on('message', (m) => r.push(JSON.parse(m.toString())));
   await new Promise((ok) => ws.on('open', ok));
+  await entrar(ws, r);
 
   ws.send(JSON.stringify({ type: 'FORM_REQUEST' }));
   await esperar(() => r.some((x) => x.type === 'FORM_DATA'));
@@ -363,6 +379,8 @@ test('por Internet (relay que bota lo de más de 8 KB): el producto con foto lle
   // Llegan en desorden y con uno repetido: igual se juntan bien
   const orden = partes.map((d, i) => ({ type: 'TROZO', id: 't1', i, n: partes.length, d })).reverse();
   orden.push(orden[0]);
+  pc.send(JSON.stringify({ event: 'msg', from: 'tel-1', data: { type: 'LOGIN', usuario: 'prueba', pin: '1234' } }));
+  await esperar(() => alCelular.some((e) => (e.data || e).type === 'LOGIN_OK'));
   for (const data of orden) {
     const envuelto = JSON.stringify({ event: 'msg', from: 'tel-1', data });
     assert.ok(envuelto.length <= MAX);
@@ -405,6 +423,7 @@ test('rellenar inventario: la entrada se limpia (códigos repetidos se juntan) y
   const r = [];
   ws.on('message', juntador(r));
   await new Promise((ok) => ws.on('open', ok));
+  await entrar(ws, r);
   ws.send(JSON.stringify({
     type: 'ENTRADA',
     entrada: {
@@ -484,11 +503,20 @@ test('página web: no hace nada hasta entrar con usuario y PIN; cada conexión p
   await esperar(() => r.some((x) => x.type === 'AUTH_REQUIRED' && x.id === 's4'));
   assert.strictEqual(lecturas.length, 1);
   ws.close();
-  // La app del celular (sin la marca web) sigue funcionando como siempre
+  // Quitar la marca "web" no sirve para saltarse el PIN (así se podía antes)
   ({ ws, r } = await conectar());
-  ws.send(JSON.stringify({ type: 'SCAN', code: '7702', id: 'a1' }));
-  await esperar(() => r.some((x) => x.type === 'SCAN_ACK' && x.id === 'a1'));
-  assert.strictEqual(lecturas.length, 2);
+  for (const m of [
+    { type: 'SCAN', code: '7702', id: 'a1' },
+    { type: 'VENTAS', id: 'a2', ventas: [{ id: 'v', code: '7702', cantidad: 1, precio: 1 }] },
+    { type: 'ENTRADA', id: 'a3', entrada: { id: 'e', items: [{ code: '7702', cantidad: 500 }] } },
+    { type: 'CATALOG_REQUEST', id: 'a4' },
+    { type: 'LOOKUP', code: '7702', id: 'a5' },
+    { type: 'TROZO', id: 'a6', i: 0, n: 1, d: JSON.stringify({ type: 'SCAN', code: '7702', id: 'a7' }) },
+  ]) ws.send(JSON.stringify(m));
+  await esperar(() => r.filter((x) => x.type === 'AUTH_REQUIRED').length === 6);
+  assert.deepStrictEqual(r.filter((x) => !['AUTH_REQUIRED', 'CONFIG_SYNC'].includes(x.type)), []);
+  assert.strictEqual(lecturas.length, 1);
+  assert.ok(lector.estado().sinLlave > 0); // la caja avisa que hay una app vieja
   ws.close();
   await lector.apagar();
 });
@@ -553,4 +581,76 @@ test('iPhone por Internet: QR a la página web publicada y usuario y PIN por el 
   await lector.apagar();
   wssRelay.close();
   relay.close();
+});
+
+test('la app entra una vez con PIN, recibe su llave, y la caja se la puede quitar', async () => {
+  const carpeta = carpetaTemp();
+  const lecturas = [];
+  const lector = crearLector({
+    carpeta, carpetaWeb: web, puerto: 18474, relayUrl: '',
+    alLeer: (l) => lecturas.push(l),
+    buscarProducto: () => ({ nombre: 'Dog Chow', precio: 32000, costo: 25000 }),
+    validarUsuario: ({ usuario, pin }) => (pin === '1234' ? { ok: true, nombre: usuario, admin: usuario === 'jefa' } : { ok: false }),
+  });
+  await lector.encender();
+  const conectar = async () => {
+    const ws = new WebSocket('wss://127.0.0.1:18474/ws', { rejectUnauthorized: false });
+    const r = [];
+    ws.on('message', juntador(r));
+    await new Promise((ok) => ws.on('open', ok));
+    return { ws, r };
+  };
+  let { ws, r } = await conectar();
+  ws.send(JSON.stringify({ type: 'LOGIN', usuario: 'cajera', pin: '1234', id: 'l', recordar: true, equipo: 'SM-A15' }));
+  await esperar(() => r.some((x) => x.type === 'LOGIN_OK'));
+  const { llave } = r.find((x) => x.type === 'LOGIN_OK');
+  assert.match(llave, /^[a-f0-9]{64}$/);
+  // En el computador no queda la llave, solo su huella; y a la pantalla no le llega ninguna de las dos
+  assert.ok(!fs.readFileSync(path.join(carpeta, 'lector.json'), 'utf8').includes(llave));
+  assert.deepStrictEqual(Object.keys(lector.estado().dispositivos[0]).sort(), ['creado', 'equipo', 'id', 'nombre', 'visto']);
+  // Una cajera no recibe lo que costó el producto
+  ws.send(JSON.stringify({ type: 'LOOKUP', code: '1', id: 'c1' }));
+  await esperar(() => r.some((x) => x.id === 'c1'));
+  assert.deepStrictEqual(r.find((x) => x.id === 'c1').producto, { nombre: 'Dog Chow', precio: 32000 });
+  ws.close();
+
+  // Otra conexión: con la llave basta
+  ({ ws, r } = await conectar());
+  ws.send(JSON.stringify({ type: 'LLAVE', llave }));
+  await esperar(() => r.some((x) => x.type === 'LOGIN_OK' && x.conLlave));
+  ws.send(JSON.stringify({ type: 'SCAN', code: '9', id: 's' }));
+  await esperar(() => lecturas.length === 1);
+  // La quitan en la caja: deja de servir de una vez, y la llave ya no entra
+  lector.quitarDispositivo(lector.estado().dispositivos[0].id);
+  ws.send(JSON.stringify({ type: 'SCAN', code: '9', id: 's2' }));
+  await esperar(() => r.some((x) => x.type === 'AUTH_REQUIRED' && x.id === 's2'));
+  ws.send(JSON.stringify({ type: 'LLAVE', llave }));
+  await esperar(() => r.some((x) => x.llaveQuitada));
+  assert.strictEqual(lecturas.length, 1);
+
+  // La administradora sí ve el costo. La página web nunca recibe llave
+  ws.send(JSON.stringify({ type: 'LOGIN', usuario: 'jefa', pin: '1234', id: 'j', recordar: true, web: true }));
+  await esperar(() => r.some((x) => x.id === 'j'));
+  assert.deepStrictEqual(r.find((x) => x.id === 'j'), { type: 'LOGIN_OK', id: 'j', nombre: 'jefa' });
+  ws.send(JSON.stringify({ type: 'LOOKUP', code: '1', id: 'c2' }));
+  await esperar(() => r.some((x) => x.id === 'c2'));
+  assert.strictEqual(r.find((x) => x.id === 'c2').producto.costo, 25000);
+  ws.close();
+  await lector.apagar();
+});
+
+test('probar muchos PIN: se bloquea aunque lleguen todos a la vez', async () => {
+  let revisados = 0;
+  const lector = crearLector({ carpeta: carpetaTemp(), carpetaWeb: web, puerto: 18475, relayUrl: '', validarUsuario: () => { revisados++; return { ok: false }; } });
+  await lector.encender();
+  const ws = new WebSocket('wss://127.0.0.1:18475/ws', { rejectUnauthorized: false });
+  const r = [];
+  ws.on('message', juntador(r));
+  await new Promise((ok) => ws.on('open', ok));
+  for (let i = 0; i < 40; i++) ws.send(JSON.stringify({ type: 'LOGIN', usuario: 'katheadmin', pin: String(1000 + i), id: 'p' + i }));
+  await esperar(() => r.filter((x) => x.type === 'LOGIN_FAIL').length === 40);
+  assert.strictEqual(revisados, 8);
+  assert.match(r.find((x) => x.id === 'p39').motivo, /Demasiados intentos/);
+  ws.close();
+  await lector.apagar();
 });

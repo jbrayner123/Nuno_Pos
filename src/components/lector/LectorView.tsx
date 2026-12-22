@@ -45,7 +45,8 @@ const pasos: Record<ModoLector, string[]> = {
   internet: [
     'El celular puede estar con datos móviles o en cualquier Wi-Fi.',
     'En la app NUNO Lector toca el engranaje ⚙ y luego "Vincular con la caja".',
-    'Apunta la cámara a este QR. Solo se hace una vez: no cambia al reiniciar el computador.',
+    'Apunta la cámara a este QR.',
+    'La primera vez pide tu usuario y PIN de la caja. Después ese celular entra solo.',
   ],
   iphone: [
     'Sirve para iPhone o cualquier celular sin la app. Puede estar con datos o en cualquier Wi-Fi.',
@@ -57,6 +58,7 @@ const pasos: Record<ModoLector, string[]> = {
     'El celular y este computador deben estar en el mismo Wi-Fi.',
     'En la app NUNO Lector toca el engranaje ⚙ y luego "Vincular con la caja".',
     'Apunta la cámara a este QR. Si Windows pregunta por el firewall, toca "Permitir".',
+    'La primera vez pide tu usuario y PIN de la caja. Después ese celular entra solo.',
   ],
   usb: [
     'Conecta el celular al computador con el cable.',
@@ -118,7 +120,7 @@ export const LectorView: React.FC = () => {
 
   const nuevoQr = async () => {
     const si = await confirmar(
-      'Los celulares que ya están vinculados por Internet dejarán de mandar códigos y habrá que vincularlos otra vez con el QR nuevo. Úsalo solo si alguien de fuera tiene la foto del QR.',
+      'Todos los celulares quedan desvinculados: habrá que escanear el QR nuevo y entrar con usuario y PIN en cada uno. Si solo quieres quitar un celular, usa la lista "Celulares con permiso".',
       { titulo: '¿Hacer un QR nuevo?', aceptar: 'Sí, hacer uno nuevo', peligro: true }
     );
     if (si) {
@@ -139,6 +141,15 @@ export const LectorView: React.FC = () => {
     } finally {
       setOcupado(false);
     }
+  };
+
+  const quitarCelular = async (d: { id: string; equipo: string; nombre: string }) => {
+    const si = await confirmar(`${d.equipo} (${d.nombre}) dejará de mandar códigos. Para volver a usarlo habrá que entrar otra vez con usuario y PIN.`, {
+      titulo: '¿Quitar este celular?',
+      aceptar: 'Sí, quitarlo',
+      peligro: true,
+    });
+    if (si && api.quitarDispositivo) await hacer(() => api.quitarDispositivo!(d.id));
   };
 
   const conectarUsb = async () => {
@@ -331,7 +342,7 @@ export const LectorView: React.FC = () => {
           {(modo === 'internet' || modo === 'iphone') && (
             <div className="flex flex-col gap-2">
               <p className="text-xs text-gray-500 leading-relaxed">
-                Este QR es como una llave: quien lo tenga puede mandar códigos a esta caja. No lo compartas ni le tomes foto para mandarla por chat.
+                Con este QR se llega a la caja, pero para entrar hace falta un usuario y su PIN. Aun así, no lo mandes por chat.
               </p>
               <button type="button" className="self-start text-xs text-gray-500 hover:text-[#d9534f] underline cursor-pointer" onClick={() => void nuevoQr()}>
                 Hacer un QR nuevo (desvincula los celulares)
@@ -379,6 +390,37 @@ export const LectorView: React.FC = () => {
                 (con "Desinstalar_Inicio_Automatico.bat") para que no se abran los dos.
               </Aviso>
             )}
+          </section>
+
+          {/* Celulares con permiso */}
+          <section className={`${tarjeta} p-5 flex flex-col gap-3`} data-celulares-permiso>
+            <TituloTarjeta icono="verified_user" texto="Celulares con permiso" tinte="bg-[#a6dcd4]/50 text-[#00433d]" />
+            {!!estado?.sinLlave && (
+              <Aviso tipo="cruce" icono="system_update">
+                Un celular quiso mandar algo sin permiso. Si es de la tienda, instálale la app nueva (2.5.0) y entra con tu usuario y PIN.
+              </Aviso>
+            )}
+            {!estado?.dispositivos?.length ? (
+              <p className="text-sm text-gray-500">Ninguno todavía. Aparecen aquí cuando alguien entra en la app con su usuario y PIN.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-[#e8e9ef]">
+                {estado.dispositivos.map((d) => (
+                  <li key={d.id} className="flex items-center gap-3 py-2">
+                    <span className="material-symbols-outlined text-lg text-[#2f7d7d]">smartphone</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-[#1c1c1e] truncate">{d.equipo}</p>
+                      <p className="text-xs text-gray-500 truncate">
+                        {d.nombre} · se usó el {new Date(d.visto).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}
+                      </p>
+                    </div>
+                    <button type="button" className={botonChico} disabled={ocupado} onClick={() => void quitarCelular(d)}>
+                      Quitar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-gray-500 leading-relaxed">Si se pierde un celular o alguien deja de trabajar aquí, quítalo de esta lista. La página web (iPhone) no sale: pide el PIN cada vez.</p>
           </section>
 
           {/* Últimos códigos */}

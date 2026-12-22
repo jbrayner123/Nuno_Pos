@@ -93,6 +93,10 @@ function createWindow() {
   });
 }
 
+ipcMain.on('app:version', (e) => {
+  e.returnValue = app.getVersion();
+});
+
 ipcMain.on('window-minimize', () => {
   if (mainWindow) {
     mainWindow.minimize();

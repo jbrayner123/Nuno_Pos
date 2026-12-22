@@ -6,7 +6,8 @@
  * con el nombre y el precio del producto, o dice que no existe.
  *
  * Mensajes:
- *   celular → caja: PING, SCAN {code, format, id}, LOOKUP {code, id}, SET_SUFFIX,
+ *   celular → caja: LOGIN {usuario, pin, recordar?} (la app recibe su llave en LOGIN_OK), LLAVE {llave},
+ *                   PING, SCAN {code, format, id}, LOOKUP {code, id}, SET_SUFFIX,
  *                   VENTAS {ventas: [{id, code, nombre, cantidad, precio, metodo, ts}]},
  *                   FORM_REQUEST, PRODUCTOS_NUEVOS {productos: [{id, code, nombre, categoria, unidad, costo, precio, unidades, minimo, proveedor, notas, foto?}]}
  *   caja → celular: PONG, SCAN_ACK {code, id, producto?}, LOOKUP_RESULT {code, id, producto?},
@@ -431,11 +432,9 @@ class ScannerEngine {
   }
 
   send(payload) {
-    if (ES_WEB) {
-      // La página web solo habla con la caja después de entrar con usuario y PIN
-      if (!this.autorizado && payload.type !== 'LOGIN' && payload.type !== 'PING') return false;
-      payload = { ...payload, web: true };
-    }
+    // Solo se habla con la caja después de identificarse (la app con su llave, la página web con PIN)
+    if (!this.autorizado && !['LOGIN', 'LLAVE', 'PING'].includes(payload.type)) return false;
+    if (ES_WEB) payload = { ...payload, web: true };
     if (this.ws && this.ws.readyState === WebSocket.OPEN && this.pcOnline !== false) {
       try {
         // Lo grande (p. ej. un producto con foto) va en partes: el relay de Internet bota lo de más de 8 KB
@@ -490,8 +489,7 @@ class ScannerEngine {
         this.vistoConectado = Date.now();
         this.startPing();
         this.autorizado = false;
-        if (ES_WEB) return pedirEntrada(); // cada conexión: usuario y PIN otra vez
-        this.sincronizar();
+        this.identificarse();
       };
 
       socket.onmessage = (event) => {
@@ -512,7 +510,8 @@ class ScannerEngine {
           this.vistoConectado = Date.now();
           if (this.pcOnline === false) {
             this.pcOnline = true;
-            this.sincronizar();
+            if (this.autorizado) this.sincronizar();
+            else this.identificarse();
           }
           updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
         } else if (data.type === 'PC_STATUS') {
@@ -520,10 +519,12 @@ class ScannerEngine {
           if (this.pcOnline) {
             this.vistoConectado = Date.now();
             updateStatusBadge('connected', `Conectado por ${this.connectionLabel()}`);
-            if (ES_WEB && !this.autorizado) pedirEntrada();
-            else this.sincronizar();
+            if (this.autorizado) this.sincronizar();
+            else this.identificarse();
           } else {
             this.vistoConectado = 0;
+            this.autorizado = false;
+            soltarEntrada();
             sinCaja('apagada');
           }
         } else if (data.type === 'CATALOG') {
@@ -540,13 +541,15 @@ class ScannerEngine {
           recibirProductosAck(data);
         } else if (data.type === 'LOGIN_OK') {
           this.autorizado = true;
-          entradaLista(data.nombre);
+          if (data.llave && !ES_WEB) guardarLlave(data.llave);
+          entradaLista(data.nombre, data.conLlave);
           this.sincronizar();
         } else if (data.type === 'LOGIN_FAIL') {
           entradaFallo(data.motivo);
         } else if (data.type === 'AUTH_REQUIRED') {
           this.autorizado = false;
-          if (ES_WEB) pedirEntrada();
+          if (data.llaveQuitada) borrarLlave();
+          this.identificarse();
         } else if (data.type === 'SCAN_ACK') {
           recibirConfirmacion(data);
         } else if (data.type === 'LOOKUP_RESULT') {
@@ -561,6 +564,7 @@ class ScannerEngine {
       socket.onclose = () => {
         if (this.ws !== socket) return;
         this.autorizado = false;
+        soltarEntrada();
         this.stopPing();
         this.failCount = (this.failCount || 0) + 1;
         const enlaceViejo = this.wsUrl && this.wsUrl.includes('trycloudflare.com');
@@ -583,9 +587,16 @@ class ScannerEngine {
     }
   }
 
+  // La app muestra su llave; si no tiene (o es la página web) pide usuario y PIN
+  identificarse() {
+    const llave = ES_WEB ? '' : leerLlave();
+    if (llave) this.send({ type: 'LLAVE', llave });
+    else pedirEntrada();
+  }
+
   // Pone al día con la caja: lo que estaba en espera, la lista de precios y las ventas sin luz
   sincronizar() {
-    if (ES_WEB && !this.autorizado) return;
+    if (!this.autorizado) return;
     this.flushPendingQueue();
     pedirLista();
     pasarVentas();
@@ -2757,10 +2768,19 @@ ponerApartado(apartado, true);
 
 
 // =============================================================
-// ENTRAR CON USUARIO Y PIN (solo la página web)
+// ENTRAR CON USUARIO Y PIN
+// La página web lo pide en cada conexión; la app solo la primera vez
+// (la caja le da una llave propia, que se puede quitar desde el computador).
 // =============================================================
+const leerLlave = () => localStorage.getItem('nuno_llave_caja') || '';
+const guardarLlave = (llave) => localStorage.setItem('nuno_llave_caja', llave);
+const borrarLlave = () => localStorage.removeItem('nuno_llave_caja');
+const nombreEquipo = () => {
+  const m = /Android [^;)]*; ([^;)]+)/.exec(navigator.userAgent || '');
+  return m ? m[1].replace(/ Build.*$/, '').trim().slice(0, 40) : 'Celular';
+};
+
 function pedirEntrada() {
-  if (!ES_WEB) return;
   const hoja = $('entrar-hoja');
   if (!hoja) return;
   $('entrar-error').textContent = '';
@@ -2771,10 +2791,15 @@ function pedirEntrada() {
   setTimeout(() => ($('entrar-usuario').value ? $('entrar-pin') : $('entrar-usuario')).focus(), 250);
 }
 
-function entradaLista(nombre) {
+// Si la caja se apaga, la app se puede seguir usando con lo guardado: no se deja la hoja atravesada
+function soltarEntrada() {
+  if (!ES_WEB && pila.includes('entrar-hoja')) cerrar('entrar-hoja');
+}
+
+function entradaLista(nombre, callada) {
   $('entrar-pin').value = '';
   if (pila.includes('entrar-hoja')) cerrar('entrar-hoja');
-  mostrarToast(nombre ? `Hola, ${nombre}. Ya estás conectado.` : 'Ya estás conectado.');
+  if (!callada) mostrarToast(nombre ? `Hola, ${nombre}. Ya estás conectado.` : 'Ya estás conectado.');
 }
 
 function entradaFallo(motivo) {
@@ -2785,6 +2810,7 @@ function entradaFallo(motivo) {
 }
 
 if ($('entrar-form')) {
+  if (!ES_WEB) $('entrar-porque').textContent = 'Solo se pide esta vez: la caja le da permiso a este celular y después entra solo.';
   // Solo el usuario se recuerda (nunca el PIN)
   $('entrar-usuario').value = localStorage.getItem('nuno_web_usuario') || '';
   $('entrar-pin').addEventListener('input', (e) => {
@@ -2801,7 +2827,7 @@ if ($('entrar-form')) {
     }
     localStorage.setItem('nuno_web_usuario', usuario);
     $('entrar-error').textContent = '';
-    if (!scannerEngine.send({ type: 'LOGIN', usuario, pin, id: nuevoId() })) {
+    if (!scannerEngine.send({ type: 'LOGIN', usuario, pin, id: nuevoId(), ...(ES_WEB ? {} : { recordar: true, equipo: nombreEquipo() }) })) {
       $('entrar-error').textContent = 'No hay conexión con la caja. Intenta otra vez en un momento.';
       return;
     }

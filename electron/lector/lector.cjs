@@ -107,6 +107,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     adb: leerConfig().adb || '',
     usb: '',
     paginaWeb: '',
+    sinLlave: 0, // última vez que un celular sin llave (app vieja) quiso mandar algo
   };
   const avisar = () => {
     try {
@@ -115,7 +116,10 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
       /* ventana cerrada */
     }
   };
-  const ver = () => ({ ...estado, celulares: { ...estado.celulares }, ultimos: [...estado.ultimos], secretoDelExe: !!leerConfig().secretoDelExe, paginaWeb: paginaWeb() });
+  const ver = () => ({
+    ...estado, celulares: { ...estado.celulares }, ultimos: [...estado.ultimos], secretoDelExe: !!leerConfig().secretoDelExe, paginaWeb: paginaWeb(),
+    dispositivos: dispositivos().map(({ id, equipo, nombre, creado, visto }) => ({ id, equipo, nombre, creado, visto })),
+  });
 
   // Pregunta a la caja qué producto es. Devuelve {nombre, precio}, null (no existe)
   // o undefined (no se sabe: la ventana no contestó a tiempo).
@@ -435,23 +439,54 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     }
   };
 
-  // ---------------- Página web (iPhone): usuario y PIN en cada conexión ----------------
-  // La app del celular (APK) se vincula con el QR. La página web, en cambio, tiene que
-  // entrar con usuario y PIN cada vez que se conecta: hasta entonces la caja no le hace caso.
+  // ---------------- Quién puede hablar con la caja ----------------
+  // Nadie puede mandar ni leer nada hasta identificarse, venga por Wi-Fi, cable o Internet:
+  //   - La app (APK) entra UNA vez con usuario y PIN y la caja le da su propia llave (LOGIN con
+  //     "recordar"). Después se presenta con ella (LLAVE). Cada llave se puede quitar en la caja.
+  //   - La página web (iPhone) no guarda llave: usuario y PIN cada vez que se conecta.
+  // No se le cree a lo que diga el celular de sí mismo: sin llave ni PIN no hay nada que hacer.
   const SESION_WEB_MS = 10 * 60 * 60 * 1000;
-  const conexionesWeb = new Map(); // clave de la conexión -> { nombre, vence } | { pendiente: true }
-  const intentosLogin = []; // horas de los intentos fallidos (todas las conexiones)
-  const olvidarConexion = (clave) => conexionesWeb.delete(clave);
-  const entrar = async (data, clave, responder) => {
+  const MAX_DISPOSITIVOS = 30;
+  const conexiones = new Map(); // clave de la conexión -> { nombre, admin, dispositivo?, vence? }
+  const olvidarConexion = (clave) => conexiones.delete(clave);
+  const huella = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+  const dispositivos = () => {
+    const d = leerConfig().dispositivos;
+    return Array.isArray(d) ? d : [];
+  };
+  const quitarDispositivo = (id) => {
+    guardarConfig({ dispositivos: dispositivos().filter((d) => d.id !== id) });
+    for (const [clave, c] of conexiones) if (c.dispositivo === id) conexiones.delete(clave);
+    avisar();
+    return ver();
+  };
+
+  // Un PIN tiene solo 4 números: hay que frenar a quien los pruebe todos. Se cuentan los fallos
+  // de las últimas 24 horas y la espera crece. El Wi-Fi e Internet se cuentan aparte, para que
+  // alguien de afuera no pueda dejar bloqueada a la tienda. Quien ya tiene llave no usa PIN.
+  const fallos = { internet: [], local: [] };
+  const esperaPin = (cuenta, ahora) => {
+    while (cuenta.length && ahora - cuenta[0].hora > 24 * 3600000) cuenta.shift();
+    const n = cuenta.length;
+    if (n < 8) return 0;
+    const pausa = n < 12 ? 5 * 60000 : n < 16 ? 30 * 60000 : 2 * 3600000;
+    return Math.max(0, cuenta[n - 1].hora + pausa - ahora);
+  };
+  const entrar = async (data, origen, clave, responder) => {
     const id = typeof data.id === 'string' ? data.id.slice(0, 40) : undefined;
     const ahora = Date.now();
-    while (intentosLogin.length && ahora - intentosLogin[0] > 5 * 60000) intentosLogin.shift();
-    if (intentosLogin.length >= 8) {
-      responder({ type: 'LOGIN_FAIL', id, motivo: 'Demasiados intentos. Espera unos minutos.' });
+    const cuenta = origen === 'internet' ? fallos.internet : fallos.local;
+    const falta = esperaPin(cuenta, ahora);
+    if (falta > 0) {
+      const min = Math.ceil(falta / 60000);
+      responder({ type: 'LOGIN_FAIL', id, motivo: `Demasiados intentos. Espera ${min >= 60 ? `${Math.ceil(min / 60)} h` : `${min} min`}.` });
       return;
     }
     const usuario = texto(data.usuario, 60);
     const pin = typeof data.pin === 'string' ? data.pin.slice(0, 8) : '';
+    // El intento se cuenta antes de preguntar: así no sirve mandar muchos a la vez
+    const intento = { hora: ahora, clave };
+    cuenta.push(intento);
     let quien;
     try {
       if (!usuario || !/^\d{4}$/.test(pin)) quien = { ok: false };
@@ -459,42 +494,91 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     } catch {
       quien = undefined;
     }
-    if (quien && quien.ok) {
-      conexionesWeb.set(clave, { nombre: texto(quien.nombre, 60), vence: ahora + SESION_WEB_MS });
-      responder({ type: 'LOGIN_OK', id, nombre: texto(quien.nombre, 60) });
-    } else {
-      intentosLogin.push(ahora);
-      conexionesWeb.set(clave, { pendiente: true });
+    const quitarIntentos = (cual) => {
+      for (let k = cuenta.length - 1; k >= 0; k--) if (cual(cuenta[k])) cuenta.splice(k, 1);
+    };
+    if (!quien || !quien.ok) {
+      conexiones.delete(clave);
+      if (quien === undefined) quitarIntentos((x) => x === intento); // la caja no contestó: no es un PIN malo
       responder({ type: 'LOGIN_FAIL', id, motivo: quien === undefined ? 'La caja no contestó. Revisa que esté abierta.' : 'Usuario o PIN incorrecto.' });
+      return;
     }
+    quitarIntentos((x) => x.clave === clave);
+    const nombre = texto(quien.nombre, 60);
+    const admin = quien.admin === true;
+    let llave;
+    let dispositivo;
+    if (data.recordar === true && data.web !== true) {
+      llave = crypto.randomBytes(32).toString('hex');
+      dispositivo = crypto.randomBytes(8).toString('hex');
+      const nuevo = { id: dispositivo, equipo: texto(data.equipo, 40) || 'Celular', nombre, admin, huella: huella(llave), creado: ahora, visto: ahora };
+      guardarConfig({ dispositivos: [nuevo, ...dispositivos()].slice(0, MAX_DISPOSITIVOS) });
+    }
+    conexiones.set(clave, { nombre, admin, ...(dispositivo ? { dispositivo } : { vence: ahora + SESION_WEB_MS }) });
+    estado.sinLlave = 0;
+    responder({ type: 'LOGIN_OK', id, nombre, ...(llave ? { llave } : {}) });
+    avisar();
   };
-  /** true si la conexión es de la página web y todavía no entró (o se le venció). */
-  const faltaEntrar = (data, clave) => {
-    const c = conexionesWeb.get(clave);
-    const esWeb = data.web === true || !!c;
-    if (!esWeb) return false;
-    if (c && !c.pendiente && c.vence > Date.now()) return false;
-    if (c && !c.pendiente) conexionesWeb.set(clave, { pendiente: true });
-    if (!c) conexionesWeb.set(clave, { pendiente: true });
-    return true;
+  // La app se presenta con la llave que le dio la caja
+  const entrarConLlave = (data, clave, responder) => {
+    const h = typeof data.llave === 'string' && /^[a-f0-9]{64}$/.test(data.llave) ? huella(data.llave) : '';
+    const lista = dispositivos();
+    const d = h && lista.find((x) => x.huella === h);
+    if (!d) {
+      conexiones.delete(clave);
+      responder({ type: 'AUTH_REQUIRED', llaveQuitada: true });
+      return;
+    }
+    conexiones.set(clave, { nombre: d.nombre, admin: d.admin === true, dispositivo: d.id });
+    if (Date.now() - (d.visto || 0) > 60000) {
+      guardarConfig({ dispositivos: lista.map((x) => (x.id === d.id ? { ...x, visto: Date.now() } : x)) });
+      avisar();
+    }
+    responder({ type: 'LOGIN_OK', nombre: d.nombre, conLlave: true });
+  };
+  const identificada = (clave) => {
+    const c = conexiones.get(clave);
+    if (!c) return null;
+    if (c.vence && c.vence <= Date.now()) {
+      conexiones.delete(clave);
+      return null;
+    }
+    return c;
   };
 
   const recibir = (data, origen, responderDirecto, clave = origen) => {
     if (!data || typeof data !== 'object') return;
     const responder = enTrozos(responderDirecto);
+    if (data.type === 'LOGIN') {
+      void entrar(data, origen, clave, responder);
+      return;
+    }
+    if (data.type === 'LLAVE') {
+      entrarConLlave(data, clave, responder);
+      return;
+    }
+    const quien = identificada(clave);
+    if (data.type !== 'PING' && !quien) {
+      responder({ type: 'AUTH_REQUIRED', id: typeof data.id === 'string' ? data.id.slice(0, 40) : undefined });
+      // Una app vieja no sabe pedir el PIN: la caja avisa que hay que actualizarla
+      if (data.web !== true && ['SCAN', 'VENTAS', 'CATALOG_REQUEST', 'TROZO'].includes(data.type)) {
+        const antes = estado.sinLlave || 0;
+        estado.sinLlave = Date.now();
+        if (estado.sinLlave - antes > 5000) avisar();
+      }
+      return;
+    }
     if (data.type === 'TROZO') {
       const junto = juntarTrozo(data);
       if (junto) recibir(junto, origen, responderDirecto, clave);
       return;
     }
-    if (data.type === 'LOGIN') {
-      void entrar(data, clave, responder);
-      return;
-    }
-    if (data.type !== 'PING' && faltaEntrar(data, clave)) {
-      responder({ type: 'AUTH_REQUIRED', id: typeof data.id === 'string' ? data.id.slice(0, 40) : undefined });
-      return;
-    }
+    // Lo que costó el producto solo lo ve una administradora
+    const paraQuien = (producto) => {
+      if (!producto || (quien && quien.admin)) return producto;
+      const { costo: _costo, ...resto } = producto;
+      return resto;
+    };
     if (data.type === 'PING') {
       responder({ type: 'PONG', client_time: data.client_time || 0, server_time: Date.now() });
     } else if (data.type === 'SCAN') {
@@ -511,14 +595,14 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
       const id = typeof data.id === 'string' ? data.id.slice(0, 40) : undefined;
       // La caja contesta con el nombre y el precio (si lo conoce) para que el celular lo muestre
       buscar(codigo).then((producto) => {
-        responder({ type: 'SCAN_ACK', code: codigo, id, status: 'OK', ...(producto === undefined ? {} : { producto }) });
+        responder({ type: 'SCAN_ACK', code: codigo, id, status: 'OK', ...(producto === undefined ? {} : { producto: paraQuien(producto) }) });
       });
     } else if (data.type === 'LOOKUP') {
       const codigo = limpiarCodigo(data.code);
       if (!codigo) return;
       const id = typeof data.id === 'string' ? data.id.slice(0, 40) : undefined;
       buscar(codigo).then((producto) => {
-        responder({ type: 'LOOKUP_RESULT', code: codigo, id, ...(producto === undefined ? {} : { producto }) });
+        responder({ type: 'LOOKUP_RESULT', code: codigo, id, ...(producto === undefined ? {} : { producto: paraQuien(producto) }) });
       });
     } else if (data.type === 'VENTAS') {
       const lista = limpiarVentas(data.ventas);
@@ -739,6 +823,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
       const tel = env && env.from;
       if (typeof tel !== 'string') return;
       if (env.event === 'join') {
+        olvidarConexion('relay:' + tel);
         telefonosRelay.add(tel);
         enviar(tel, { type: 'CONFIG_SYNC', suffix: 'enter' });
       } else if (env.event === 'leave') {
@@ -904,7 +989,8 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
 
   // Un QR nuevo para Internet: los celulares vinculados antes dejan de poder mandar códigos
   const nuevaVinculacion = async () => {
-    guardarConfig({ secreto: crypto.randomBytes(32).toString('hex'), secretoDelExe: false });
+    guardarConfig({ secreto: crypto.randomBytes(32).toString('hex'), secretoDelExe: false, dispositivos: [] });
+    conexiones.clear();
     if (relayActivo) {
       apagarRelay();
       encenderRelay();
@@ -919,7 +1005,7 @@ function crearLector({ carpeta, carpetaWeb, alLeer, alCambiar, buscarProducto, p
     return ver();
   };
 
-  return { encender, apagar, cambiarEncendido, qr, nuevaVinculacion, cambiarPaginaWeb, conectarUsb, elegirAdb, reintentar, estado: ver, sala };
+  return { encender, apagar, cambiarEncendido, qr, nuevaVinculacion, cambiarPaginaWeb, quitarDispositivo, conectarUsb, elegirAdb, reintentar, estado: ver, sala };
 }
 
 /** Conecta el lector con la ventana: avisos a la pantalla y botones de la pantalla "Lector celular". */
@@ -1004,6 +1090,7 @@ function registrarLector({ ipcMain, dialog, app, getVentana, carpeta, carpetaWeb
   ipcMain.handle('lector:qr', (_e, modo, ip) => lector.qr(String(modo), ip ? String(ip) : undefined));
   ipcMain.handle('lector:nuevaVinculacion', () => lector.nuevaVinculacion());
   ipcMain.handle('lector:paginaWeb', (_e, url) => lector.cambiarPaginaWeb(String(url || '')));
+  ipcMain.handle('lector:quitarDispositivo', (_e, id) => lector.quitarDispositivo(String(id || '')));
   ipcMain.handle('lector:usb', () => lector.conectarUsb());
   ipcMain.handle('lector:reintentar', () => lector.reintentar());
   ipcMain.handle('lector:buscarAdb', async () => {

@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   platform: process.platform,
   isElectron: true,
-  appVersion: '1.0.0',
+  appVersion: ipcRenderer.sendSync('app:version'),
   minimize: () => ipcRenderer.send('window-minimize'),
   maximize: () => ipcRenderer.send('window-maximize'),
   close: () => ipcRenderer.send('window-close'),
@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     qr: (modo, ip) => ipcRenderer.invoke('lector:qr', modo, ip),
     nuevaVinculacion: () => ipcRenderer.invoke('lector:nuevaVinculacion'),
     paginaWeb: (url) => ipcRenderer.invoke('lector:paginaWeb', url),
+    quitarDispositivo: (id) => ipcRenderer.invoke('lector:quitarDispositivo', id),
     usb: () => ipcRenderer.invoke('lector:usb'),
     buscarAdb: () => ipcRenderer.invoke('lector:buscarAdb'),
     reintentar: () => ipcRenderer.invoke('lector:reintentar'),
@@ -171,7 +172,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('lector:formulario', handler);
       return () => ipcRenderer.removeListener('lector:formulario', handler);
     },
-    // Usuario y PIN de la página web del lector: ({usuario, pin}) => {ok, nombre?}
+    // Usuario y PIN de la página web del lector: ({usuario, pin}) => {ok, nombre?, admin?}
     onLogin: (revisar) => {
       const handler = async (_event, pedido) => {
         let login;
