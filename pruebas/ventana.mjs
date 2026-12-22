@@ -30,7 +30,7 @@ const diagnostico = (pid) => {
 const abrir = async (exe, env = {}) => {
   const p = ++puerto;
   const t = performance.now();
-  const h = spawn(exe, exe === VIEJO ? [`--remote-debugging-port=${p}`] : [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${p}`, ...env } });
+  const h = spawn(exe, exe === VIEJO ? [`--remote-debugging-port=${p}`] : [], { env: { ...process.env, NUNO_PUERTO_PRUEBA: String(p), ...env } });
   let salio = null;
   h.on('exit', (c) => (salio = c ?? 1));
   const b = await esperar(async () => {

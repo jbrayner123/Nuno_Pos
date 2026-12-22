@@ -1,6 +1,6 @@
 //! Imprime el recibo en cualquier impresora instalada en Windows: se arma en una hoja que no se ve
 //! del ancho del papel, se mide y se manda sin preguntar nada.
-use crate::sistema::hwnd;
+use crate::sistema::{hwnd, opciones_web};
 use crate::ventana::Pide;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ use windows::core::{Interface, HSTRING};
 use windows::Win32::Foundation::GlobalFree;
 use windows::Win32::System::Memory::{GlobalLock, GlobalUnlock};
 use windows::Win32::UI::Controls::Dialogs::{PrintDlgW, DEVNAMES, PD_HIDEPRINTTOFILE, PD_NOPAGENUMS, PD_NOSELECTION, PD_USEDEVMODECOPIESANDCOLLATE, PRINTDLGW};
-use wry::{PageLoadEvent, WebContext, WebView, WebViewBuilder, WebViewExtWindows};
+use wry::{PageLoadEvent, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
 
 pub struct Trabajo {
     html: String,
@@ -96,6 +96,7 @@ impl Hojas {
         let (id, p) = (self.va, pide.clone());
         let Ok(v) = WindowBuilder::new().with_visible(false).with_skip_taskbar(true).with_decorations(false).with_inner_size(LogicalSize::new((trabajo.ancho_mm * 96.0 / 25.4).round(), 800.0)).build(ciclo) else { return };
         let w = WebViewBuilder::new_with_web_context(contexto)
+            .with_additional_browser_args(opciones_web())
             .with_html(&trabajo.html)
             .with_on_page_load_handler(move |e, _| {
                 if matches!(e, PageLoadEvent::Finished) {

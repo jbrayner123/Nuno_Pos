@@ -158,6 +158,7 @@ pub fn abrir() {
     let atiende = n.clone();
     let w = WebViewBuilder::new_with_web_context(&mut contexto)
         .with_background_color(ROSADO)
+        .with_additional_browser_args(sistema::opciones_web())
         .with_devtools(false)
         .with_browser_accelerator_keys(false) // Ctrl+P y F5 son de la caja, no del navegador
         .with_default_context_menus(false)

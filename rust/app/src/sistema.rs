@@ -17,6 +17,14 @@ use wry::raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWi
 
 pub const CLASE: &str = "NunoPetShop";
 
+/// Cómo se abre WebView2 (igual en todas las ventanas, porque comparten carpeta). Las pruebas piden un puerto para manejarlo.
+pub fn opciones_web() -> String {
+    let base = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+    match std::env::var("NUNO_PUERTO_PRUEBA").ok().and_then(|p| p.parse::<u16>().ok()) {
+        Some(p) => format!("{base} --remote-debugging-port={p}"),
+        None => base.into(),
+    }
+}
 pub fn hwnd(h: isize) -> HWND {
     HWND(h as *mut _)
 }
