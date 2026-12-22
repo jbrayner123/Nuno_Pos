@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { usarCopiasAutomaticas } from './components/admin/usarCopiasAutomaticas';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LoginView } from './components/login/LoginView';
@@ -9,7 +8,6 @@ import { Header } from './components/common/Header';
 import { AvisoCopias } from './components/common/AvisoCopias';
 import { TurnoModal } from './components/common/TurnoModal';
 import { usarClientesBanos } from './components/clientes/usarClientesBanos';
-import { AvisosStockTelegram } from './components/common/AvisosStockTelegram';
 import { RecordatorioClientesTelegram } from './components/common/RecordatorioClientesTelegram';
 import { RecordatorioFiadosTelegram } from './components/common/RecordatorioFiadosTelegram';
 import { MotorRecordatorios, AvisosRecordatorio } from './components/common/Recordatorios';
@@ -25,7 +23,7 @@ import { DashboardView } from './components/cuadre/DashboardView';
 import { LectorView } from './components/lector/LectorView';
 import { TransferenciasView } from './components/transferencias/TransferenciasView';
 import { RepartidorLector } from './components/lector/RepartidorLector';
-import { RespondedorLector } from './components/lector/RespondedorLector';
+import { VentasDelCelular } from './components/lector/VentasDelCelular';
 import { AvisoProductoCelular } from './components/lector/AvisoProductoCelular';
 import { EntradaCelular } from './components/lector/EntradaCelular';
 import { hayVentanaEncima } from './components/caja/partes/atajos';
@@ -79,10 +77,6 @@ const EstadoDatosView: React.FC = () => {
   const { estadoDatos, recargarDatos } = useApp();
   const textos = {
     cargando: { titulo: 'Cargando datos…', detalle: 'Un momento, estamos abriendo la información de la tienda.' },
-    'sin-electron': {
-      titulo: 'Abre NUNO Pet Shop desde la aplicación',
-      detalle: 'Esta aplicación debe abrirse desde NUNO Pet Shop. Para desarrollo usa npm run electron:dev.',
-    },
     error: { titulo: 'No se pudieron cargar los datos.', detalle: 'Intenta de nuevo. Si el problema sigue, reinicia la aplicación.' },
   } as const;
   const t = textos[estadoDatos as keyof typeof textos];
@@ -118,7 +112,6 @@ const MainApp: React.FC = () => {
   const { currentUser, activeTab, setActiveTab, estadoDatos } = useApp();
   const [isTurnoModalOpen, setIsTurnoModalOpen] = useState(false);
   usarClientesBanos();
-  usarCopiasAutomaticas();
   // Cualquier pantalla puede pedir abrir la caja (p. ej. la Caja cuando está cerrada)
   useEffect(() => {
     const abrir = () => setIsTurnoModalOpen(true);
@@ -360,10 +353,9 @@ const MainApp: React.FC = () => {
 export default function App() {
   return (
     <AppProvider>
-      <RespondedorLector />
+      <VentasDelCelular />
       <AvisoProductoCelular />
       <EntradaCelular />
-      <AvisosStockTelegram />
       <RecordatorioClientesTelegram />
       <RecordatorioFiadosTelegram />
       <MotorRecordatorios />

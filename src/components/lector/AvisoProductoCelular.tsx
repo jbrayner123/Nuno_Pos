@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { formatCOP } from '../../utils/formatters';
-import { EVENTO_PRODUCTO_CELULAR } from './RespondedorLector';
+import { alEvento } from '../../puente';
 
 interface Llegada {
   id: string;
@@ -16,12 +16,7 @@ export const AvisoProductoCelular = () => {
   const [lista, setLista] = useState<Llegada[]>([]);
 
   useEffect(() => {
-    const alLlegar = (e: Event) => {
-      const d = (e as CustomEvent<Llegada>).detail;
-      if (d) setLista((l) => [...l.filter((x) => x.id !== d.id), d].slice(-5));
-    };
-    window.addEventListener(EVENTO_PRODUCTO_CELULAR, alLlegar);
-    return () => window.removeEventListener(EVENTO_PRODUCTO_CELULAR, alLlegar);
+    return alEvento<Llegada>('lector:producto', (d) => setLista((l) => [...l.filter((x) => x.id !== d.id), d].slice(-5)));
   }, []);
 
   if (!currentUser || !lista.length) return null;

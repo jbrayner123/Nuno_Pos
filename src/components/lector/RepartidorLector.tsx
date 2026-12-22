@@ -5,7 +5,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../../context/AppContext';
-import { apiLector, escribirEnCampo, repartirCodigo, type Lectura } from '../../services/lector';
+import { alEvento } from '../../puente';
+import { escribirEnCampo, repartirCodigo, type Lectura } from '../../services/lector';
 
 export const RepartidorLector: React.FC = () => {
   const { setActiveTab } = useApp();
@@ -13,9 +14,7 @@ export const RepartidorLector: React.FC = () => {
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const api = apiLector();
-    if (!api) return;
-    return api.onCodigo((l) => {
+    return alEvento<Lectura>('lector:codigo', (l) => {
       if (repartirCodigo(l)) return;
       if (escribirEnCampo(l.codigo)) return;
       setSuelto(l);

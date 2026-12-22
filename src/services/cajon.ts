@@ -1,4 +1,5 @@
-// Puente con nuno-hw (electron/hardware.cjs): cajón monedero e impresión directa.
+// Cajón monedero e impresión directa (rust/nucleo/src/hw).
+import { pideSeguro } from '../puente';
 import type { CajonConfig, Configuracion } from '../types';
 
 export type DestinoHw = { tipo: 'windows'; nombre?: string } | { tipo: 'red'; host: string; puerto?: number };
@@ -6,34 +7,11 @@ export type DestinoHw = { tipo: 'windows'; nombre?: string } | { tipo: 'red'; ho
 export interface RespuestaHw {
   ok: boolean;
   error?: string;
-  sinPrograma?: boolean;
   version?: string;
   impresoras?: { nombre: string; predeterminada: boolean }[];
 }
 
-interface ApiHw {
-  estado: () => Promise<RespuestaHw>;
-  impresoras: () => Promise<RespuestaHw>;
-  cajon: (o: { destino: DestinoHw; pin?: number }) => Promise<RespuestaHw>;
-  prueba: (o: { destino: DestinoHw; ancho?: number; pie?: string; abrirCajon?: boolean; pin?: number }) => Promise<RespuestaHw>;
-}
-
-const api = (): ApiHw | null => {
-  const e = typeof window !== 'undefined' ? (window as { electronAPI?: { hw?: ApiHw } }).electronAPI : undefined;
-  return e?.hw ?? null;
-};
-
-const SIN_APP: RespuestaHw = { ok: false, error: 'El cajón solo funciona en la app de escritorio.' };
-
-const seguro = async (f: (a: ApiHw) => Promise<RespuestaHw>): Promise<RespuestaHw> => {
-  const a = api();
-  if (!a) return SIN_APP;
-  try {
-    return await f(a);
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
-  }
-};
+const manda = (que: string, ...args: unknown[]) => pideSeguro<RespuestaHw>(`hw/${que}`, ...args);
 
 export const CAJON_POR_DEFECTO: CajonConfig = { activo: false, conexion: 'windows', impresora: '', pin: 0, al_cobrar_efectivo: true };
 
@@ -46,16 +24,13 @@ export const destinoCajon = (cfg: Configuracion): DestinoHw => {
   return { tipo: 'windows', nombre: c.impresora || cfg.impresora || undefined };
 };
 
-export const estadoHw = () => seguro((a) => a.estado());
-export const impresorasHw = () => seguro((a) => a.impresoras());
-export const abrirCajonCon = (cfg: Configuracion) => seguro((a) => a.cajon({ destino: destinoCajon(cfg), pin: cajonDe(cfg).pin || 0 }));
+export const impresorasHw = () => manda('impresoras');
+export const abrirCajonCon = (cfg: Configuracion) => manda('cajon', { destino: destinoCajon(cfg), pin: cajonDe(cfg).pin || 0 });
 export const hojaDePruebaHw = (cfg: Configuracion, abrirCajon: boolean) =>
-  seguro((a) =>
-    a.prueba({
+  manda('prueba', {
       destino: destinoCajon(cfg),
       ancho: cfg.papel_mm === 58 ? 58 : 80,
-      pie: 'Impresión directa (nuno-hw)',
+      pie: 'Impresión directa (ESC/POS)',
       abrirCajon,
       pin: cajonDe(cfg).pin || 0,
-    })
-  );
+    });

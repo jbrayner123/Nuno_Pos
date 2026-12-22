@@ -30,6 +30,8 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-native-certs = "0.8"
 rustls-pemfile = "2"
+webpki-root-certs = "1"
+include_dir = "0.7"
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
 socket2 = "0.6"

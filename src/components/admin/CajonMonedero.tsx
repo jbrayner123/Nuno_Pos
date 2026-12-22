@@ -1,8 +1,8 @@
-// Cajón de la plata conectado a la impresora térmica (lo maneja el programa nuno-hw).
+// Cajón de la plata conectado a la impresora térmica.
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { CajonConfig } from '../../types';
-import { cajonDe, estadoHw, hojaDePruebaHw, impresorasHw, abrirCajonCon } from '../../services/cajon';
+import { cajonDe, hojaDePruebaHw, impresorasHw, abrirCajonCon } from '../../services/cajon';
 import { Aviso, Segmentos, botonChico, campo, etiqueta } from '../common/formulario';
 import { TituloTarjeta, tarjeta } from './piezas';
 
@@ -10,12 +10,10 @@ export const CajonMonedero: React.FC = () => {
   const { configuracion: cfg, updateConfiguracion } = useApp();
   const c = cajonDe(cfg);
   const [impresoras, setImpresoras] = useState<{ nombre: string; predeterminada: boolean }[]>([]);
-  const [programa, setPrograma] = useState<'buscando' | 'listo' | 'falta'>('buscando');
   const [estado, setEstado] = useState<{ tipo: 'ok' | 'error' | 'info'; texto: string } | null>(null);
   const [red, setRed] = useState({ host: c.host || '', puerto: String(c.puerto || 9100) });
 
   useEffect(() => {
-    void estadoHw().then((r) => setPrograma(r.ok ? 'listo' : 'falta'));
     void impresorasHw().then((r) => setImpresoras(r.ok && r.impresoras ? r.impresoras : []));
   }, []);
 
@@ -36,11 +34,6 @@ export const CajonMonedero: React.FC = () => {
     <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
       <TituloTarjeta icono="inbox" texto="Cajón de la plata" tinte="bg-[#f6d066] text-[#1c1c1e]" />
       <p className="text-sm text-gray-500 leading-relaxed">El cajón va conectado a la impresora de recibos con su cable (RJ11). La impresora le da la orden de abrirse.</p>
-      {programa === 'falta' && (
-        <Aviso tipo="cruce" icono="info">
-          Falta el programa del cajón en este computador. La caja sigue funcionando igual, solo sin abrir el cajón.
-        </Aviso>
-      )}
       <label className="flex items-center gap-2 text-sm text-[#1c1c1e] cursor-pointer">
         <input type="checkbox" checked={c.activo} onChange={(e) => cambiar({ activo: e.target.checked })} className="w-4 h-4 accent-[#1c1c1e]" />
         Tengo cajón conectado a la impresora

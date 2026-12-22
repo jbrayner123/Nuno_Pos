@@ -17,8 +17,9 @@ import { MascotBadge } from '../common/MascotBadge';
 import { esAdmin, tieneAccesoTotal } from '../../utils/permissions';
 import { AvatarModal } from '../common/AvatarModal';
 import { confirmar } from '../../utils/dialogos';
+import { pedirYa } from '../../nucleo';
 
-const versionApp = (window as { electronAPI?: { appVersion?: string } }).electronAPI?.appVersion;
+const versionApp = pedirYa<string>('version');
 
 export const AdminView: React.FC = () => {
   const {

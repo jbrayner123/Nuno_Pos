@@ -1192,7 +1192,7 @@ impl Tienda {
     pub fn producto_celular(&mut self, mut p: Producto, categoria: &str) -> R<Producto> {
         let mut ops = Vec::new();
         let nombre = categoria.trim();
-        p.categoria_id = match self.d.categorias.iter().find(|c| c.nombre.trim().to_lowercase() == nombre.to_lowercase()) {
+        p.categoria_id = match self.d.categorias.iter().find(|c| js::igualar(&c.nombre) == js::igualar(nombre)) {
             Some(c) => c.id.clone(),
             None => {
                 let c = self.nueva_categoria(nombre, None);

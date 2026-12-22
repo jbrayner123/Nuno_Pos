@@ -129,6 +129,20 @@ pub fn valor_num(n: f64) -> Value {
     if n.fract() == 0.0 && n.abs() < 9e15 { Value::from(n as i64) } else { serde_json::Number::from_f64(n).map(Value::Number).unwrap_or(Value::Null) }
 }
 
+/// Para comparar nombres sin importar mayúsculas, tildes ni espacios de más
+pub fn igualar(t: &str) -> String {
+    let sin = |c: char| match c {
+        'á' | 'à' | 'â' | 'ä' | 'ã' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => 'i',
+        'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ñ' => 'n',
+        'ç' => 'c',
+        c => c,
+    };
+    t.to_lowercase().chars().filter(|c| !('\u{300}'..='\u{36f}').contains(c)).map(sin).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+}
 pub fn cortar(t: &str, max: usize) -> String {
     t.chars().take(max).collect()
 }

@@ -29,7 +29,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     logout,
     activeTab,
     setActiveTab,
-    switchRole,
     stockAlerts,
     clientes,
     movimientosFiado,

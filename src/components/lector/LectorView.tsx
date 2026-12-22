@@ -1,7 +1,7 @@
 // Pantalla "Lector celular": vincular celulares con QR y ver los códigos que llegan.
 // Hace lo mismo que el NUNO Lector .exe, pero dentro de la app.
 import React, { useEffect, useState } from 'react';
-import { apiLector, celularesConectados, usarEstadoLector, type EstadoLector, type ModoLector, type OrigenLectura } from '../../services/lector';
+import { lector as api, celularesConectados, usarEstadoLector, type EstadoLector, type ModoLector, type OrigenLectura } from '../../services/lector';
 import { Aviso, botonChico, botonPrincipal } from '../common/formulario';
 import { TituloTarjeta, tarjeta } from '../admin/piezas';
 import { confirmar } from '../../utils/dialogos';
@@ -68,7 +68,6 @@ const pasos: Record<ModoLector, string[]> = {
 };
 
 export const LectorView: React.FC = () => {
-  const api = apiLector();
   const [estado, setEstado] = usarEstadoLector();
   const [modo, setModo] = useState<ModoLector>('internet');
   const [ip, setIp] = useState('');
@@ -85,7 +84,6 @@ export const LectorView: React.FC = () => {
   // El QR se pide de nuevo al cambiar de pestaña, de red o de vinculación
   const llave = `${modo}|${ipElegida}|${ipsTexto}|${estado?.relay === 'conectado'}|${estado?.paginaWeb ?? ''}`;
   useEffect(() => {
-    if (!api) return;
     let vivo = true;
     void api.qr(modo, modo === 'wifi' ? ipElegida : undefined).then((r) => vivo && setQr(r));
     return () => {
@@ -131,7 +129,6 @@ export const LectorView: React.FC = () => {
   };
 
   const guardarPagina = async () => {
-    if (!api.paginaWeb) return;
     setOcupado(true);
     try {
       const r = await api.paginaWeb(pagina ?? estado?.paginaWeb ?? '');
@@ -149,7 +146,7 @@ export const LectorView: React.FC = () => {
       aceptar: 'Sí, quitarlo',
       peligro: true,
     });
-    if (si && api.quitarDispositivo) await hacer(() => api.quitarDispositivo!(d.id));
+    if (si) await hacer(() => api.quitarDispositivo(d.id));
   };
 
   const conectarUsb = async () => {

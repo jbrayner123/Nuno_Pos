@@ -1,12 +1,21 @@
 //! NUNO Pet Shop por dentro: datos, reglas, cálculos y conexiones. No sabe nada de ventanas.
+pub mod app;
+pub mod banos;
 pub mod base;
 pub mod calculo;
+pub mod cifrado;
+pub mod comun;
 pub mod esquema;
 pub mod hw;
 pub mod imagenes;
 pub mod js;
+pub mod lector;
 pub mod legado;
+pub mod red;
 pub mod respaldo;
+pub mod sesion;
+pub mod telegram;
 pub mod tienda;
 pub mod tipos;
+pub mod voz;
 pub mod xlsx;

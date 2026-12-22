@@ -15,12 +15,12 @@ export const sonDeLaTienda = (listas: object[]) => {
 };
 export const esDeLaTienda = (l: unknown) => typeof l === 'object' && l !== null && deLaTienda.has(l);
 
-// Lo que está vacío se manda como null: así "quitar la foto" llega como quitar
-const aTexto = (x: unknown) => JSON.stringify(x, (_k, v) => (v === undefined ? null : v));
+/** Lo que está vacío se manda como null: así "quitar la foto" llega como quitar. */
+export const conVacios = <T extends object>(x: T) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v === undefined ? null : v]));
 
 /** Pregunta y espera la respuesta (menos de un milisegundo: es el mismo programa). */
 export const pedirYa = <T>(ruta: string, args: unknown = {}): T => {
-  const cuerpo = aTexto(args);
+  const cuerpo = JSON.stringify(args);
   let texto: string;
   if (typeof XMLHttpRequest === 'undefined') {
     // En las pruebas (Node) se usa el mismo Rust desde la terminal
@@ -41,7 +41,7 @@ export const pedirYa = <T>(ruta: string, args: unknown = {}): T => {
 
 /** Lo mismo, sin congelar la pantalla: para lo que puede tardar. */
 export const pedir = async <T>(ruta: string, args: unknown = {}): Promise<T> => {
-  const res = await fetch(`/api/${ruta}`, { method: 'POST', body: aTexto(args) });
+  const res = await fetch(`/api/${ruta}`, { method: 'POST', body: args instanceof Uint8Array ? (args as Uint8Array<ArrayBuffer>) : JSON.stringify(args) });
   const r = (await res.json()) as { ok: T } | { error: string };
   if ('error' in r) throw new Error(r.error);
   return r.ok;

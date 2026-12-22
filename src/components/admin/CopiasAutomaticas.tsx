@@ -1,11 +1,10 @@
 // Ajuste de las copias automáticas: carpeta (por ejemplo, la de Google Drive en el PC) y cuántas guardar.
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { elegirCarpetaCopias } from '../../services/db';
+import { copiaAutomatica, elegirCarpetaCopias } from '../../services/db';
 import { formatDateConHora } from '../../utils/formatters';
 import { Aviso, botonChico } from '../common/formulario';
 import { TituloTarjeta, tarjeta } from './piezas';
-import { hacerCopiaAhora } from './usarCopiasAutomaticas';
 
 const tamano = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
@@ -25,7 +24,7 @@ export const CopiasAutomaticas: React.FC = () => {
   const ahora = async () => {
     if (!cfg.copias_carpeta) return;
     setEstado({ tipo: 'info', texto: 'Haciendo la copia…' });
-    const r = await hacerCopiaAhora(cfg.copias_carpeta, guardar, updateConfiguracion);
+    const r = await copiaAutomatica(cfg.copias_carpeta, guardar);
     setEstado(
       r.ok
         ? { tipo: 'ok', texto: `Copia lista (${tamano(r.bytes || 0)}). En la carpeta hay ${r.quedan} de ${guardar}.${r.borradas?.length ? ' Se borró la más vieja.' : ''}` }
