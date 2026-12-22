@@ -92,8 +92,14 @@ export const NotasCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void; onV
           </div>
           {!abierta && (
             <div className="grid grid-cols-2 gap-2">
-              <Cifra titulo="Debía haber" valor={turno.efectivo_esperado !== undefined ? formatCOP(turno.efectivo_esperado) : '—'} />
-              <Cifra titulo="Se contó" valor={turno.efectivo_contado !== undefined ? formatCOP(turno.efectivo_contado) : '—'} fuerte />
+              {turno.efectivo_sacado !== undefined && (
+                <>
+                  <Cifra titulo="Había que sacar" valor={formatCOP(turno.efectivo_por_sacar ?? 0)} />
+                  <Cifra titulo="Se sacó" valor={formatCOP(turno.efectivo_sacado)} fuerte />
+                </>
+              )}
+              <Cifra titulo={turno.efectivo_sacado !== undefined ? 'Debía quedar' : 'Debía haber'} valor={turno.efectivo_esperado !== undefined ? formatCOP(turno.efectivo_esperado) : '—'} />
+              <Cifra titulo={turno.efectivo_sacado !== undefined ? 'Quedó' : 'Se contó'} valor={turno.efectivo_contado !== undefined ? formatCOP(turno.efectivo_contado) : '—'} fuerte />
             </div>
           )}
         </section>

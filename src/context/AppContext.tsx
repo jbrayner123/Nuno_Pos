@@ -64,6 +64,8 @@ import { BASE_CAJA_POR_DEFECTO } from '../utils/billetes';
 import { avisar } from '../utils/dialogos';
 import type { VentaDelCelular, ResultadoVentaCelular, EntradaDelCelular, ResultadoEntradaCelular } from '../services/lector';
 import { deudasSaldadasDelTurno } from '../utils/deudasSaldadas';
+import { cuentaDelCierre, diferenciaDelCierre } from '../utils/cierre';
+import { porQueNoAnular, porQueNoDevolver, valorADevolver } from '../utils/devoluciones';
 import { listaTransferencias, resumenTransferencias } from '../utils/transferencias';
 import { avisosPrendidos, textoCierre, type DatosCierre } from '../utils/avisosTelegram';
 import { enviarTelegram } from '../services/telegram';
@@ -144,7 +146,7 @@ interface AppContextType {
   turnoActual: TurnoCaja | null;
   turnos: TurnoCaja[];
   abrirTurno: (montoInicial?: number, partes?: { billetes: number; monedas: number }) => void;
-  cerrarTurno: (efectivoContado: number, notas?: string, conteo?: Record<string, number>) => void;
+  cerrarTurno: (c: { quedo: number; sacado: number; banosEfectivo?: number; notas?: string; conteo?: Record<string, number> }) => boolean;
 
   movimientosFiado: MovimientoFiado[];
   registrarAbonoFiado: (
@@ -649,7 +651,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const c = clientes.find((x) => x.id === id);
     if (!c) return;
     const actualizado = { ...c, ...data };
-    if (!persistir([up('clientes', actualizado)])) return avisarError();
+    const queCambio = ([['nombre_completo', 'el nombre'], ['telefono', 'el teléfono'], ['activo', 'si está activo']] as const).filter(([k]) => data[k] !== undefined && data[k] !== c[k]).map(([, t]) => t);
+    const rastro = queCambio.length ? { accion: 'edicion_cliente' as const, entidad: 'clientes', entidad_id: id, detalle: `Se cambió ${queCambio.join(', ')} de ${c.nombre_completo}` } : null;
+    if (!guardarConRastro([up('clientes', actualizado)], rastro)) return;
     setClientes((prev) => reemplazar(prev, [actualizado]));
   };
 
@@ -821,6 +825,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (monto > saldoActual) {
       return { success: false, error: `El abono no puede superar el saldo pendiente de $${saldoActual.toLocaleString('es-CO')}` };
     }
+    // El efectivo entra al cajón: si la caja está cerrada esa plata no quedaría en ningún cierre
+    if (metodo === 'efectivo' && turnoActual?.estado !== 'abierto') {
+      return { success: false, error: 'Abre la caja primero: un pago en efectivo tiene que entrar en una caja abierta.' };
+    }
 
     const newMov: MovimientoFiado = {
       id: nuevoId('fia'),
@@ -860,7 +868,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, error: 'No se puede vender sin un turno de caja abierto.' };
     }
 
-    // Verify stock only for inventory items (skip for "producto común")
+    // Verify stock only for inventory items (skip for "producto común").
+    // Se suma por producto: el mismo puede venir en dos líneas del ticket.
+    const pedidas = new Map<string, number>();
+    for (const i of data.items) pedidas.set(i.producto_id, (pedidas.get(i.producto_id) || 0) + i.cantidad);
     for (const item of data.items) {
       if (item.producto_id.startsWith('comun-') || item.producto_id === 'comun') {
         continue;
@@ -869,7 +880,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!prod) {
         return { success: false, error: `Producto no encontrado: ${item.nombre_producto}` };
       }
-      if (prod.stock_actual < item.cantidad) {
+      if (prod.stock_actual < (pedidas.get(item.producto_id) || 0)) {
         return { success: false, error: `Stock insuficiente para ${prod.nombre}. Disponible: ${prod.stock_actual}` };
       }
     }
@@ -1278,8 +1289,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Cancel sale (CAJ-09)
   const anularVenta = (ventaId: string, motivo: string) => {
     const venta = ventas.find((v) => v.id === ventaId);
-    if (!venta) return { success: false, error: 'Venta no encontrada.' };
-    if (venta.estado === 'anulada') return { success: false, error: 'La venta ya se encuentra anulada.' };
+    const noSePuede = porQueNoAnular(venta, devoluciones, turnoActual);
+    if (!venta || noSePuede) return { success: false, error: noSePuede || 'Venta no encontrada.' };
 
     const anulada: Venta = {
       ...venta,
@@ -1353,20 +1364,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     items: { venta_item_id: string; producto_id: string; cantidad: number; destino: 'reingresa' | 'merma' }[]
   ) => {
     const venta = ventas.find((v) => v.id === ventaId);
-    if (!venta) return { success: false, error: 'Venta no encontrada.' };
-
-    // Refund what was actually paid per unit (line discount and whole-ticket discount included).
-    // Sales without discounts give exactly precio_unitario × cantidad, as before.
-    const itemsNet = venta.items.reduce((acc, vi) => acc + (vi.subtotal ?? vi.precio_unitario * vi.cantidad), 0);
-    const lineDiscounts = venta.items.reduce((acc, vi) => acc + (vi.descuento || 0), 0);
-    const ticketDiscount = Math.max(0, (venta.descuento || 0) - lineDiscounts);
-    const factor = itemsNet > 0 ? (itemsNet - ticketDiscount) / itemsNet : 1;
-    const totalDevolucion = items.reduce((acc, item) => {
-      const vItem = venta.items.find((vi) => vi.id === item.venta_item_id);
-      if (!vItem) return acc;
-      const unitPaid = ((vItem.subtotal ?? vItem.precio_unitario * vItem.cantidad) / vItem.cantidad) * factor;
-      return acc + Math.round(unitPaid * item.cantidad);
-    }, 0);
+    const noSePuede = porQueNoDevolver({
+      venta,
+      devoluciones,
+      turno: turnoActual,
+      items,
+      metodo: metodoReembolso,
+      saldoFiado: venta?.cliente_id ? getClienteSaldoFiado(venta.cliente_id) : 0,
+    });
+    if (!venta || noSePuede) return { success: false, error: noSePuede || 'Venta no encontrada.' };
+    const totalDevolucion = valorADevolver(venta, items);
 
     const devolucionId = nuevoId('dev');
     const devolucion: Devolucion = {
@@ -1504,36 +1511,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuditoria((prev) => [audit, ...prev]);
   };
 
-  const cerrarTurno = (efectivoContado: number, notas?: string, conteo?: Record<string, number>) => {
-    if (!turnoActual) return;
-
-    // Calculate expected cash: initial + cash sales - cash refunds
+  const cerrarTurno = (c: { quedo: number; sacado: number; banosEfectivo?: number; notas?: string; conteo?: Record<string, number> }): boolean => {
+    if (!turnoActual) return false;
+    const cerradoEn = ahora();
     const ventasDelTurno = ventas.filter((v) => v.turno_id === turnoActual.id && v.estado === 'completada');
-    const cobrosEfectivo = ventasDelTurno.reduce((acc, v) => {
-      const pagoEf = v.pagos.find((p) => p.metodo === 'efectivo');
-      return acc + (pagoEf ? pagoEf.monto : 0);
-    }, 0);
-
-    const devolucionesEfectivo = devoluciones
-      .filter((d) => d.turno_id === turnoActual.id && d.metodo_reembolso === 'efectivo')
-      .reduce((acc, d) => acc + d.total, 0);
-    // Deudas saldadas en efectivo: no son venta de hoy, pero esa plata está en el cajón
     const deudas = deudasSaldadasDelTurno(movimientosFiado, turnoActual);
-    // La caja siempre se cierra con la base fija (160 mil): el efectivo del día se saca aparte.
-    // Lo que se cuenta al cerrar es lo que se queda en el cajón, y se compara con la base.
+    // La caja siempre se cierra con la base fija (160 mil) y el resto se saca. Se compara lo que se
+    // sacó MÁS lo que quedó con todo lo que debía haber: así se nota si falta plata de las ventas.
     const baseFija = configuracion.base_caja ?? BASE_CAJA_POR_DEFECTO;
-    const efectivoDelDia = cobrosEfectivo + deudas.efectivo - devolucionesEfectivo;
-    const efectivoEsperado = baseFija;
-    const diferencia = efectivoContado - efectivoEsperado;
+    const cuenta = cuentaDelCierre({
+      turno: turnoActual,
+      base: baseFija,
+      ventas,
+      devoluciones,
+      movimientosFiado,
+      gastos,
+      pagosProveedor,
+      banosEfectivo: c.banosEfectivo,
+      ahora: cerradoEn,
+    });
+    const efectivoContado = c.quedo;
+    const diferencia = diferenciaDelCierre(cuenta, c.sacado, c.quedo);
+    const pesos = (n: number) => `$${n.toLocaleString('es-CO')}`;
 
     const turnoCerrado: TurnoCaja = {
       ...turnoActual,
-      cerrado_en: ahora(),
-      efectivo_esperado: efectivoEsperado,
+      cerrado_en: cerradoEn,
+      efectivo_esperado: baseFija,
       efectivo_contado: efectivoContado,
+      efectivo_por_sacar: cuenta.porSacar,
+      efectivo_sacado: c.sacado,
+      ...(cuenta.banos ? { banos_efectivo: cuenta.banos } : {}),
       diferencia,
-      notas_cierre: notas,
-      ...(conteo && Object.keys(conteo).length > 0 ? { conteo_cierre: conteo } : {}),
+      notas_cierre: c.notas,
+      ...(c.conteo && Object.keys(c.conteo).length > 0 ? { conteo_cierre: c.conteo } : {}),
       estado: 'cerrado',
     };
 
@@ -1543,12 +1554,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         entidad: 'cierres_caja',
         entidad_id: turnoActual.id,
         monto: efectivoContado,
-        detalle: `Cierre de turno ${turnoActual.id}. Base fija: $${baseFija.toLocaleString('es-CO')} | Efectivo del día (se saca): $${efectivoDelDia.toLocaleString('es-CO')}${deudas.efectivo ? ` (incluye deudas saldadas $${deudas.efectivo.toLocaleString('es-CO')})` : ''} | Quedó en el cajón: $${efectivoContado.toLocaleString('es-CO')} | Diferencia: $${diferencia.toLocaleString('es-CO')}`,
+        detalle: `Cierre de turno ${turnoActual.id}. Había que sacar: ${pesos(cuenta.porSacar)} | Se sacó: ${pesos(c.sacado)} | Quedó en el cajón: ${pesos(efectivoContado)} de ${pesos(baseFija)} | Diferencia: ${pesos(diferencia)}`,
       }),
       empleado_id: currentUser?.id || 'emp-1',
     };
 
-    if (!persistir([up('turnos_caja', turnoCerrado), up('auditoria', audit)])) return avisarError();
+    if (!persistir([up('turnos_caja', turnoCerrado), up('auditoria', audit)])) {
+      avisarError();
+      return false;
+    }
     setTurnoActual(null); // Shift is now closed
     setTurnos([turnoCerrado, ...turnos.filter((t) => t.id !== turnoCerrado.id)]);
     setAuditoria((prev) => [audit, ...prev]);
@@ -1585,20 +1599,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             deudasSaldadas: deudas.total,
             devoluciones: devolucionesTurno,
             base: turnoActual.monto_inicial,
-            esperado: efectivoEsperado,
+            esperado: baseFija,
             contado: efectivoContado,
             diferencia,
-            efectivoDia: efectivoDelDia,
+            porSacar: cuenta.porSacar,
+            sacado: c.sacado,
             transferenciasPorRevisar: pendientes,
             masVendidos,
-            nota: notas,
+            nota: c.notas,
           };
         void enviarTelegram(textoCierre(datosCierre));
       } catch {
         // un aviso que no sale no puede dañar el cierre
       }
     }
+    return true;
   };
+
+  // ---------- Rastro de lo que se borra o se cambia ----------
+  /** Guarda el cambio junto con quién lo hizo y cuándo (todo o nada). */
+  const guardarConRastro = (ops: Operacion[], rastro: Parameters<typeof auditar>[0] | null): boolean => {
+    const audit = rastro && auditar(rastro);
+    if (!persistir(audit ? [...ops, up('auditoria', audit)] : ops)) {
+      avisarError();
+      return false;
+    }
+    if (audit) setAuditoria((prev) => [audit, ...prev]);
+    return true;
+  };
+  const enPesos = (n: number) => `$${n.toLocaleString('es-CO')}`;
 
   // Administration actions
   const addEmpleado = (data: { nombre_completo: string; email: string; rol: Role; username?: string; password?: string }) => {
@@ -1613,7 +1642,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       creado_en: ahora(),
       avatar_url: INITIAL_EMPLEADOS[Math.floor(Math.random() * INITIAL_EMPLEADOS.length)].avatar_url,
     };
-    if (!persistir([up('empleados', nuevo)])) return avisarError();
+    if (!guardarConRastro([up('empleados', nuevo)], { accion: 'cambio_equipo', entidad: 'empleados', entidad_id: nuevo.id, detalle: `Se agregó a ${nuevo.nombre_completo} como ${nuevo.rol}` })) return;
     setEmpleados((prev) => [...prev, nuevo]);
   };
 
@@ -1621,7 +1650,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const e = empleados.find((x) => x.id === id);
     if (!e) return;
     const actualizado = { ...e, activo: !e.activo };
-    if (!persistir([up('empleados', actualizado)])) return avisarError();
+    if (!guardarConRastro([up('empleados', actualizado)], { accion: 'cambio_equipo', entidad: 'empleados', entidad_id: id, detalle: `${actualizado.activo ? 'Se activó' : 'Se desactivó'} a ${e.nombre_completo}` })) return;
     setEmpleados((prev) => reemplazar(prev, [actualizado]));
   };
 
@@ -1635,7 +1664,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cambios.avatar_url = avatar;
     }
     const actualizado = { ...e, ...cambios };
-    if (!persistir([up('empleados', actualizado)])) return avisarError();
+    // Se anota QUÉ cambió, nunca el PIN
+    const queCambio = ([['password', 'el PIN'], ['username', 'el usuario'], ['nombre_completo', 'el nombre'], ['email', 'el correo'], ['rol', 'el cargo'], ['activo', 'si está activo']] as const)
+      .filter(([k]) => cambios[k] !== undefined && cambios[k] !== e[k])
+      .map(([, t]) => t);
+    const rastro = queCambio.length
+      ? { accion: 'cambio_equipo' as const, entidad: 'empleados', entidad_id: id, detalle: `Se cambió ${queCambio.join(', ')} de ${e.nombre_completo}` }
+      : null;
+    if (!guardarConRastro([up('empleados', actualizado)], rastro)) return;
     setEmpleados((prev) => reemplazar(prev, [actualizado]));
     if (currentUser?.id === id) {
       setCurrentUser((prev) => (prev ? { ...prev, ...cambios } : null));
@@ -1688,11 +1724,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const borrarGasto = (id: string): boolean => {
-    if (!persistir([{ tipo: 'borrar', tabla: 'gastos', id }])) {
-      avisarError();
-      return false;
-    }
-    setGastos((prev) => prev.filter((g) => g.id !== id));
+    const g = gastos.find((x) => x.id === id);
+    if (!g) return false;
+    if (!guardarConRastro([{ tipo: 'borrar', tabla: 'gastos', id }], { accion: 'borrado', entidad: 'gastos', entidad_id: id, monto: g.valor, detalle: `Se borró el gasto "${g.detalle}" de ${enPesos(g.valor)} (día ${g.fecha})` })) return false;
+    setGastos((prev) => prev.filter((x) => x.id !== id));
     return true;
   };
 
@@ -1714,11 +1749,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const borrarPagoProveedor = (id: string): boolean => {
-    if (!persistir([{ tipo: 'borrar', tabla: 'pagos_proveedor', id }])) {
-      avisarError();
-      return false;
-    }
-    setPagosProveedor((prev) => prev.filter((p) => p.id !== id));
+    const p = pagosProveedor.find((x) => x.id === id);
+    if (!p) return false;
+    if (!guardarConRastro([{ tipo: 'borrar', tabla: 'pagos_proveedor', id }], { accion: 'borrado', entidad: 'pagos_proveedor', entidad_id: id, monto: p.valor, detalle: `Se borró el pago a ${p.proveedor} de ${enPesos(p.valor)} (día ${p.fecha})` })) return false;
+    setPagosProveedor((prev) => prev.filter((x) => x.id !== id));
     return true;
   };
 
@@ -1740,7 +1774,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateConfiguracion = (data: Partial<Configuracion>) => {
     const ops: Operacion[] = Object.entries(data).map(([clave, valor]) => ({ tipo: 'config', clave, valor }));
-    if (!persistir(ops)) return avisarError();
+    // Los ajustes que importan dejan rastro; los que el programa cambia solo (última copia, avisos ya mandados) no
+    const NOMBRES: Partial<Record<keyof Configuracion, string>> = {
+      nombre_negocio: 'el nombre del negocio', telefono_contacto: 'el teléfono', nit: 'el NIT', direccion: 'la dirección', mensaje_recibo: 'el mensaje del recibo',
+      base_caja: 'la base de la caja', pin_fiados: 'el PIN de Fiados', telegram_avisos: 'los avisos de Telegram', copias_carpeta: 'la carpeta de las copias',
+      copias_guardar: 'cuántas copias se guardan', cajon: 'el cajón monedero', impresora: 'la impresora', papel_mm: 'el ancho del papel', imprimir_siempre: 'si se imprime siempre',
+    };
+    const cambiados = (Object.keys(data) as (keyof Configuracion)[]).filter((k) => NOMBRES[k] && JSON.stringify(data[k]) !== JSON.stringify(configuracion[k]));
+    const rastro = cambiados.length
+      ? {
+          accion: 'cambio_ajuste' as const,
+          entidad: 'configuracion',
+          entidad_id: cambiados[0],
+          detalle: `Se cambió ${cambiados.map((k) => NOMBRES[k]).join(', ')}${data.base_caja !== undefined && cambiados.includes('base_caja') ? ` (ahora ${enPesos(data.base_caja)})` : ''}`,
+        }
+      : null;
+    if (!guardarConRastro(ops, rastro)) return;
     setConfiguracion((prev) => ({ ...prev, ...data }));
   };
 

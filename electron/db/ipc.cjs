@@ -7,7 +7,11 @@ const { importarLegado, sembrarInicial, marcarSiYaMigrado } = require('./legado.
 const { exportarZip, importarZip, importarJsonConCopia, copiaAutomatica } = require('./respaldo.cjs');
 
 const mensaje = (err) => (err && err.message ? err.message : String(err));
-const hoy = () => new Date().toISOString().slice(0, 10);
+// El día de la tienda, no el de UTC (después de las 7 p. m. ya sería "mañana")
+const hoy = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 const crearServicioDatos = (carpetaDatos) => {
   const rutaDb = path.join(carpetaDatos, 'nuno.db');

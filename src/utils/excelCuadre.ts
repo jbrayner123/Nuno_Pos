@@ -160,7 +160,7 @@ const hojaCuadre = (e: EntradaLibro): Hoja => {
 
   // 4. Efectivo del día
   titulo('Efectivo del cajón');
-  const filaContado = fila(t('Efectivo contado al cerrar'), r.efectivoContado === null ? t('Caja abierta') : p(r.efectivoContado));
+  const filaContado = fila(t(r.efectivoSacado !== null ? 'Efectivo que se sacó + lo que quedó' : 'Efectivo contado al cerrar'), r.efectivoContado === null ? t('Caja abierta') : p(r.efectivoContado));
   const filaBase = fila(t('Menos: base de la caja'), p(r.base));
   const filaAbonosEf = fila(t('Menos: abonos de deudas viejas en efectivo'), p(r.abonos.efectivo));
   vacia();
@@ -170,7 +170,8 @@ const hojaCuadre = (e: EntradaLibro): Hoja => {
   fila(t('Medio', 'encabezado'), t('Valor', 'encabezado'), t('#', 'encabezado'));
   const filaEf = fila(
     t('Efectivo'),
-    r.efectivo.calculado
+    // Con la base fija de antes no se contaba todo el cajón: esa resta no da el efectivo del día, va el valor
+    r.efectivo.calculado && !r.efectivo.baseFija
       ? f(`B${filaContado}-B${filaBase}-B${filaAbonosEf}`, r.efectivo.valor)
       : p(r.efectivo.valor),
     { v: r.efectivo.operaciones, s: 'numero' }

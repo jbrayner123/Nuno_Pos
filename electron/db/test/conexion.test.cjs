@@ -210,3 +210,19 @@ test('versión 9: historial de precios se guarda y vuelve del más nuevo al más
   assert.deepEqual(ejecutar(db, [{ tipo: 'upsert', tabla: 'cambios_precio', fila: viejo }, { tipo: 'upsert', tabla: 'cambios_precio', fila: nuevo }]), { ok: true });
   assert.deepEqual(cargarTodo(db).cambiosPrecio, [nuevo, viejo]);
 });
+
+test('versión 10: el cierre guarda cuánto se sacó, y los cierres de antes siguen sin ese dato', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const ruta = path.join(carpetaTemporal(), 'nuno.db');
+  const vieja = new DatabaseSync(ruta);
+  for (let v = 0; v < 9; v++) vieja.exec(MIGRACIONES[v]);
+  vieja.exec('PRAGMA user_version = 9');
+  vieja.prepare("INSERT INTO turnos_caja (id, empleado_id, abierto_en, monto_inicial, efectivo_contado, estado) VALUES ('t-1', 'e', 'a', 160000, 160000, 'cerrado')").run();
+  vieja.close();
+  const db = abrirBase(ruta);
+  assert.equal(cargarTodo(db).turnos[0].efectivo_sacado, undefined);
+  const fila = { ...cargarTodo(db).turnos[0], id: 't-2', abierto_en: 'b', efectivo_por_sacar: 330000, efectivo_sacado: 0, banos_efectivo: 70000 };
+  assert.deepEqual(ejecutar(db, [{ tipo: 'upsert', tabla: 'turnos_caja', fila }]), { ok: true });
+  const t2 = cargarTodo(db).turnos.find((t) => t.id === 't-2');
+  assert.deepEqual([t2.efectivo_por_sacar, t2.efectivo_sacado, t2.banos_efectivo], [330000, 0, 70000]);
+});

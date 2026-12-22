@@ -3,6 +3,8 @@ import { Aviso, CampoPrecio, Ventana, botonPrincipal, botonSuave, campo, etiquet
 import { useApp } from '../../context/AppContext';
 import { formatCOP, formatFechaLargaCaja, formatDateConHora, plural } from '../../utils/formatters';
 import { deudasSaldadasDelTurno } from '../../utils/deudasSaldadas';
+import { cuentaDelCierre, diferenciaDelCierre } from '../../utils/cierre';
+import { hoyLocal } from '../../utils/cuadre';
 import { DENOMINACIONES, BASE_CAJA_POR_DEFECTO, totalConteo, limpiarConteo, esMoneda, type Conteo } from '../../utils/billetes';
 
 const n = (d: string) => Number(d || '0');
@@ -13,7 +15,7 @@ interface TurnoModalProps {
 }
 
 export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
-  const { turnoActual, abrirTurno, cerrarTurno, currentUser, ventas, configuracion, setActiveTab, movimientosFiado, clientes, devoluciones } = useApp();
+  const { turnoActual, abrirTurno, cerrarTurno, currentUser, ventas, configuracion, setActiveTab, movimientosFiado, clientes, devoluciones, gastos, pagosProveedor, addGasto } = useApp();
 
   const baseCaja = configuracion.base_caja ?? BASE_CAJA_POR_DEFECTO;
   // Abrir: solo con cuánto se abre, en billetes y en monedas
@@ -25,6 +27,11 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
   const [escribirTotal, setEscribirTotal] = useState(false);
   const [efectivoContadoInput, setEfectivoContadoInput] = useState('');
   const [notaCierre, setNotaCierre] = useState('');
+  const [sacadoInput, setSacadoInput] = useState('');
+  const [banosInput, setBanosInput] = useState('');
+  const [anotandoGasto, setAnotandoGasto] = useState(false);
+  const [gastoDetalle, setGastoDetalle] = useState('');
+  const [gastoValor, setGastoValor] = useState('');
   const [mode, setMode] = useState<'view' | 'close'>('view');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -37,6 +44,11 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
     setEscribirTotal(false);
     setEfectivoContadoInput('');
     setNotaCierre('');
+    setSacadoInput('');
+    setBanosInput('');
+    setAnotandoGasto(false);
+    setGastoDetalle('');
+    setGastoValor('');
     setMode('view');
     setErrorMsg('');
   }, [isOpen]);
@@ -73,14 +85,25 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
   const totalVentasTurno = ventasTurno.reduce((acc, v) => acc + v.total, 0);
   // Deudas saldadas: pagos de fiados de otros días. No son venta de hoy, van aparte.
   const deudas = isShiftOpen ? deudasSaldadasDelTurno(movimientosFiado, turnoActual) : null;
-  const devolucionesEfectivo = isShiftOpen
-    ? devoluciones.filter((d) => d.turno_id === turnoActual.id && d.metodo_reembolso === 'efectivo').reduce((a, d) => a + d.total, 0)
-    : 0;
   const nombreCliente = (id: string) => clientes.find((c) => c.id === id)?.nombre_completo || 'Cliente';
 
   const totalContado = escribirTotal ? n(efectivoContadoInput) : totalConteo(conteo);
-  // La caja siempre se cierra con la base fija: lo que se cuenta es lo que se queda
-  const diferencia = totalContado - baseCaja;
+  // La caja siempre se cierra con la base fija y el resto se saca. Se compara todo: lo sacado y lo que se queda.
+  const cuenta = isShiftOpen
+    ? cuentaDelCierre({ turno: turnoActual, base: baseCaja, ventas, devoluciones, movimientosFiado, gastos, pagosProveedor, banosEfectivo: n(banosInput) })
+    : null;
+  const porSacar = cuenta?.porSacar ?? 0;
+  const diferencia = cuenta ? diferenciaDelCierre(cuenta, n(sacadoInput), totalContado) : 0;
+  const yaDijoTodo = totalContado > 0 && (sacadoInput !== '' || porSacar <= 0);
+
+  const guardarGasto = () => {
+    if (!gastoDetalle.trim() || n(gastoValor) <= 0) return setErrorMsg('Escribe en qué se gastó y cuánto.');
+    if (!addGasto({ fecha: hoyLocal(), detalle: gastoDetalle, valor: n(gastoValor) })) return;
+    setGastoDetalle('');
+    setGastoValor('');
+    setAnotandoGasto(false);
+    setErrorMsg('');
+  };
   const cambiar = (d: number, v: number) => setConteo((prev) => ({ ...prev, [String(d)]: Math.max(0, Math.min(9999, Math.floor(v) || 0)) }));
 
   const handleAbrir = (e: React.FormEvent) => {
@@ -99,7 +122,22 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
       setErrorMsg(escribirTotal ? 'Escribe cuánto efectivo contaste.' : 'Cuenta los billetes y monedas del cajón.');
       return;
     }
-    cerrarTurno(totalContado, notaCierre, escribirTotal ? undefined : limpiarConteo(conteo));
+    if (sacadoInput === '' && porSacar > 0) {
+      setErrorMsg('Escribe cuánto efectivo sacaste. Si no sacaste nada, escribe 0.');
+      return;
+    }
+    if (anotandoGasto && (gastoDetalle.trim() || gastoValor)) {
+      setErrorMsg('Tienes un gasto a medio anotar: guárdalo o cancélalo.');
+      return;
+    }
+    const ok = cerrarTurno({
+      quedo: totalContado,
+      sacado: n(sacadoInput),
+      banosEfectivo: n(banosInput),
+      notas: notaCierre,
+      conteo: escribirTotal ? undefined : limpiarConteo(conteo),
+    });
+    if (!ok) return;
     onClose();
     // El cuadre completo (con baños, gastos y proveedores) se hace en "Cuadre del día"
     setActiveTab('cuadre');
@@ -270,6 +308,59 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
         </div>
       ) : (
         <form onSubmit={handleCerrar} className="flex flex-col gap-4">
+          {/* 1. Cuánto hay que sacar */}
+          <div className="grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4 items-stretch" data-cuenta-cierre>
+            <div className="rounded-[26px] bg-[#f5f6fa] px-4 py-2 divide-y divide-[#e8e9ef]">
+              {cuenta && fila('payments', 'Ventas en efectivo', cuenta.ventas)}
+              {cuenta && cuenta.deudas > 0 && fila('handshake', 'Fiados que pagaron en efectivo', cuenta.deudas)}
+              <div className="flex items-center justify-between gap-3 py-2">
+                <label htmlFor="cierre-banos" className="flex items-center gap-2.5 text-sm text-[#4a4a52]">
+                  <span className="w-8 h-8 rounded-full bg-white flex items-center justify-center">
+                    <span className="material-symbols-outlined text-[18px] text-[#1c1c1e]">shower</span>
+                  </span>
+                  Baños pagados en efectivo
+                </label>
+                <div className="w-32 shrink-0">
+                  <CampoPrecio id="cierre-banos" valor={banosInput} onCambiar={setBanosInput} placeholder="0" />
+                </div>
+              </div>
+              {cuenta && cuenta.devoluciones > 0 && fila('undo', 'Devoluciones en efectivo', -cuenta.devoluciones, 'text-[#d9534f]')}
+              {cuenta && fila('receipt_long', 'Gastos pagados del cajón', cuenta.gastos ? -cuenta.gastos : 0, cuenta.gastos ? 'text-[#d9534f]' : undefined)}
+              {cuenta && cuenta.inicial !== baseCaja && fila('lock_open', `Abriste con ${cuenta.inicial > baseCaja ? 'más' : 'menos'} de la base`, cuenta.inicial - baseCaja)}
+              <div className="py-2">
+                {anotandoGasto ? (
+                  <div className="flex flex-col gap-2">
+                    <input aria-label="En qué se gastó" value={gastoDetalle} onChange={(e) => setGastoDetalle(e.target.value)} placeholder="En qué se gastó" className={campo} />
+                    <CampoPrecio id="cierre-gasto" valor={gastoValor} onCambiar={setGastoValor} placeholder="Cuánto" />
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => { setAnotandoGasto(false); setGastoDetalle(''); setGastoValor(''); }} className="h-9 px-4 rounded-full bg-white text-[13px] font-semibold cursor-pointer">Cancelar</button>
+                      <button type="button" onClick={guardarGasto} className="flex-1 h-9 rounded-full bg-[#a6dcd4] text-[13px] font-semibold text-[#1c1c1e] cursor-pointer">Guardar gasto</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setAnotandoGasto(true)} className="text-[13px] font-semibold text-[#2f7d7d] flex items-center gap-1 cursor-pointer">
+                    <span className="material-symbols-outlined text-base">add</span>
+                    ¿Falta un gasto del cajón? Anótalo aquí
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="rounded-[26px] bg-[#a6dcd4] px-5 py-4 flex flex-col justify-between gap-4">
+              <div>
+                <p className="text-xs text-[#1c1c1e]/70">{porSacar >= 0 ? 'Debes sacar' : 'Para completar la base debes meter'}</p>
+                <p className="font-display font-bold text-4xl text-[#1c1c1e]" data-por-sacar>{formatCOP(Math.abs(porSacar))}</p>
+                <p className="text-xs text-[#1c1c1e]/70 mt-1">Así quedan {formatCOP(baseCaja)} en el cajón.</p>
+              </div>
+              {porSacar >= 0 && (
+                <div>
+                  <label htmlFor="cierre-sacado" className="text-sm font-semibold text-[#1c1c1e] block mb-1.5">¿Cuánto sacaste de verdad?</label>
+                  <CampoPrecio id="cierre-sacado" valor={sacadoInput} onCambiar={setSacadoInput} placeholder="Cuéntalo y escríbelo" grande />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 2. Lo que se queda */}
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <p className="text-sm text-[#6e6e76]">
               {escribirTotal ? 'Escribe' : 'Cuenta'} lo que queda en el cajón: siempre debe ser <strong className="text-[#1c1c1e]">{formatCOP(baseCaja)}</strong>.
@@ -309,8 +400,9 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
             </div>
             <div className="text-right">
               <p className="text-xs text-white/70">Debe quedar {formatCOP(baseCaja)}</p>
-              {totalContado > 0 && (
+              {yaDijoTodo && (
                 <span
+                  data-diferencia-cierre
                   className={`inline-flex mt-1 h-8 px-3.5 rounded-full items-center text-sm font-bold ${
                     diferencia === 0 ? 'bg-[#a6dcd4] text-[#1c1c1e]' : diferencia > 0 ? 'bg-[#f6d066] text-[#1c1c1e]' : 'bg-[#fadadd] text-[#7a3b46]'
                   }`}
@@ -320,6 +412,14 @@ export const TurnoModal: React.FC<TurnoModalProps> = ({ isOpen, onClose }) => {
               )}
             </div>
           </div>
+
+          {yaDijoTodo && diferencia !== 0 && (
+            <Aviso tipo="cruce" icono="info">
+              {diferencia < 0
+                ? 'Entre lo que sacaste y lo que quedó falta plata. Vuelve a contar y mira si faltó anotar un gasto. Si no aparece, cierra igual y deja una nota.'
+                : 'Hay más plata de la que debía. Mira si faltó anotar baños en efectivo o el pago de un fiado. Si no aparece, cierra igual y deja una nota.'}
+            </Aviso>
+          )}
 
           <div>
             <label htmlFor="cierre-nota" className={etiqueta}>Nota (opcional)</label>

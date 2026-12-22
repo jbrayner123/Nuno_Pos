@@ -116,8 +116,10 @@ export interface DatosCierre {
   esperado: number;
   contado: number;
   diferencia: number;
-  /** Efectivo del día que se saca del cajón (la base fija se queda). */
-  efectivoDia?: number;
+  /** Efectivo que había que sacar del cajón (la base fija se queda). */
+  porSacar?: number;
+  /** Lo que de verdad se sacó. */
+  sacado?: number;
   transferenciasPorRevisar?: { cuantas: number; total: number };
   masVendidos?: { nombre: string; cantidad: number }[];
   nota?: string;
@@ -174,8 +176,8 @@ export const textoCierre = (d: DatosCierre): string => {
   else if (d.diferencia > 0) resultado = `🟡 <b>Sobró ${plata(d.diferencia)}</b>`;
   else resultado = `🔴 <b>Faltó ${plata(-d.diferencia)}</b>`;
   b.push(
-    d.efectivoDia !== undefined
-      ? `🗄 <b>CAJÓN</b>\n<blockquote>Efectivo del día (se sacó): <b>${plata(d.efectivoDia)}</b>\nBase que se queda: ${plata(d.esperado)}\nQuedó en el cajón: <b>${plata(d.contado)}</b></blockquote>\n${resultado}`
+    d.sacado !== undefined
+      ? `🗄 <b>CAJÓN</b>\n<blockquote>Había que sacar: ${plata(d.porSacar || 0)}\nSacaron: <b>${plata(d.sacado)}</b>\nQuedó en el cajón: <b>${plata(d.contado)}</b> <i>(base ${plata(d.esperado)})</i></blockquote>\n${resultado}`
       : `🗄 <b>CAJÓN</b>\n<blockquote>Base: ${plata(d.base)}\nDebía haber: <b>${plata(d.esperado)}</b>\nContaron: <b>${plata(d.contado)}</b></blockquote>\n${resultado}`
   );
 

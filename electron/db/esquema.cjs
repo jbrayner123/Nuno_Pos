@@ -43,6 +43,7 @@ const TABLAS = {
       'id', 'empleado_id', 'abierto_en', 'cerrado_en', 'monto_inicial', 'efectivo_esperado',
       'efectivo_contado', 'diferencia', 'notas_cierre', 'estado', 'conteo_apertura',
       'apertura_billetes', 'apertura_monedas', 'conteo_cierre',
+      'efectivo_por_sacar', 'efectivo_sacado', 'banos_efectivo',
     ],
     booleanas: [],
     json: ['conteo_apertura', 'conteo_cierre'],
@@ -159,6 +160,11 @@ const COLUMNAS_V7 = {
   cuadres: ['banos_efectivo'],
 };
 
+// Versión 10: al cerrar se dice cuánto efectivo se sacó (y se compara con lo que había que sacar)
+const COLUMNAS_V10 = {
+  turnos_caja: ['efectivo_por_sacar', 'efectivo_sacado', 'banos_efectivo'],
+};
+
 // Columnas comunes para la futura sincronización con la nube (Fase 2)
 const COLUMNAS_SYNC = 'actualizado_en TEXT, sincronizado INTEGER NOT NULL DEFAULT 0';
 
@@ -166,7 +172,7 @@ const crearTabla = (nombre) => {
   const t = TABLAS[nombre];
   const pk = t.pk || 'id';
   const nuevas = [...(COLUMNAS_NUEVAS[nombre] || []), ...(COLUMNAS_V3[nombre] || []), ...(COLUMNAS_V5[nombre] || []), ...(COLUMNAS_V6[nombre] || [])];
-  const despues = COLUMNAS_V7[nombre] || []; // se agregan con ALTER aunque la tabla sea de la versión 2 o 4
+  const despues = [...(COLUMNAS_V7[nombre] || []), ...(COLUMNAS_V10[nombre] || [])]; // se agregan con ALTER aunque la tabla sea de la versión 2 o 4
   const cols = t.columnas
     .filter((c) => !despues.includes(c))
     .filter((c) => TABLAS_V2.includes(nombre) || TABLAS_V4.includes(nombre) || TABLAS_V8.includes(nombre) || TABLAS_V9.includes(nombre) || !nuevas.includes(c))
@@ -210,6 +216,7 @@ const MIGRACIONES = [
   [...Object.entries(COLUMNAS_V7).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
   [...TABLAS_V8.map(crearTabla), 'CREATE INDEX idx_recordatorios_cuando ON recordatorios(cuando);'].join('\n'),
   [...TABLAS_V9.map(crearTabla), 'CREATE INDEX idx_cambios_precio_producto ON cambios_precio(producto_id, fecha);'].join('\n'),
+  [...Object.entries(COLUMNAS_V10).flatMap(([tabla, cols]) => cols.map((c) => `ALTER TABLE ${tabla} ADD COLUMN ${c};`))].join('\n'),
 ];
 
 const aplicarMigraciones = (db) => {

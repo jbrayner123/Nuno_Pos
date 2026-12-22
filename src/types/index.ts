@@ -194,6 +194,9 @@ export interface TurnoCaja {
   apertura_billetes?: number; // Con cuánto en billetes se abrió la caja
   apertura_monedas?: number; // Con cuánto en monedas se abrió la caja
   conteo_cierre?: Record<string, number>; // Billetes y monedas contados al cerrar: { "50000": 2, ... }
+  efectivo_por_sacar?: number; // Lo que había que sacar al cerrar para que quedara la base
+  efectivo_sacado?: number; // Lo que de verdad se sacó (los cierres de antes no lo tienen)
+  banos_efectivo?: number; // De los baños del día, lo que entró al cajón en efectivo
 }
 
 // ---------- Cuadre del día ----------
@@ -293,7 +296,7 @@ export interface AuditoriaLog {
   id: string;
   empleado_id: string;
   empleado_nombre: string;
-  accion: 'venta' | 'devolucion' | 'anulacion' | 'ajuste_stock' | 'apertura_caja' | 'cierre_caja' | 'abono_fiado' | 'cargo_fiado' | 'edicion_producto' | 'copia_seguridad' | 'abrir_cajon';
+  accion: 'venta' | 'devolucion' | 'anulacion' | 'ajuste_stock' | 'apertura_caja' | 'cierre_caja' | 'abono_fiado' | 'cargo_fiado' | 'edicion_producto' | 'copia_seguridad' | 'abrir_cajon' | 'borrado' | 'cambio_equipo' | 'cambio_ajuste' | 'edicion_cliente';
   entidad: string;
   entidad_id: string;
   monto?: number;

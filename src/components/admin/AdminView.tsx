@@ -848,10 +848,10 @@ export const AdminView: React.FC = () => {
                             </td>
                             <td className="px-4 py-3 text-right text-gray-600">{formatCOP(t.monto_inicial)}</td>
                             <td className="px-4 py-3 text-right text-gray-600">
-                              {t.efectivo_esperado !== undefined ? formatCOP(t.efectivo_esperado) : '—'}
+                              {t.efectivo_esperado !== undefined ? formatCOP(t.efectivo_esperado + (t.efectivo_sacado !== undefined ? t.efectivo_por_sacar || 0 : 0)) : '—'}
                             </td>
                             <td className="px-4 py-3 text-right font-semibold text-[#2f7d7d]">
-                              {t.efectivo_contado !== undefined ? formatCOP(t.efectivo_contado) : '—'}
+                              {t.efectivo_contado !== undefined ? formatCOP(t.efectivo_contado + (t.efectivo_sacado || 0)) : '—'}
                             </td>
                             <td className="px-4 py-3 text-center whitespace-nowrap">
                               <button
