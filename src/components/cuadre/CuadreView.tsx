@@ -201,7 +201,10 @@ export const CuadreView: React.FC = () => {
     }
   };
 
+  // Con los baños en vivo se guarda solo cuando ya llegó lo último
+  const esperaBanos = !usarManual && banos.cargando;
   const guardar = () => {
+    if (esperaBanos) return;
     const ok = guardarCuadre({
       fecha,
       total_banos: totalBanos,
@@ -307,7 +310,7 @@ export const CuadreView: React.FC = () => {
             <span className="material-symbols-outlined text-lg">download</span>
             {exportando ? 'Preparando…' : 'Descargar Excel'}
           </button>
-          <button type="button" className={botonPrincipal} onClick={guardar}>
+          <button type="button" className={botonPrincipal} onClick={guardar} disabled={esperaBanos} title={esperaBanos ? 'Trayendo los baños de Nuno-Baños…' : undefined}>
             <span className="material-symbols-outlined text-lg">save</span>
             Guardar cuadre
           </button>
@@ -376,7 +379,7 @@ export const CuadreView: React.FC = () => {
                     return `Ventas en efectivo ${formatCOP(r.efectivoVentas)}${r.banosEfectivo ? ` + baños ${formatCOP(r.banosEfectivo)}` : ''} − gastos ${formatCOP(r.totalGastos)}${ajuste ? ` ${ajuste > 0 ? '+ sobró' : '− faltó'} ${formatCOP(Math.abs(ajuste))} en la base` : ''}`;
                   })()
                 : r.efectivo.calculado
-                ? `Contado ${formatCOP(r.efectivoContado || 0)} − base ${formatCOP(r.base)}${r.abonos.efectivo ? ` − deudas saldadas ${formatCOP(r.abonos.efectivo)}` : ''}`
+                ? `${r.efectivoSacado !== null ? `Sacado ${formatCOP(r.efectivoSacado)} + en el cajón ${formatCOP((r.efectivoContado || 0) - r.efectivoSacado)}` : `Contado ${formatCOP(r.efectivoContado || 0)}`} − base ${formatCOP(r.base)}${r.abonos.efectivo ? ` − deudas saldadas ${formatCOP(r.abonos.efectivo)}` : ''}`
                 : `Lo que registró el sistema${r.banosEfectivo ? ` + baños en efectivo ${formatCOP(r.banosEfectivo)}` : ''} (falta contar al cerrar)`
             }
           />
@@ -506,7 +509,12 @@ export const CuadreView: React.FC = () => {
                 {usarManual ? 'Usar los de Nuno-Baños' : 'Escribir el total a mano'}
               </button>
             )}
-            {totalBanos > 0 && (
+            {totalBanos > 0 && r.efectivoSacado !== null && (
+              <p className="mt-3 rounded-2xl bg-[#e6f5d8]/70 p-3 text-xs text-gray-600">
+                Baños en efectivo que se dijeron al cerrar la caja: <strong>{formatCOP(r.banosDelCierre)}</strong>. Ya vienen en el efectivo.
+              </p>
+            )}
+            {totalBanos > 0 && r.efectivoSacado === null && (
               <div className="mt-3 rounded-2xl bg-[#e6f5d8]/70 p-3 flex items-center justify-between gap-3" data-banos-efectivo>
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Chip icono="payments" color="#ffffff" />
@@ -676,7 +684,7 @@ export const CuadreView: React.FC = () => {
       {/* Pagos anteriores */}
       <div className={`${tarjeta} p-5`}>
         <Titulo icono="handshake" texto="Deudas saldadas (pagos de fiados)" color="#a6dcd4" />
-        <p className="text-xs text-gray-500 mb-2">No cuentan como venta del día: esa venta se contó el día que se fió. Los que fueron en efectivo se restan del efectivo contado para que el día cuadre.</p>
+        <p className="text-xs text-gray-500 mb-2">No cuentan como venta del día: esa venta se contó el día que se fió. Lo que pagaron en efectivo entra al cajón y se saca al cerrar, pero aquí va aparte para que el día cuadre.</p>
         <Lista>
           {abonosDia.length === 0 && <p className="text-sm text-gray-500 px-3 py-2">Nadie pagó deudas este día.</p>}
           {abonosDia.map((m) => (

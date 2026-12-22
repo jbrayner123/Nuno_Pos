@@ -1,13 +1,14 @@
 // Pantalla "Lector celular": vincular celulares con QR y ver los códigos que llegan.
 // Hace lo mismo que el NUNO Lector .exe, pero dentro de la app.
 import React, { useEffect, useState } from 'react';
-import { apiLector, celularesConectados, usarEstadoLector, type EstadoLector, type ModoLector, type OrigenLectura } from '../../services/lector';
+import { lector as api, celularesConectados, usarEstadoLector, type EstadoLector, type ModoLector, type OrigenLectura } from '../../services/lector';
 import { Aviso, botonChico, botonPrincipal } from '../common/formulario';
 import { TituloTarjeta, tarjeta } from '../admin/piezas';
 import { confirmar } from '../../utils/dialogos';
 
 const MODOS: { id: ModoLector; texto: string; icono: string }[] = [
   { id: 'internet', texto: 'Internet (datos o cualquier Wi-Fi)', icono: 'public' },
+  { id: 'iphone', texto: 'iPhone (página web, sin app)', icono: 'phone_iphone' },
   { id: 'wifi', texto: 'Wi-Fi de la tienda', icono: 'wifi' },
   { id: 'usb', texto: 'Cable USB', icono: 'usb' },
 ];
@@ -44,12 +45,20 @@ const pasos: Record<ModoLector, string[]> = {
   internet: [
     'El celular puede estar con datos móviles o en cualquier Wi-Fi.',
     'En la app NUNO Lector toca el engranaje ⚙ y luego "Vincular con la caja".',
-    'Apunta la cámara a este QR. Solo se hace una vez: no cambia al reiniciar el computador.',
+    'Apunta la cámara a este QR.',
+    'La primera vez pide tu usuario y PIN de la caja. Después ese celular entra solo.',
+  ],
+  iphone: [
+    'Sirve para iPhone o cualquier celular sin la app. Puede estar con datos o en cualquier Wi-Fi.',
+    'Abre la cámara del iPhone, apunta a este QR y toca el enlace que aparece.',
+    'Entra con tu usuario y PIN de la caja (se pide cada vez que se conecta).',
+    'Para tenerlo como app: en Safari toca Compartir → "Agregar a inicio".',
   ],
   wifi: [
     'El celular y este computador deben estar en el mismo Wi-Fi.',
     'En la app NUNO Lector toca el engranaje ⚙ y luego "Vincular con la caja".',
     'Apunta la cámara a este QR. Si Windows pregunta por el firewall, toca "Permitir".',
+    'La primera vez pide tu usuario y PIN de la caja. Después ese celular entra solo.',
   ],
   usb: [
     'Conecta el celular al computador con el cable.',
@@ -59,7 +68,6 @@ const pasos: Record<ModoLector, string[]> = {
 };
 
 export const LectorView: React.FC = () => {
-  const api = apiLector();
   const [estado, setEstado] = usarEstadoLector();
   const [modo, setModo] = useState<ModoLector>('internet');
   const [ip, setIp] = useState('');
@@ -67,14 +75,15 @@ export const LectorView: React.FC = () => {
   const [copiado, setCopiado] = useState(false);
   const [usb, setUsb] = useState<{ ok: boolean; mensaje: string; sinAdb?: boolean } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [pagina, setPagina] = useState<string | null>(null); // lo que se escribe; null = aún no se toca
+  const [avisoPagina, setAvisoPagina] = useState<{ ok: boolean; mensaje: string } | null>(null);
 
   const ipElegida = ip && estado?.ips.includes(ip) ? ip : estado?.ip || '';
   const ipsTexto = estado?.ips.join(',') ?? '';
 
   // El QR se pide de nuevo al cambiar de pestaña, de red o de vinculación
-  const llave = `${modo}|${ipElegida}|${ipsTexto}|${estado?.relay === 'conectado'}`;
+  const llave = `${modo}|${ipElegida}|${ipsTexto}|${estado?.relay === 'conectado'}|${estado?.paginaWeb ?? ''}`;
   useEffect(() => {
-    if (!api) return;
     let vivo = true;
     void api.qr(modo, modo === 'wifi' ? ipElegida : undefined).then((r) => vivo && setQr(r));
     return () => {
@@ -109,7 +118,7 @@ export const LectorView: React.FC = () => {
 
   const nuevoQr = async () => {
     const si = await confirmar(
-      'Los celulares que ya están vinculados por Internet dejarán de mandar códigos y habrá que vincularlos otra vez con el QR nuevo. Úsalo solo si alguien de fuera tiene la foto del QR.',
+      'Todos los celulares quedan desvinculados: habrá que escanear el QR nuevo y entrar con usuario y PIN en cada uno. Si solo quieres quitar un celular, usa la lista "Celulares con permiso".',
       { titulo: '¿Hacer un QR nuevo?', aceptar: 'Sí, hacer uno nuevo', peligro: true }
     );
     if (si) {
@@ -117,6 +126,27 @@ export const LectorView: React.FC = () => {
       const r = await api.qr('internet');
       setQr(r);
     }
+  };
+
+  const guardarPagina = async () => {
+    setOcupado(true);
+    try {
+      const r = await api.paginaWeb(pagina ?? estado?.paginaWeb ?? '');
+      setEstado(r.estado);
+      setAvisoPagina({ ok: r.ok, mensaje: r.mensaje });
+      if (r.ok) setPagina(null);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const quitarCelular = async (d: { id: string; equipo: string; nombre: string }) => {
+    const si = await confirmar(`${d.equipo} (${d.nombre}) dejará de mandar códigos. Para volver a usarlo habrá que entrar otra vez con usuario y PIN.`, {
+      titulo: '¿Quitar este celular?',
+      aceptar: 'Sí, quitarlo',
+      peligro: true,
+    });
+    if (si) await hacer(() => api.quitarDispositivo(d.id));
   };
 
   const conectarUsb = async () => {
@@ -183,7 +213,7 @@ export const LectorView: React.FC = () => {
         <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
           <TituloTarjeta icono="qr_code_2" texto="Vincular un celular" tinte="bg-[#a6dcd4]/50 text-[#00433d]" />
 
-          <div className="grid grid-cols-3 gap-1 rounded-full bg-[#f5f6fa] border border-[#ecedf2] p-1" role="tablist">
+          <div className="grid grid-cols-4 gap-1 rounded-full bg-[#f5f6fa] border border-[#ecedf2] p-1" role="tablist">
             {MODOS.map((m) => (
               <button
                 key={m.id}
@@ -197,7 +227,7 @@ export const LectorView: React.FC = () => {
                 }`}
               >
                 <span className="material-symbols-outlined text-base">{m.icono}</span>
-                <span className="truncate">{m.id === 'internet' ? 'Internet' : m.id === 'wifi' ? 'Wi-Fi' : 'Cable USB'}</span>
+                <span className="truncate">{m.id === 'internet' ? 'Internet' : m.id === 'iphone' ? 'iPhone' : m.id === 'wifi' ? 'Wi-Fi' : 'Cable'}</span>
               </button>
             ))}
           </div>
@@ -221,7 +251,12 @@ export const LectorView: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row gap-5 items-center">
             <div className="w-56 h-56 shrink-0 rounded-3xl bg-white border border-[#ecedf2] p-3 flex items-center justify-center">
-              {qr?.imagen ? (
+              {modo === 'iphone' && !estado?.paginaWeb ? (
+                <span className="text-center text-xs text-gray-500 leading-snug px-2">
+                  <span className="material-symbols-outlined text-4xl text-gray-300 block mb-1">phone_iphone</span>
+                  Falta guardar la dirección de la página web (abajo).
+                </span>
+              ) : qr?.imagen ? (
                 <img src={qr.imagen} alt="Código QR para vincular el celular" className={`w-full h-full ${encendido ? '' : 'opacity-30'}`} />
               ) : (
                 <span className="material-symbols-outlined text-4xl text-gray-300 animate-spin">progress_activity</span>
@@ -264,10 +299,47 @@ export const LectorView: React.FC = () => {
             </div>
           )}
 
-          {modo === 'internet' && (
+          {modo === 'iphone' && (
+            <div className="rounded-2xl border border-[#ecedf2] p-4 flex flex-col gap-2.5">
+              <label htmlFor="pagina-web" className="text-sm font-semibold text-[#1c1c1e]">
+                Dirección de la página web del lector
+              </label>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Es la dirección donde se publicó la página (por ejemplo en Cloudflare Pages). Se guarda una vez y el QR de iPhone sale con ella.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  id="pagina-web"
+                  data-pagina-web
+                  value={pagina ?? estado?.paginaWeb ?? ''}
+                  onChange={(e) => {
+                    setPagina(e.target.value);
+                    setAvisoPagina(null);
+                  }}
+                  placeholder="https://nuno-lector.pages.dev"
+                  spellCheck={false}
+                  className="flex-1 min-w-0 h-10 rounded-full bg-[#f5f6fa] border border-[#ecedf2] px-4 text-sm font-mono"
+                />
+                <button type="button" className={botonChico} disabled={ocupado || pagina === null} onClick={() => void guardarPagina()}>
+                  <span className="material-symbols-outlined text-base">save</span>
+                  Guardar
+                </button>
+              </div>
+              {avisoPagina && <Aviso tipo={avisoPagina.ok ? 'ok' : 'error'}>{avisoPagina.mensaje}</Aviso>}
+            </div>
+          )}
+
+          {modo === 'iphone' && (
+            <p className="text-xs text-gray-500 leading-relaxed">
+              En el Wi-Fi de la tienda el iPhone también puede usar el QR de "Wi-Fi": Safari avisa que el sitio no es seguro (es el certificado propio de la caja); toca
+              "Mostrar detalles" → "visitar este sitio web". En los dos casos pide usuario y PIN.
+            </p>
+          )}
+
+          {(modo === 'internet' || modo === 'iphone') && (
             <div className="flex flex-col gap-2">
               <p className="text-xs text-gray-500 leading-relaxed">
-                Este QR es como una llave: quien lo tenga puede mandar códigos a esta caja. No lo compartas ni le tomes foto para mandarla por chat.
+                Con este QR se llega a la caja, pero para entrar hace falta un usuario y su PIN. Aun así, no lo mandes por chat.
               </p>
               <button type="button" className="self-start text-xs text-gray-500 hover:text-[#d9534f] underline cursor-pointer" onClick={() => void nuevoQr()}>
                 Hacer un QR nuevo (desvincula los celulares)
@@ -315,6 +387,37 @@ export const LectorView: React.FC = () => {
                 (con "Desinstalar_Inicio_Automatico.bat") para que no se abran los dos.
               </Aviso>
             )}
+          </section>
+
+          {/* Celulares con permiso */}
+          <section className={`${tarjeta} p-5 flex flex-col gap-3`} data-celulares-permiso>
+            <TituloTarjeta icono="verified_user" texto="Celulares con permiso" tinte="bg-[#a6dcd4]/50 text-[#00433d]" />
+            {!!estado?.sinLlave && (
+              <Aviso tipo="cruce" icono="system_update">
+                Un celular quiso mandar algo sin permiso. Si es de la tienda, instálale la app nueva (2.5.0) y entra con tu usuario y PIN.
+              </Aviso>
+            )}
+            {!estado?.dispositivos?.length ? (
+              <p className="text-sm text-gray-500">Ninguno todavía. Aparecen aquí cuando alguien entra en la app con su usuario y PIN.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-[#e8e9ef]">
+                {estado.dispositivos.map((d) => (
+                  <li key={d.id} className="flex items-center gap-3 py-2">
+                    <span className="material-symbols-outlined text-lg text-[#2f7d7d]">smartphone</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-[#1c1c1e] truncate">{d.equipo}</p>
+                      <p className="text-xs text-gray-500 truncate">
+                        {d.nombre} · se usó el {new Date(d.visto).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}
+                      </p>
+                    </div>
+                    <button type="button" className={botonChico} disabled={ocupado} onClick={() => void quitarCelular(d)}>
+                      Quitar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-gray-500 leading-relaxed">Si se pierde un celular o alguien deja de trabajar aquí, quítalo de esta lista. La página web (iPhone) no sale: pide el PIN cada vez.</p>
           </section>
 
           {/* Últimos códigos */}

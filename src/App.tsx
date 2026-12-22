@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { usarCopiasAutomaticas } from './components/admin/usarCopiasAutomaticas';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LoginView } from './components/login/LoginView';
-import nunoLogo from './assets/nuno-logo.png';
+import nunoLogo from './assets/nuno-logo.webp';
 import { Sidebar } from './components/common/Sidebar';
 import { Header } from './components/common/Header';
+import { AvisoCopias } from './components/common/AvisoCopias';
 import { TurnoModal } from './components/common/TurnoModal';
 import { usarClientesBanos } from './components/clientes/usarClientesBanos';
-import { AvisosStockTelegram } from './components/common/AvisosStockTelegram';
 import { RecordatorioClientesTelegram } from './components/common/RecordatorioClientesTelegram';
 import { RecordatorioFiadosTelegram } from './components/common/RecordatorioFiadosTelegram';
 import { MotorRecordatorios, AvisosRecordatorio } from './components/common/Recordatorios';
@@ -24,64 +23,18 @@ import { DashboardView } from './components/cuadre/DashboardView';
 import { LectorView } from './components/lector/LectorView';
 import { TransferenciasView } from './components/transferencias/TransferenciasView';
 import { RepartidorLector } from './components/lector/RepartidorLector';
-import { RespondedorLector } from './components/lector/RespondedorLector';
+import { VentasDelCelular } from './components/lector/VentasDelCelular';
 import { AvisoProductoCelular } from './components/lector/AvisoProductoCelular';
 import { EntradaCelular } from './components/lector/EntradaCelular';
 import { hayVentanaEncima } from './components/caja/partes/atajos';
 import { WindowControls } from './components/common/WindowControls';
 import { ViewTab, Producto } from './types';
 
-const TAB_ORDER: ViewTab[] = [
-  'caja',
-  'inventario',
-  'agenda',
-  'clientes',
-  'fiados',
-  'cuadre',
-  'transferencias',
-  'dashboard',
-  'lector',
-  'administracion',
-];
-
-// Spring Lateral Slide & Fade Animation Variants
-const PAGE_VARIANTS = {
-  enter: (direction: number) => ({
-    x: direction > 0 ? 40 : -40,
-    opacity: 0,
-    scale: 0.99,
-  }),
-  center: {
-    x: 0,
-    opacity: 1,
-    scale: 1,
-    transition: {
-      x: { type: 'spring' as const, stiffness: 320, damping: 28, mass: 0.8 },
-      opacity: { duration: 0.22 },
-      scale: { duration: 0.22 },
-    },
-  },
-  exit: (direction: number) => ({
-    x: direction > 0 ? -40 : 40,
-    opacity: 0,
-    scale: 0.99,
-    transition: {
-      x: { type: 'spring' as const, stiffness: 320, damping: 28, mass: 0.8 },
-      opacity: { duration: 0.18 },
-      scale: { duration: 0.18 },
-    },
-  }),
-};
-
 // Pantalla mientras se cargan los datos, si no se abrió desde la app, o si falló la carga
 const EstadoDatosView: React.FC = () => {
   const { estadoDatos, recargarDatos } = useApp();
   const textos = {
     cargando: { titulo: 'Cargando datos…', detalle: 'Un momento, estamos abriendo la información de la tienda.' },
-    'sin-electron': {
-      titulo: 'Abre NUNO Pet Shop desde la aplicación',
-      detalle: 'Esta aplicación debe abrirse desde NUNO Pet Shop. Para desarrollo usa npm run electron:dev.',
-    },
     error: { titulo: 'No se pudieron cargar los datos.', detalle: 'Intenta de nuevo. Si el problema sigue, reinicia la aplicación.' },
   } as const;
   const t = textos[estadoDatos as keyof typeof textos];
@@ -117,7 +70,6 @@ const MainApp: React.FC = () => {
   const { currentUser, activeTab, setActiveTab, estadoDatos } = useApp();
   const [isTurnoModalOpen, setIsTurnoModalOpen] = useState(false);
   usarClientesBanos();
-  usarCopiasAutomaticas();
   // Cualquier pantalla puede pedir abrir la caja (p. ej. la Caja cuando está cerrada)
   useEffect(() => {
     const abrir = () => setIsTurnoModalOpen(true);
@@ -154,24 +106,11 @@ const MainApp: React.FC = () => {
   const [productToEdit, setProductToEdit] = useState<Producto | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Direction tracking for lateral sliding
-  const [direction, setDirection] = useState(1);
-  const [prevTab, setPrevTab] = useState<ViewTab>(activeTab);
-
   // Each section opens scrolled to the top of the content panel
   const contentPanelRef = React.useRef<HTMLDivElement>(null);
   useEffect(() => {
     contentPanelRef.current?.scrollTo({ top: 0 });
   }, [activeTab]);
-
-  useEffect(() => {
-    const prevIndex = TAB_ORDER.indexOf(prevTab);
-    const currIndex = TAB_ORDER.indexOf(activeTab);
-    if (prevIndex !== currIndex) {
-      setDirection(currIndex > prevIndex ? 1 : -1);
-      setPrevTab(activeTab);
-    }
-  }, [activeTab, prevTab]);
 
   if (estadoDatos !== 'listo') {
     return <EstadoDatosView />;
@@ -280,17 +219,8 @@ const MainApp: React.FC = () => {
         />
 
         <main className="flex-[1_0_auto] p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full overflow-x-clip">
-          {/* Spring-powered Lateral Slide & Fade Global Transition Container */}
-          <AnimatePresence mode="wait" custom={direction}>
-            <motion.div
-              key={activeTab}
-              custom={direction}
-              variants={PAGE_VARIANTS}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              className="w-full"
-            >
+          <AvisoCopias />
+          <div key={activeTab} className="w-full pantalla">
               {activeTab === 'inventario' && (
                 <InventarioView
                   onOpenCreateProduct={() => {
@@ -312,8 +242,7 @@ const MainApp: React.FC = () => {
               {activeTab === 'dashboard' && (isAdmin ? <DashboardView /> : <CuadreView />)}
               {activeTab === 'lector' && <LectorView />}
               {activeTab === 'administracion' && <AdminView />}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </main>
       </div>
 
@@ -358,10 +287,9 @@ const MainApp: React.FC = () => {
 export default function App() {
   return (
     <AppProvider>
-      <RespondedorLector />
+      <VentasDelCelular />
       <AvisoProductoCelular />
       <EntradaCelular />
-      <AvisosStockTelegram />
       <RecordatorioClientesTelegram />
       <RecordatorioFiadosTelegram />
       <MotorRecordatorios />

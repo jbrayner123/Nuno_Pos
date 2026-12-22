@@ -68,7 +68,8 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
   const efectivo = d.porMetodo.efectivo.total;
   const debiaHaber = turno.efectivo_esperado ?? turno.monto_inicial + efectivo;
   const contado = turno.efectivo_contado;
-  const diferencia = contado !== undefined ? contado - debiaHaber : (turno.diferencia ?? 0);
+  const sacado = turno.efectivo_sacado;
+  const diferencia = sacado !== undefined ? (turno.diferencia ?? 0) : contado !== undefined ? contado - debiaHaber : (turno.diferencia ?? 0);
   const cajero = empleados.find((e) => e.id === turno.empleado_id)?.nombre_completo || 'Cajero';
 
   const resultado = abierta
@@ -131,10 +132,20 @@ export const DetalleCierre: React.FC<{ turno: TurnoCaja; onCerrar: () => void }>
             </div>
             <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Paso titulo="Empezó con" valor={formatCOP(turno.monto_inicial)} />
-              <Paso signo="+" titulo="Ventas en efectivo" valor={formatCOP(efectivo)} />
-              <Paso signo="=" titulo="Debía haber" valor={formatCOP(debiaHaber)} fuerte />
-              {!abierta && contado !== undefined && <Paso signo="↔" titulo="Se contó" valor={formatCOP(contado)} />}
+              {sacado !== undefined ? (
+                <>
+                  <Paso titulo="Había que sacar" valor={formatCOP(turno.efectivo_por_sacar ?? 0)} />
+                  <Paso signo="↔" titulo="Se sacó" valor={formatCOP(sacado)} fuerte />
+                  <Paso signo="+" titulo={`Quedó en el cajón (base ${formatCOP(debiaHaber)})`} valor={formatCOP(contado ?? 0)} />
+                </>
+              ) : (
+                <>
+                  <Paso titulo="Empezó con" valor={formatCOP(turno.monto_inicial)} />
+                  <Paso signo="+" titulo="Ventas en efectivo" valor={formatCOP(efectivo)} />
+                  <Paso signo="=" titulo="Debía haber" valor={formatCOP(debiaHaber)} fuerte />
+                  {!abierta && contado !== undefined && <Paso signo="↔" titulo="Se contó" valor={formatCOP(contado)} />}
+                </>
+              )}
             </div>
             {billetes.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">

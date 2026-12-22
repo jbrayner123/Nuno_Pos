@@ -16,7 +16,7 @@ export const Recibo: React.FC<{
   nueva?: boolean;
   onCerrar: () => void;
 }> = ({ venta, recibido, nueva = false, onCerrar }) => {
-  const { configuracion, empleados, clientes } = useApp();
+  const { configuracion, empleados, clientes, mascotas } = useApp();
   const [estado, setEstado] = useState<{ tipo: 'ok' | 'error' | 'info'; texto: string } | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
   const [imagen, setImagen] = useState<string | null>(null);
@@ -24,14 +24,14 @@ export const Recibo: React.FC<{
   const [listo, setListo] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const anchoMm = configuracion.papel_mm === 58 ? 58 : 80;
-  const html = htmlRecibo(venta, datosRecibo(configuracion, venta, empleados, clientes, recibido));
+  const html = htmlRecibo(venta, datosRecibo(configuracion, venta, empleados, clientes, mascotas, recibido));
   const efectivo = venta.pagos.filter((p) => p.metodo === 'efectivo').reduce((a, p) => a + p.monto, 0);
   const vuelto = recibido && recibido > efectivo && efectivo > 0 ? recibido - efectivo : 0;
 
   const imprimir = async () => {
     setImprimiendo(true);
     setEstado({ tipo: 'info', texto: 'Enviando a la impresora…' });
-    const r = await imprimirRecibo(configuracion, venta, empleados, clientes, recibido);
+    const r = await imprimirRecibo(configuracion, venta, empleados, clientes, mascotas, recibido);
     setImprimiendo(false);
     if (r.ok) setEstado({ tipo: 'ok', texto: 'Recibo enviado a la impresora.' });
     else if ('cancelado' in r && r.cancelado) setEstado(null);

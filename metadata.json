@@ -1,6 +1,0 @@
-{
-  "name": "NUNO Pet Shop",
-  "description": "Sistema de gestión integral para NUNO Pet Shop: inventario con semáforo de stock, punto de venta y turnos de caja, agenda médica/estética, control de fiados y clientes.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

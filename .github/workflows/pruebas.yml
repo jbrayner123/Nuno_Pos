@@ -1,0 +1,30 @@
+# Revisa los tipos, corre todas las pruebas y arma las pantallas cada vez que se suben cambios.
+name: Pruebas de la caja
+
+on:
+  push:
+    branches: [desarrollo, 'desarrollo-**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: rust-linux-${{ hashFiles('rust/Cargo.lock') }}
+      - run: npm ci --legacy-peer-deps
+      - run: npm test
+      - run: npm run build

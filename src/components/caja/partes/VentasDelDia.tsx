@@ -8,6 +8,7 @@ import { nombreMetodo } from '../../../utils/recibo';
 import { Aviso, Segmentos, Titulo, Ventana, botonChico, botonPrincipal, botonSuave, campo, etiqueta } from '../../common/formulario';
 import { Recibo } from './Recibo';
 import { articulos } from './tipos';
+import { porQueNoAnular } from '../../../utils/devoluciones';
 
 const fechaLocal = (iso: string) => {
   const d = new Date(iso);
@@ -15,7 +16,7 @@ const fechaLocal = (iso: string) => {
 };
 
 export const VentasDelDia: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) => {
-  const { ventas, devoluciones, clientes, currentUser } = useApp();
+  const { ventas, devoluciones, clientes, currentUser, turnoActual } = useApp();
   const [viendo, setViendo] = useState<Venta | null>(null);
   const [devolviendo, setDevolviendo] = useState<Venta | null>(null);
   const [anulando, setAnulando] = useState<Venta | null>(null);
@@ -59,6 +60,7 @@ export const VentasDelDia: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =
         {lista.map((v) => {
           const anulada = v.estado === 'anulada';
           const cli = clientes.find((c) => c.id === v.cliente_id);
+          const noAnular = porQueNoAnular(v, devoluciones, turnoActual);
           const devuelto = devoluciones.filter((d) => d.venta_id === v.id).reduce((a, d) => a + d.total, 0);
           return (
             <div key={v.id} className={`rounded-2xl border p-3 flex flex-wrap items-center gap-3 ${anulada ? 'bg-[#f5f6fa] border-[#e8e9ef] opacity-70' : 'bg-white border-[#ecedf2]'}`}>
@@ -89,7 +91,7 @@ export const VentasDelDia: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) =
                       Devolver
                     </button>
                     {currentUser?.rol === 'administrador' && (
-                      <button type="button" className={`${botonChico} text-[#d9534f] hover:bg-[#ffdad6]`} onClick={() => setAnulando(v)} title="Anular toda la venta">
+                      <button type="button" className={`${botonChico} text-[#d9534f] hover:bg-[#ffdad6]`} onClick={() => setAnulando(v)} disabled={!!noAnular} title={noAnular || 'Anular toda la venta'}>
                         <span className="material-symbols-outlined text-base">block</span>
                         Anular
                       </button>

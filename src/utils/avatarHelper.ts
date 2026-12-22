@@ -7,11 +7,8 @@ export function resolveAvatarUrl(url?: string | null, empleadoId?: string): stri
   if (!url) {
     return empleadoId === 'emp-katherin' ? avatarKatherin : avatarMilena;
   }
-  if (url === '/avatars/avatar-milena.png' || url.includes('avatar-milena.png')) {
-    return avatarMilena;
-  }
-  if (url === '/avatars/avatar-katherin.png' || url.includes('avatar-katherin.png')) {
-    return avatarKatherin;
-  }
+  // Vite le agrega letras al nombre: avatar-milena-Ab12.png
+  if (/avatar-milena[^/]*\.png/.test(url)) return avatarMilena;
+  if (/avatar-katherin[^/]*\.png/.test(url)) return avatarKatherin;
   return url;
 }

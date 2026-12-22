@@ -22,6 +22,7 @@ mobile/
 nuno-backup-*.json
 *.zip
 
-# Rust (nuno-hw)
-native/*/target/
+# Rust
 tsconfig.tsbuildinfo
+rust/target/
+datos-de-prueba/

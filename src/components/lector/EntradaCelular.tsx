@@ -5,21 +5,15 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Ventana } from '../common/formulario';
 import { confirmar } from '../../utils/dialogos';
+import { alEvento } from '../../puente';
 import { formatCOP } from '../../utils/formatters';
-
-export const EVENTO_ENTRADA_CELULAR = 'nuno:entrada-celular';
 
 export const EntradaCelular = () => {
   const { currentUser, configuracion, productos, deshacerEntradaCelular } = useApp();
   const [porVer, setPorVer] = useState<string[]>([]);
 
   useEffect(() => {
-    const alLlegar = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail;
-      if (id) setPorVer((l) => [...l.filter((x) => x !== id), id]);
-    };
-    window.addEventListener(EVENTO_ENTRADA_CELULAR, alLlegar);
-    return () => window.removeEventListener(EVENTO_ENTRADA_CELULAR, alLlegar);
+    return alEvento<string>('lector:entrada', (id) => setPorVer((l) => [...l.filter((x) => x !== id), id]));
   }, []);
 
   const entrada = (configuracion.lector_entradas ?? []).find((x) => x.id === porVer[0]);

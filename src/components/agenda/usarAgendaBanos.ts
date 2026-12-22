@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { citasBanos, estadoBanos, serviciosBanos } from '../../services/banos';
+import { banosConfigurado, citasBanos, citasYaTraidas, estadoBanos, serviciosBanos } from '../../services/banos';
 import { aCitaVista, instanteDe, type CitaBanosCompleta, type CitaVista } from '../../utils/agendaBanos';
 
 const CADA_MS = 30_000;
@@ -16,16 +16,29 @@ export interface AgendaBanos {
   recargar: () => void;
 }
 
+/** Desde el primer día a las 00:00 hasta el final del último (el día siguiente a las 00:00) */
+const instantes = (desde: string, hasta: string): [string, string] => {
+  const [y, m, d] = hasta.split('-').map(Number);
+  const fin = new Date(y, m - 1, d + 1);
+  const finTexto = `${fin.getFullYear()}-${String(fin.getMonth() + 1).padStart(2, '0')}-${String(fin.getDate()).padStart(2, '0')}`;
+  return [instanteDe(desde, '00:00'), instanteDe(finTexto, '00:00')];
+};
+const yaTraidas = (desde: string, hasta: string) => (citasYaTraidas(...instantes(desde, hasta)) as CitaBanosCompleta[] | null)?.map(aCitaVista);
+/** Adelanta las citas de esos días, para que las pantallas abran con todo puesto. */
+export const adelantarCitas = async (desde: string, hasta: string) => {
+  if ((await estadoBanos()).configurado) await citasBanos(...instantes(desde, hasta));
+};
+
 /**
  * Citas de Nuno-Baños entre dos días (YYYY-MM-DD, ambos incluidos). Se vuelven
  * a pedir cada 30 segundos y al volver a la ventana, para ver lo que se agenda
  * desde el celular. Si falla el internet se queda con lo último que trajo.
  */
 export const usarAgendaBanos = (desde: string, hasta: string): AgendaBanos => {
-  const [conectada, setConectada] = useState<boolean | null>(null);
+  const [conectada, setConectada] = useState<boolean | null>(banosConfigurado);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [citas, setCitas] = useState<CitaVista[]>([]);
+  const [citas, setCitas] = useState<CitaVista[]>(() => yaTraidas(desde, hasta) ?? []);
   const [servicios, setServicios] = useState<string[]>(SERVICIOS_BASE);
   const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null);
   const [vuelta, setVuelta] = useState(0);
@@ -52,11 +65,9 @@ export const usarAgendaBanos = (desde: string, hasta: string): AgendaBanos => {
     if (!conectada) return;
     const n = ++pedido.current;
     setCargando(true);
-    // Hasta el final del último día (el día siguiente a las 00:00)
-    const [y, m, d] = hasta.split('-').map(Number);
-    const fin = new Date(y, m - 1, d + 1);
-    const finTexto = `${fin.getFullYear()}-${String(fin.getMonth() + 1).padStart(2, '0')}-${String(fin.getDate()).padStart(2, '0')}`;
-    citasBanos(instanteDe(desde, '00:00'), instanteDe(finTexto, '00:00'))
+    const ya = yaTraidas(desde, hasta);
+    if (ya) setCitas(ya);
+    citasBanos(...instantes(desde, hasta))
       .then((r) => {
         if (n !== pedido.current) return; // llegó una respuesta vieja
         if (!r.ok) {

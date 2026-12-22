@@ -1,4 +1,5 @@
-// Puente con los avisos por Telegram (electron/telegram.cjs).
+// Puente con los avisos por Telegram (rust/nucleo/src/telegram.rs).
+import { alEvento, pide, pideSeguro } from '../puente';
 
 export interface PersonaTelegram {
   id: string;
@@ -31,19 +32,6 @@ export interface BotonTelegram {
   url: string;
 }
 
-interface ApiTelegram {
-  estado: () => Promise<EstadoTelegram>;
-  guardarToken: (token: string) => Promise<RespuestaTelegram>;
-  olvidar: () => Promise<RespuestaTelegram>;
-  nuevoCodigo: () => Promise<RespuestaTelegram>;
-  buscarPersonas: () => Promise<RespuestaTelegram>;
-  quitarPersona: (id: string) => Promise<RespuestaTelegram>;
-  enviar: (texto: string, botones?: BotonTelegram[]) => Promise<RespuestaTelegram>;
-  mensajes?: () => Promise<{ ok: boolean; error?: string; mensajes: MensajeTelegram[] }>;
-  bajarAudio?: (fileId: string) => Promise<{ ok: boolean; error?: string; base64?: string; tipo?: string }>;
-  responder?: (chatId: string, texto: string) => Promise<RespuestaTelegram>;
-}
-
 /** Lo que una persona conectada le escribió o grabó al bot. */
 export interface MensajeTelegram {
   chatId: string;
@@ -53,91 +41,38 @@ export interface MensajeTelegram {
   fecha: string;
 }
 
-const api = (): ApiTelegram | null => {
-  const e = typeof window !== 'undefined' ? (window as any).electronAPI : undefined;
-  return e && e.telegram ? (e.telegram as ApiTelegram) : null;
-};
-
-const SIN_APP: RespuestaTelegram = { ok: false, error: 'Solo funciona dentro de la app de escritorio.' };
 const SIN_ESTADO: EstadoTelegram = { configurado: false, bot: null, chats: [], pendientes: 0, codigo: null };
+const manda = (que: string, ...args: unknown[]) => pideSeguro<RespuestaTelegram>(`telegram/${que}`, ...args);
 
-const seguro = async (f: (a: ApiTelegram) => Promise<RespuestaTelegram>): Promise<RespuestaTelegram> => {
-  const a = api();
-  if (!a) return SIN_APP;
-  try {
-    return await f(a);
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
-  }
-};
-
-export const estadoTelegram = async (): Promise<EstadoTelegram> => {
-  const a = api();
-  if (!a) return SIN_ESTADO;
-  try {
-    return await a.estado();
-  } catch {
-    return SIN_ESTADO;
-  }
-};
-export const guardarTokenTelegram = (token: string) => seguro((a) => a.guardarToken(token));
-export const olvidarTelegram = () => seguro((a) => a.olvidar());
-export const nuevoCodigoTelegram = () => seguro((a) => a.nuevoCodigo());
-export const buscarPersonasTelegram = () => seguro((a) => a.buscarPersonas());
-export const quitarPersonaTelegram = (id: string) => seguro((a) => a.quitarPersona(id));
+export const estadoTelegram = () => pide<EstadoTelegram>('telegram/estado').catch(() => SIN_ESTADO);
+export const guardarTokenTelegram = (token: string) => manda('guardarToken', token);
+export const olvidarTelegram = () => manda('olvidar');
+export const nuevoCodigoTelegram = () => manda('nuevoCodigo');
+export const buscarPersonasTelegram = () => manda('buscarPersonas');
+export const quitarPersonaTelegram = (id: string) => manda('quitarPersona', id);
 /** Manda el aviso a todas las personas conectadas. Nunca falla hacia afuera. */
-export const enviarTelegram = (texto: string, botones?: BotonTelegram[]) => seguro((a) => a.enviar(texto, botones));
+export const enviarTelegram = (texto: string, botones?: BotonTelegram[]) => manda('enviar', texto, botones);
+/** Responde solo a una persona conectada. */
+export const responderTelegram = (chatId: string, texto: string) => manda('responder', chatId, texto);
 
 /** Mensajes nuevos de las personas conectadas (para los recordatorios). */
 export const mensajesTelegram = async (): Promise<MensajeTelegram[]> => {
-  const a = api();
-  if (!a || !a.mensajes) return [];
-  try {
-    const r = await a.mensajes();
-    return r && Array.isArray(r.mensajes) ? r.mensajes : [];
-  } catch {
-    return [];
-  }
+  const r = await pideSeguro<{ ok: boolean; mensajes?: MensajeTelegram[] }>('telegram/mensajes');
+  return Array.isArray(r.mensajes) ? r.mensajes : [];
 };
 /** Baja una nota de voz que mandaron al bot. */
 export const bajarAudioTelegram = async (fileId: string): Promise<Blob | null> => {
-  const a = api();
-  if (!a || !a.bajarAudio) return null;
+  const r = await pideSeguro<{ ok: boolean; base64?: string; tipo?: string }>('telegram/bajarAudio', fileId);
+  if (!r.ok || !r.base64) return null;
   try {
-    const r = await a.bajarAudio(fileId);
-    if (!r.ok || !r.base64) return null;
-    const bin = atob(r.base64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new Blob([bytes], { type: r.tipo || 'audio/ogg' });
+    return new Blob([Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0))], { type: r.tipo || 'audio/ogg' });
   } catch {
     return null;
   }
 };
-/** Responde solo a una persona conectada. */
-export const responderTelegram = (chatId: string, texto: string) => seguro((a) => (a.responder ? a.responder(chatId, texto) : Promise.resolve(SIN_APP)));
 
 // ---- Notificaciones de Windows ----
-interface ApiAvisos {
-  windows: (titulo: string, cuerpo: string) => Promise<{ ok: boolean; error?: string }>;
-  alAbrir: (cb: () => void) => () => void;
-}
-const avisos = (): ApiAvisos | null => {
-  const e = typeof window !== 'undefined' ? (window as any).electronAPI : undefined;
-  return e && e.avisos ? (e.avisos as ApiAvisos) : null;
-};
 /** Notificación de Windows (abajo a la derecha). Si no se puede, no pasa nada. */
-export const avisoWindows = async (titulo: string, cuerpo: string) => {
-  const a = avisos();
-  if (!a) return { ok: false };
-  try {
-    return await a.windows(titulo, cuerpo);
-  } catch {
-    return { ok: false };
-  }
-};
+export const avisoWindows = (titulo: string, cuerpo: string) => pideSeguro<{ ok: boolean; error?: string }>('ventana/aviso', titulo, cuerpo);
 /** Cuando tocan la notificación de Windows. */
-export const alTocarAvisoWindows = (cb: () => void): (() => void) => {
-  const a = avisos();
-  return a ? a.alAbrir(cb) : () => {};
-};
+export const alTocarAvisoWindows = (cb: () => void) => alEvento('aviso:abrir', cb);

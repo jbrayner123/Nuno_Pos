@@ -1,7 +1,7 @@
 # NUNO Lector (app Android)
 
 App del celular que lee códigos de barras con la cámara y los manda a la caja.
-Es una WebView: las pantallas son las mismas de `electron/lector/web` (las que sirve la caja),
+Es una WebView: las pantallas son las mismas de `rust/nucleo/celular` (las que sirve la caja),
 y se copian solas a `app/src/main/assets` al armar el APK.
 
 ## Armar el APK

@@ -1,0 +1,73 @@
+{
+ "empleados": [
+  {
+   "id": "emp-milena",
+   "nombre_completo": "Milena",
+   "username": "mileadmin",
+   "password": "0112",
+   "email": "milena@nunopetshop.com",
+   "rol": "administrador",
+   "activo": true,
+   "creado_en": "2026-01-01T08:00:00Z",
+   "avatar_url": "/avatars/avatar-milena.png"
+  },
+  {
+   "id": "emp-katherin",
+   "nombre_completo": "Katherin",
+   "username": "katheadmin",
+   "password": "1112",
+   "email": "katherin@nunopetshop.com",
+   "rol": "administrador",
+   "activo": true,
+   "creado_en": "2026-01-01T08:00:00Z",
+   "avatar_url": "/avatars/avatar-katherin.png"
+  }
+ ],
+ "categorias": [
+  {
+   "id": "cat-1",
+   "nombre": "Alimento Perros",
+   "color_etiqueta": "#fbcfe8",
+   "activa": true
+  },
+  {
+   "id": "cat-2",
+   "nombre": "Alimento Gatos",
+   "color_etiqueta": "#86f2e4",
+   "activa": true
+  },
+  {
+   "id": "cat-3",
+   "nombre": "Alimento Húmedo / Latas",
+   "color_etiqueta": "#cddbf4",
+   "activa": true
+  },
+  {
+   "id": "cat-4",
+   "nombre": "Alimento Cachorros",
+   "color_etiqueta": "#f8db42",
+   "activa": true
+  },
+  {
+   "id": "cat-5",
+   "nombre": "Snacks y Premios",
+   "color_etiqueta": "#ffd8ed",
+   "activa": true
+  }
+ ],
+ "unidadesMedida": [],
+ "configuracion": {
+  "nombre_negocio": "NUNO Pet Shop",
+  "stock_minimo_defecto": 5,
+  "plazo_devolucion_dias": 30,
+  "telegram_avisos": {
+   "stock_bajo": true,
+   "agotado": true,
+   "cierre": true,
+   "clientes_inactivos": true,
+   "fiados_sin_pagar": true
+  },
+  "telefono_contacto": "320 701 2126",
+  "instagram": "nunopetshop"
+ }
+}

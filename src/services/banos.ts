@@ -1,4 +1,6 @@
-// Puente con la conexión a Nuno-Baños (electron/banos.cjs).
+// Puente con la conexión a Nuno-Baños (rust/nucleo/src/banos.rs).
+import { pide, pideSeguro } from '../puente';
+import { pedir } from '../nucleo';
 import type { CitaNunoBanos } from '../utils/cuadre';
 
 /** 'caja': la que usan los cajeros (cuenta normal). 'admin': la de las administradoras (opcional). */
@@ -9,19 +11,6 @@ export interface EstadoConexionBanos {
   usuario: string | null; // la cuenta que se está usando
   caja?: string | null;
   admin?: string | null;
-}
-
-interface ApiBanos {
-  estado: () => Promise<EstadoConexionBanos>;
-  guardarCuenta: (usuario: string, password: string, cual?: CuentaBanos | 'auto') => Promise<{ ok: boolean; error?: string; cual?: CuentaBanos }>;
-  olvidarCuenta: (cual?: CuentaBanos) => Promise<{ ok: boolean }>;
-  perfil?: (rol: 'admin' | 'cajero') => Promise<{ ok: boolean }>;
-  citas: (desde: string, hasta: string) => Promise<{ ok: boolean; citas?: CitaNunoBanos[]; error?: string }>;
-  rpc: (nombre: string, params: Record<string, unknown>) => Promise<RespuestaRpc>;
-  servicios: () => Promise<{ ok: boolean; servicios?: string[]; error?: string }>;
-  razas?: () => Promise<{ ok: boolean; razas?: RazaBanos[]; error?: string }>;
-  subirFoto?: (petId: string, bytes: Uint8Array) => Promise<{ ok: boolean; url?: string; error?: string }>;
-  enlaceWeb?: (ruta: string) => Promise<{ ok: boolean; url?: string; error?: string }>;
 }
 
 export interface RazaBanos {
@@ -44,76 +33,69 @@ export interface RespuestaRpc<T = unknown> {
   sinRed?: boolean;
 }
 
-const api = (): ApiBanos | null => {
-  const e = typeof window !== 'undefined' ? (window as any).electronAPI : undefined;
-  return e && e.banos ? (e.banos as ApiBanos) : null;
+type Respuesta<T = object> = { ok: boolean; error?: string } & Partial<T>;
+
+// Lo último que se trajo se recuerda mientras la persona siga adentro: las pantallas lo muestran
+// de una y se ponen al día por detrás.
+let configurado: boolean | null = null;
+let turno = 0;
+const traidas: { desde: string; hasta: string; citas: CitaNunoBanos[] }[] = [];
+/** ¿Hay cuenta de Nuno-Baños? null = todavía no se sabe. */
+export const banosConfigurado = () => configurado;
+/** Al cambiar de persona o de cuenta: cada una ve lo suyo. */
+export const olvidarBanos = () => {
+  configurado = null;
+  turno++;
+  traidas.length = 0;
+};
+/** Las citas de esos días que ya se habían traído (o null). */
+export const citasYaTraidas = (desde: string, hasta: string): CitaNunoBanos[] | null => {
+  const [a, b] = [Date.parse(desde), Date.parse(hasta)];
+  // Nuno-Baños manda máximo 1000: si llegaron todas esas, puede faltar alguna
+  const t = traidas.find((x) => (x.desde === desde && x.hasta === hasta) || (x.citas.length < 1000 && Date.parse(x.desde) <= a && Date.parse(x.hasta) >= b));
+  return t ? t.citas.filter((c) => { const i = Date.parse(c.scheduled_at); return i >= a && i < b; }) : null;
 };
 
-const SIN_APP: { ok: boolean; error: string; citas?: CitaNunoBanos[]; cancelado?: boolean; ruta?: string } = {
-  ok: false,
-  error: 'Solo funciona dentro de la app de escritorio.',
+export const estadoBanos = async () => {
+  const t = turno;
+  const e = await pide<EstadoConexionBanos>('banos/estado');
+  if (t === turno) configurado = e.configurado;
+  return e;
 };
-
-export const estadoBanos = async (): Promise<EstadoConexionBanos> => {
-  const a = api();
-  return a ? a.estado() : { configurado: false, usuario: null };
+export const guardarCuentaBanos = (usuario: string, password: string, cual: CuentaBanos | 'auto' = 'auto') => {
+  olvidarBanos();
+  return pideSeguro<Respuesta<{ cual: CuentaBanos }>>('banos/guardarCuenta', usuario, password, cual).finally(olvidarBanos);
 };
-
-export const guardarCuentaBanos = async (
-  usuario: string,
-  password: string,
-  cual: CuentaBanos | 'auto' = 'auto'
-): Promise<{ ok: boolean; error?: string; cual?: CuentaBanos }> => {
-  const a = api();
-  return a ? a.guardarCuenta(usuario, password, cual) : SIN_APP;
+export const olvidarCuentaBanos = (cual: CuentaBanos = 'caja') => {
+  olvidarBanos();
+  return pideSeguro<Respuesta>('banos/olvidarCuenta', cual).finally(olvidarBanos);
 };
-
-export const olvidarCuentaBanos = async (cual: CuentaBanos = 'caja') => {
-  const a = api();
-  return a ? a.olvidarCuenta(cual) : SIN_APP;
-};
-
-// Le dice a la conexión quién usa el POS (las administradoras pueden usar su propia cuenta)
-export const perfilBanos = (rol: 'admin' | 'cajero') => {
-  const a = api();
-  if (a && a.perfil) void a.perfil(rol);
-};
-
 export const citasBanos = async (desde: string, hasta: string) => {
-  const a = api();
-  return a ? a.citas(desde, hasta) : SIN_APP;
+  const t = turno;
+  const r = await pideSeguro<Respuesta<{ citas: CitaNunoBanos[] }>>('banos/citas', desde, hasta);
+  if (r.ok && t === turno) {
+    const i = traidas.findIndex((x) => x.desde === desde && x.hasta === hasta);
+    if (i >= 0) traidas.splice(i, 1);
+    traidas.unshift({ desde, hasta, citas: r.citas ?? [] });
+    traidas.length = Math.min(traidas.length, 8);
+  }
+  return r;
 };
-
-export const rpcBanos = async <T = unknown>(nombre: string, params: Record<string, unknown> = {}): Promise<RespuestaRpc<T>> => {
-  const a = api();
-  return a ? ((await a.rpc(nombre, params)) as RespuestaRpc<T>) : { ok: false, error: SIN_APP.error };
-};
-
-export const serviciosBanos = async (): Promise<{ ok: boolean; servicios?: string[]; error?: string }> => {
-  const a = api();
-  return a ? a.servicios() : { ok: false, error: SIN_APP.error };
-};
-
-export const razasBanos = async (): Promise<{ ok: boolean; razas?: RazaBanos[]; error?: string }> => {
-  const a = api();
-  return a && a.razas ? a.razas() : { ok: false, error: SIN_APP.error };
-};
+export const rpcBanos = <T = unknown>(nombre: string, params: Record<string, unknown> = {}) => pideSeguro<RespuestaRpc<T>>('banos/rpc', nombre, params);
+export const serviciosBanos = () => pideSeguro<Respuesta<{ servicios: string[] }>>('banos/servicios');
+export const razasBanos = () => pideSeguro<Respuesta<{ razas: RazaBanos[] }>>('banos/razas');
+/** Trae los clientes y mascotas de Nuno-Baños y los junta con los de la caja. */
+export const traerClientesBanos = () => pideSeguro<Respuesta>('banos/traerClientes');
 
 /** Sube la foto (JPEG) de una mascota y la deja guardada en su ficha. */
-export const subirFotoMascotaBanos = async (petId: string, bytes: Uint8Array): Promise<{ ok: boolean; url?: string; error?: string }> => {
-  const a = api();
-  return a && a.subirFoto ? a.subirFoto(petId, bytes) : { ok: false, error: SIN_APP.error };
+export const subirFotoMascotaBanos = async (petId: string, bytes: Uint8Array): Promise<Respuesta<{ url: string }>> => {
+  try {
+    return await pedir(`banos/subirFoto/${encodeURIComponent(petId)}`, bytes);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 };
-
 /** Enlace temporal para ver la foto o el audio que mandaron por la web. */
-export const enlaceWebBanos = async (ruta: string): Promise<{ ok: boolean; url?: string; error?: string }> => {
-  const a = api();
-  return a && a.enlaceWeb ? a.enlaceWeb(ruta) : { ok: false, error: SIN_APP.error };
-};
+export const enlaceWebBanos = (ruta: string) => pideSeguro<Respuesta<{ url: string }>>('banos/enlaceWeb', ruta);
 
-// Excel
-export const exportarExcelCuadres = async (libro: unknown): Promise<{ ok: boolean; error?: string; cancelado?: boolean; ruta?: string }> => {
-  const e = typeof window !== 'undefined' ? (window as any).electronAPI : undefined;
-  if (!e || !e.excel) return SIN_APP;
-  return e.excel.exportarCuadres(libro);
-};
+export const exportarExcelCuadres = (libro: unknown) => pideSeguro<Respuesta<{ cancelado: boolean; ruta: string }>>('excel/exportarCuadres', libro);

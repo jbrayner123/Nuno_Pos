@@ -1,5 +1,6 @@
 // Reconocedor de voz (Whisper) que corre dentro de la app. El modelo se baja
-// una sola vez y queda guardado (ver electron/voz.cjs).
+// una sola vez y queda guardado (rust/nucleo/src/voz.rs).
+import { alEvento, pide } from '../puente';
 import type { AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
 
 export const MODELO_VOZ = 'onnx-community/whisper-base';
@@ -21,11 +22,11 @@ export const prepararVoz = (alAvanzar?: (a: AvanceVoz) => void): Promise<Automat
     env.allowLocalModels = false;
     env.allowRemoteModels = true;
     // La librería solo trabaja con direcciones https: se le da una falsa y
-    // por dentro se lleva a nuno-voz:// (el modelo guardado en el computador)
+    // por dentro se lleva a /voz/modelos (el modelo guardado en el computador)
     env.remoteHost = `${FALSO}/`;
     env.fetch = ((entrada: RequestInfo | URL, init?: RequestInit) => {
       const u = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
-      return fetch(u.startsWith(FALSO) ? `nuno-voz://modelos${u.slice(FALSO.length)}` : u, init);
+      return fetch(u.startsWith(FALSO) ? `/voz/modelos${u.slice(FALSO.length)}` : u, init);
     }) as typeof fetch;
     env.remotePathTemplate = '{model}/resolve/{revision}/';
     env.useBrowserCache = false;
@@ -33,33 +34,23 @@ export const prepararVoz = (alAvanzar?: (a: AvanceVoz) => void): Promise<Automat
     const onnx = env.backends.onnx as { wasm?: Record<string, unknown> };
     if (onnx.wasm) {
       onnx.wasm.wasmPaths = {
-        mjs: 'nuno-voz://wasm/ort-wasm-simd-threaded.asyncify.mjs',
-        wasm: 'nuno-voz://wasm/ort-wasm-simd-threaded.asyncify.wasm',
+        mjs: new URL('/voz/ort-wasm-simd-threaded.asyncify.mjs', location.href).href,
+        wasm: new URL('/voz/ort-wasm-simd-threaded.asyncify.wasm', location.href).href,
       };
       onnx.wasm.numThreads = 1;
       onnx.wasm.proxy = false;
     }
-    // Avance de la descarga (todos los archivos juntos)
-    const archivos = new Map<string, { cargado: number; total: number }>();
-    const p = await pipeline('automatic-speech-recognition', MODELO_VOZ, {
-      dtype: 'q8',
-      device: 'wasm',
-      progress_callback: (d: { status: string; file?: string; loaded?: number; total?: number }) => {
-        if (!alAvanzar || !d.file) return;
-        if (d.status === 'progress' && d.total) archivos.set(d.file, { cargado: d.loaded ?? 0, total: d.total });
-        if (d.status === 'done') {
-          const a = archivos.get(d.file);
-          if (a) a.cargado = a.total;
-        }
-        let c = 0;
-        let t = 0;
-        for (const a of archivos.values()) {
-          c += a.cargado;
-          t += a.total;
-        }
-        if (t > 0) alAvanzar({ avance: Math.min(1, c / t), texto: `Preparando el lector de audios (${Math.round((t / 1048576) * (c / t))} de ${Math.round(t / 1048576)} MB)` });
-      },
+    // Avance de la descarga (todos los archivos juntos). Lo cuenta el programa mientras los guarda.
+    const archivos = new Map<string, { va: number; total: number }>();
+    const callar = alEvento<{ archivo: string; va: number; total: number }>('voz:avance', ({ archivo, va, total }) => {
+      if (!alAvanzar || !total) return;
+      archivos.set(archivo, { va, total });
+      const l = [...archivos.values()];
+      const c = l.reduce((a, x) => a + x.va, 0);
+      const t = l.reduce((a, x) => a + x.total, 0);
+      alAvanzar({ avance: Math.min(1, c / t), texto: `Preparando el lector de audios (${Math.round(c / 1048576)} de ${Math.round(t / 1048576)} MB)` });
     });
+    const p = await pipeline('automatic-speech-recognition', MODELO_VOZ, { dtype: 'q8', device: 'wasm' }).finally(callar);
     return p as AutomaticSpeechRecognitionPipeline;
   })();
   preparado.catch(() => {
@@ -101,11 +92,4 @@ export const audioDe = async (grabacion: Blob): Promise<Float32Array> => {
   } finally {
     void ctx.close();
   }
-};
-
-export const estadoVoz = async (): Promise<{ modeloListo: boolean; disponible: boolean }> => {
-  const e = typeof window !== 'undefined' ? (window as { electronAPI?: { voz?: { estado: () => Promise<{ modeloListo: boolean }> } } }).electronAPI : undefined;
-  if (!e?.voz) return { modeloListo: false, disponible: false };
-  const r = await e.voz.estado();
-  return { modeloListo: r.modeloListo, disponible: true };
 };

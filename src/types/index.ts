@@ -194,6 +194,9 @@ export interface TurnoCaja {
   apertura_billetes?: number; // Con cuánto en billetes se abrió la caja
   apertura_monedas?: number; // Con cuánto en monedas se abrió la caja
   conteo_cierre?: Record<string, number>; // Billetes y monedas contados al cerrar: { "50000": 2, ... }
+  efectivo_por_sacar?: number; // Lo que había que sacar al cerrar para que quedara la base
+  efectivo_sacado?: number; // Lo que de verdad se sacó (los cierres de antes no lo tienen)
+  banos_efectivo?: number; // De los baños del día, lo que entró al cajón en efectivo
 }
 
 // ---------- Cuadre del día ----------
@@ -293,7 +296,7 @@ export interface AuditoriaLog {
   id: string;
   empleado_id: string;
   empleado_nombre: string;
-  accion: 'venta' | 'devolucion' | 'anulacion' | 'ajuste_stock' | 'apertura_caja' | 'cierre_caja' | 'abono_fiado' | 'cargo_fiado' | 'edicion_producto' | 'copia_seguridad' | 'abrir_cajon';
+  accion: 'venta' | 'devolucion' | 'anulacion' | 'ajuste_stock' | 'apertura_caja' | 'cierre_caja' | 'abono_fiado' | 'cargo_fiado' | 'edicion_producto' | 'copia_seguridad' | 'abrir_cajon' | 'borrado' | 'cambio_equipo' | 'cambio_ajuste' | 'edicion_cliente';
   entidad: string;
   entidad_id: string;
   monto?: number;
@@ -351,6 +354,7 @@ export interface Configuracion {
   telegram_recordados?: Record<string, string>; // cliente → último día que vino cuando se le recordó por Telegram
   lector_entradas?: EntradaCelular[]; // últimas entradas de mercancía hechas desde el celular
   telefono_contacto: string;
+  instagram?: string; // usuario o enlace: sale en el QR del recibo
   pin_fiados?: string; // PIN cashiers must type to open Fiados (set by an admin)
   base_caja?: number; // Base con la que se abre la caja cada día (160.000 si no se cambia)
   banos_usuario?: string; // Correo de la cuenta de Nuno-Baños que usa la caja (la contraseña va cifrada aparte)
@@ -359,15 +363,22 @@ export interface Configuracion {
   direccion?: string;
   mensaje_recibo?: string; // Ej: "¡Gracias por consentir a tu mascota!"
   impresora?: string; // Nombre de la impresora en Windows ('' = preguntar cada vez)
-  /** Cajón monedero conectado a la impresora térmica (se abre con nuno-hw) */
+  /** Cajón monedero conectado a la impresora térmica */
   cajon?: CajonConfig;
   papel_mm?: 58 | 80;
+  /** Recibo directo a la impresora térmica (si falta, se decide por el nombre de la impresora) */
+  recibo_directo?: boolean;
   imprimir_siempre?: boolean; // Imprime solo al terminar cada venta
   // Copias de seguridad automáticas
   copias_carpeta?: string;
   copias_guardar?: number; // Cuántas copias se dejan (5 si no se cambia)
   copias_ultima?: string; // Fecha y hora ISO de la última copia automática
   copias_error?: string;
+  // Copias en Google Drive (lo pone el programa según la conexión de este computador)
+  drive_correo?: string;
+  drive_desde?: string;
+  drive_ultima?: string;
+  drive_error?: string;
   // Las transferencias desde esta fecha se revisan (¿llegó la plata?); las de antes cuentan como confirmadas
   transferencias_desde?: string;
 }

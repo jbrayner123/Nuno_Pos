@@ -14,7 +14,7 @@ import { NuevoCliente } from './NuevoCliente';
 import { FacturasCliente, FilaFactura } from './FacturasCliente';
 import { Recibo } from '../caja/partes/Recibo';
 import { Aviso, Segmentos, Titulo, Ventana, botonChico, botonPrincipal, botonSuave, campo, etiqueta } from '../common/formulario';
-import { actualizarClientesBanos } from './usarClientesBanos';
+import { actualizarClientesBanos, rangoCitas } from './usarClientesBanos';
 import { usarAgendaBanos } from '../agenda/usarAgendaBanos';
 import type { CitaVista } from '../../utils/agendaBanos';
 
@@ -64,15 +64,8 @@ export const ClientesView: React.FC = () => {
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
   const listaRef = useRef<HTMLElement>(null);
   // Citas de Nuno-Baños (la agenda de verdad): 3 meses atrás y 4 adelante
-  const rangoCitas = (() => {
-    const d = (dias: number) => {
-      const f = new Date();
-      f.setDate(f.getDate() + dias);
-      return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
-    };
-    return { desde: d(-90), hasta: d(120) };
-  })();
-  const agendaBanos = usarAgendaBanos(rangoCitas.desde, rangoCitas.hasta);
+  const citasDe = rangoCitas();
+  const agendaBanos = usarAgendaBanos(citasDe.desde, citasDe.hasta);
   const [activeDossierTab, setActiveDossierTab] = useState<
     'resumen' | 'mascotas' | 'citas' | 'compras' | 'fiados'
   >('resumen');

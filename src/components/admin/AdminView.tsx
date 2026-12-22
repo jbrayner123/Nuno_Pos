@@ -4,6 +4,7 @@ import { AjustesCuadre } from './AjustesCuadre';
 import { AjustesTelegram } from './AjustesTelegram';
 import { Destacado, tarjeta } from '../cuadre/piezasVisuales';
 import { avisosPrendidos } from '../../utils/avisosTelegram';
+import { CopiasDrive } from './CopiasDrive';
 import { CopiasAutomaticas } from './CopiasAutomaticas';
 import { ReciboImpresora } from './ReciboImpresora';
 import { CajonMonedero } from './CajonMonedero';
@@ -17,6 +18,9 @@ import { MascotBadge } from '../common/MascotBadge';
 import { esAdmin, tieneAccesoTotal } from '../../utils/permissions';
 import { AvatarModal } from '../common/AvatarModal';
 import { confirmar } from '../../utils/dialogos';
+import { pedirYa } from '../../nucleo';
+
+const versionApp = pedirYa<string>('version');
 
 export const AdminView: React.FC = () => {
   const {
@@ -550,6 +554,7 @@ export const AdminView: React.FC = () => {
               </div>
             </section>
 
+            <CopiasDrive />
             <CopiasAutomaticas />
               </div>
             )}
@@ -563,6 +568,7 @@ export const AdminView: React.FC = () => {
                 </span>
                 <div>
                   <h2 className="font-display font-bold text-xl text-[#1c1c1e] leading-tight">Ajustes del programa</h2>
+                  {versionApp && <p className="text-xs text-[#6e6e76] mt-0.5" data-version>Versión {versionApp}</p>}
                   <p className="text-xs text-gray-500">Impresora, cajón, PIN, base de la caja y Nuno-Baños</p>
                 </div>
               </div>
@@ -848,10 +854,10 @@ export const AdminView: React.FC = () => {
                             </td>
                             <td className="px-4 py-3 text-right text-gray-600">{formatCOP(t.monto_inicial)}</td>
                             <td className="px-4 py-3 text-right text-gray-600">
-                              {t.efectivo_esperado !== undefined ? formatCOP(t.efectivo_esperado) : '—'}
+                              {t.efectivo_esperado !== undefined ? formatCOP(t.efectivo_esperado + (t.efectivo_sacado !== undefined ? t.efectivo_por_sacar || 0 : 0)) : '—'}
                             </td>
                             <td className="px-4 py-3 text-right font-semibold text-[#2f7d7d]">
-                              {t.efectivo_contado !== undefined ? formatCOP(t.efectivo_contado) : '—'}
+                              {t.efectivo_contado !== undefined ? formatCOP(t.efectivo_contado + (t.efectivo_sacado || 0)) : '—'}
                             </td>
                             <td className="px-4 py-3 text-center whitespace-nowrap">
                               <button

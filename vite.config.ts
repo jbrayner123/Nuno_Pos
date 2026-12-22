@@ -1,4 +1,4 @@
-﻿import tailwindcss from '@tailwindcss/vite';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'fs';
@@ -11,7 +11,7 @@ const motorVoz = (): Plugin => ({
   apply: 'build',
   generateBundle(_opciones, paquete) {
     // La librería trae su propia copia en assets/; no se usa (se carga por
-    // nuno-voz://), así que se quita para no pesar el doble.
+    // /voz), así que se quita para no pesar el doble.
     for (const nombre of Object.keys(paquete)) {
       if (/^assets\/ort-wasm.*\.(wasm|mjs)$/.test(nombre)) delete paquete[nombre];
     }
@@ -35,6 +35,8 @@ export default defineConfig(() => {
       },
     },
     server: {
+      // `npm run servir` deja a Rust contestando aquí; así las pantallas se prueban en el navegador
+      proxy: Object.fromEntries(['/api', '/fotos', '/voz', '/eventos'].map((r) => [r, 'http://127.0.0.1:4170'])),
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },

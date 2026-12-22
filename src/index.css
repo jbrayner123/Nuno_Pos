@@ -1,6 +1,12 @@
 @import "tailwindcss";
-@import "material-symbols/outlined.css" layer(base);
 
+/* Solo los íconos que usa el programa: si agregas uno, corre `python scripts/iconos.py` */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  src: url('./assets/fonts/iconos.woff2') format('woff2');
+  font-weight: 100 700;
+  font-display: block;
+}
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('./assets/fonts/BricolageGrotesque-Medium.ttf') format('truetype');
@@ -644,6 +650,8 @@ input[type="number"] {
   from { opacity: 0; transform: translateX(-18px) scaleX(0.96); }
   to { opacity: 1; transform: none; }
 }
+/* Al cambiar de pantalla todo sale de una, sin esperar animaciones */
+.pantalla .anim-subir { animation: none; }
 .junto-fila { transition: margin-top 320ms cubic-bezier(0.2, 0.9, 0.3, 1); }
 .foto-suave { transition: opacity 220ms ease-out; }
 .levantar { transition: transform 160ms ease-out, box-shadow 160ms ease-out; }

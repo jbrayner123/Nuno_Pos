@@ -1,13 +1,8 @@
 process.env.TZ = 'America/Bogota';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { calcularCuadre, type EntradaCuadre } from './cuadre.ts';
 import { construirLibro, agruparCategorias } from './excelCuadre.ts';
-
-const require = createRequire(import.meta.url);
-const { crearXlsx } = require('../../electron/excel/xlsx.cjs');
-const AdmZip = require('adm-zip');
 
 const diaDe = (fecha: string, ventas: number, banos: number): EntradaCuadre => ({
   fecha,
@@ -59,17 +54,6 @@ test('el libro tiene las 5 hojas y la diferencia del día es 0', () => {
   assert.equal(libro.hojas[1].graficas?.length, 5);
   const dif = libro.hojas[0].filas.find((f) => f[0]?.v === 'Diferencia');
   assert.equal(dif?.[1]?.v, 0);
-});
-
-test('el .xlsx se arma con hojas, fórmulas, gráficas y texto escapado', () => {
-  const zip = new AdmZip(crearXlsx(libroDeEjemplo()));
-  const nombres = zip.getEntries().map((e: any) => e.entryName);
-  for (const n of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/charts/chart5.xml', 'xl/drawings/drawing1.xml']) {
-    assert.ok(nombres.includes(n), `falta ${n}`);
-  }
-  const hoja1 = zip.readAsText('xl/worksheets/sheet1.xml');
-  assert.ok(hoja1.includes('Hielo &amp; bolsas &lt;grandes&gt;'));
-  assert.ok(hoja1.includes('<f>SUM('));
 });
 
 test('más de 8 categorías se juntan en "Otras"', () => {

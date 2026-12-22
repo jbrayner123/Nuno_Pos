@@ -1,13 +1,12 @@
-// Ajuste de las copias automáticas: carpeta (por ejemplo, la de Google Drive en el PC) y cuántas guardar.
+// Copias automáticas en una carpeta de este computador (una USB, por ejemplo) y cuántas guardar.
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { elegirCarpetaCopias } from '../../services/db';
+import { copiaAutomatica, elegirCarpetaCopias } from '../../services/db';
 import { formatDateConHora } from '../../utils/formatters';
 import { Aviso, botonChico } from '../common/formulario';
 import { TituloTarjeta, tarjeta } from './piezas';
-import { hacerCopiaAhora } from './usarCopiasAutomaticas';
 
-const tamano = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+export const tamano = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 export const CopiasAutomaticas: React.FC = () => {
   const { configuracion: cfg, updateConfiguracion } = useApp();
@@ -25,7 +24,7 @@ export const CopiasAutomaticas: React.FC = () => {
   const ahora = async () => {
     if (!cfg.copias_carpeta) return;
     setEstado({ tipo: 'info', texto: 'Haciendo la copia…' });
-    const r = await hacerCopiaAhora(cfg.copias_carpeta, guardar, updateConfiguracion);
+    const r = await copiaAutomatica(cfg.copias_carpeta, guardar);
     setEstado(
       r.ok
         ? { tipo: 'ok', texto: `Copia lista (${tamano(r.bytes || 0)}). En la carpeta hay ${r.quedan} de ${guardar}.${r.borradas?.length ? ' Se borró la más vieja.' : ''}` }
@@ -35,14 +34,13 @@ export const CopiasAutomaticas: React.FC = () => {
 
   return (
     <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
-      <TituloTarjeta icono="cloud_sync" texto="Copias automáticas" tinte="bg-[#bae6fd] text-[#1c1c1e]" />
+      <TituloTarjeta icono="folder" texto="Copias en una carpeta" tinte="bg-[#bae6fd] text-[#1c1c1e]" />
       <p className="text-sm text-gray-500 leading-relaxed">
-        Se hace una copia cada día y otra al cerrar la caja. Si eliges una carpeta de Google Drive (la de "Google Drive para escritorio"), quedan en la nube solas. Se
-        guardan las {guardar} más nuevas y la más vieja se borra.
+        Se hace una cada día y otra al cerrar la caja. Si eliges una USB, tus datos se salvan aunque se dañe el computador; el día que no esté puesta, la copia queda en Documentos. Se guardan las {guardar} más nuevas y la más vieja se borra (también en Google Drive).
       </p>
       <div className="rounded-2xl bg-[#f5f6fa] p-3 flex flex-col gap-1">
         <span className="text-xs font-semibold text-gray-500">Carpeta</span>
-        <span className="text-sm font-semibold text-[#1c1c1e] break-all">{cfg.copias_carpeta || 'Sin elegir: no se están haciendo copias automáticas'}</span>
+        <span className="text-sm font-semibold text-[#1c1c1e] break-all">{cfg.copias_carpeta || (cfg.drive_correo ? 'Sin elegir: las copias van solo a Google Drive' : 'Sin elegir: no se están haciendo copias automáticas')}</span>
         {cfg.copias_ultima && <span className="text-xs text-gray-500">Última copia: {formatDateConHora(cfg.copias_ultima)}</span>}
       </div>
       {cfg.copias_error && !estado && <Aviso tipo="error">La última copia falló: {cfg.copias_error}</Aviso>}
@@ -74,7 +72,7 @@ export const CopiasAutomaticas: React.FC = () => {
       </div>
       {cfg.copias_carpeta && (
         <button type="button" className="self-start text-xs text-gray-500 hover:text-[#d9534f] underline cursor-pointer" onClick={() => updateConfiguracion({ copias_carpeta: '' })}>
-          Dejar de hacer copias automáticas
+          Dejar de hacer copias en esta carpeta
         </button>
       )}
     </section>
