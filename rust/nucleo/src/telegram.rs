@@ -123,6 +123,7 @@ impl Telegram {
             return Ok(v["result"].take());
         }
         Err(match estado {
+            500.. => Falla::Red, // Telegram está caído: se guarda y se reintenta
             401 | 404 => Falla::Otra("Telegram no reconoce ese token. Cópialo otra vez de @BotFather.".into()),
             403 => Falla::Bloqueado,
             409 => Falla::Otra("Este bot está conectado a otro programa (webhook). Usa un bot solo para la caja.".into()),

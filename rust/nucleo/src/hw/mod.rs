@@ -26,7 +26,7 @@ fn pin(o: &Value) -> u8 {
     (o["pin"].as_f64() == Some(1.0)) as u8
 }
 pub fn cajon(o: &Value) -> Value {
-    mandar(o, &escpos::pulso_cajon(pin(o)), "Abrir cajón")
+    mandar(o, &escpos::Ticket::nuevo().cajon(pin(o)).bytes(), "Abrir cajón")
 }
 pub fn prueba(o: &Value) -> Value {
     let ancho = if o["ancho"].as_f64() == Some(58.0) { 58 } else { 80 };
