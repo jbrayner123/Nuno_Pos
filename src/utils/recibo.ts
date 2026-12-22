@@ -110,23 +110,23 @@ export const htmlRecibo = (v: Venta, d: DatosRecibo): string => {
   body { width: ${ancho}mm; padding: 2mm ${BORDE_MM[ancho]}mm 4mm; font: 500 ${ancho === 58 ? 10.9 : 13.5}px/1.35 RFigtree, sans-serif; overflow-wrap: anywhere; }
   b { font-weight: 700; }
   svg { fill: #000; flex: none; }
-  .marca { background: #000; color: #fff; border: 2px solid #000; border-radius: 1.05em; padding: .5em .6em 0 .8em; display: flex; align-items: flex-end; justify-content: space-between; overflow: hidden; }
-  .marca > div { padding-bottom: 1em; min-width: 0; }
-  .marca img { width: 7.3em; display: block; margin-right: -.6em; flex: none; }
-  .negocio { font: 700 2.5em/.95 RBricolage, sans-serif; }
-  .negocio.largo { font-size: 1.6em; }
-  .apellido { font-weight: 700; line-height: 1.3; letter-spacing: .17em; text-transform: uppercase; }
-  .titulo { font: 700 1.4em/1.2 RBricolage, sans-serif; margin-top: .6em; }
+  .marca { display: flex; align-items: flex-end; justify-content: space-between; gap: .5em; }
+  .marca > div { min-width: 0; }
+  .marca img { width: 7.8em; display: block; flex: none; }
+  .negocio { font: 700 2.75em/.95 RBricolage, sans-serif; letter-spacing: -.02em; }
+  .negocio.largo { font-size: 1.7em; }
+  .apellido { font: 700 1.5em/1.15 RBricolage, sans-serif; }
+  .titulo { font: 700 1.4em/1.2 RBricolage, sans-serif; }
   .chico { font-size: .88em; font-weight: 700; }
   .huellas { display: flex; justify-content: space-between; margin: .6em 0; }
   .huellas svg { width: 1.05em; height: 1.05em; transform: translateY(-.08em) rotate(-18deg); }
   .huellas svg:nth-child(even) { transform: translateY(.17em) rotate(18deg); }
-  .item { display: flex; gap: .6em; padding: .45em 0; align-items: flex-start; }
-  .item + .item { border-top: 1px dotted #000; }
+  .item { display: flex; gap: .6em; padding: .25em 0; align-items: flex-start; }
   .item > b { white-space: nowrap; }
   .que { flex: 1; min-width: 0; }
-  .cuantos { flex: none; min-width: 1.65em; height: 1.65em; padding: 0 .3em; background: #000; color: #fff; border-radius: 1em; font-weight: 800; line-height: 1.65em; text-align: center; }
-  .cuentas { border-top: 1.5px solid #000; padding-top: .4em; }
+  .cuantos { flex: none; min-width: 1.75em; height: 1.75em; padding: 0 .25em; border: 1.5px solid #000; border-radius: 1em; font-weight: 800; line-height: 1.5em; text-align: center; }
+  .saludo { margin-bottom: .45em; }
+  .cuentas { border-top: 1.5px solid #000; margin-top: .3em; padding-top: .4em; }
   .fila { display: flex; justify-content: space-between; gap: 0 .7em; }
   .fila span:last-child { text-align: right; }
   .plata span:last-child { white-space: nowrap; }
@@ -140,9 +140,9 @@ export const htmlRecibo = (v: Venta, d: DatosRecibo): string => {
 </style></head><body>
   <div class="marca"><div><div class="negocio${marca.length > 5 ? ' largo' : ''}">${escapar(marca)}</div>${resto.length ? `<div class="apellido">${escapar(resto.join(' '))}</div>` : ''}</div><img src="${PERRO}" alt=""/></div>
   ${v.estado === 'anulada' ? '<div class="anulada">VENTA ANULADA</div>' : ''}
-  <div class="titulo">¡Hola${d.cliente ? `, ${escapar(nombreParaSaludar(d.cliente))}` : ''}!</div>
-  <div>${d.mascota ? `Esto es lo que se lleva <b>${escapar(d.mascota)}</b>:` : 'Esto es lo que llevas hoy:'}</div>
   ${huellas}
+  <div class="titulo">¡Hola${d.cliente ? `, ${escapar(nombreParaSaludar(d.cliente))}` : ''}!</div>
+  <div class="saludo">${d.mascota ? `Esto es lo que se lleva <b>${escapar(d.mascota)}</b>:` : 'Esto es lo que llevas hoy:'}</div>
   ${productos}
   <div class="cuentas"></div>
   ${v.descuento || v.domicilio ? fila('Subtotal', formatCOP(v.items.reduce((a, i) => a + i.precio_unitario * i.cantidad, 0)), 'plata') : ''}
