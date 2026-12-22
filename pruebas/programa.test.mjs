@@ -95,6 +95,41 @@ test('copias automáticas: quedan las 5 más nuevas y no toca otros archivos', a
   await p.cerrar();
 });
 
+test('sin elegir carpeta hay copias en el computador; al cerrar la caja avisa, y sin la USB también queda una', async () => {
+  const aqui = path.join(carpetaTemp(), 'NUNO Copias');
+  const carpeta = carpetaTemp();
+  const env = { NUNO_COPIAS_DIR: aqui };
+  let p = await conJefa({ carpeta, env });
+  await esperar(async () => (await p.todo()).configuracion.copias_carpeta === aqui);
+  assert.equal((await p.todo()).configuracion.telefono_contacto, '320 701 2126');
+  const cierre = async () => {
+    const n = p.eventos.filter((e) => e[0] === 'copia').length;
+    await p.hacer('abrirTurno', { monto: 1000 });
+    await p.hacer('cerrarTurno', { quedo: 1000, sacado: 0, notas: '' });
+    await esperar(() => p.eventos.filter((e) => e[0] === 'copia').length > n);
+    return p.eventos.filter((e) => e[0] === 'copia').at(-1)[1];
+  };
+  let r = await cierre();
+  assert.equal(r.ok, true);
+  assert.equal(path.dirname(r.ruta), aqui);
+  assert.ok(new AdmZip(r.ruta).getEntry('nuno.db'));
+  // La USB elegida no está puesta
+  await p.hacer('updateConfiguracion', { data: { copias_carpeta: path.join(carpeta, 'usb'), telefono_contacto: '+57 300 123 4567' } });
+  r = await cierre();
+  assert.equal(r.ok, true);
+  assert.equal(path.dirname(r.ruta), aqui);
+  assert.match(r.falla, /carpeta/);
+  assert.ok((await p.todo()).configuracion.copias_error);
+  // Quien pidió no hacer copias se respeta al volver a abrir; el teléfono de ejemplo se corrige
+  await p.hacer('updateConfiguracion', { data: { copias_carpeta: '' } });
+  await p.cerrar();
+  p = await conJefa({ carpeta, env });
+  await new Promise((s) => setTimeout(s, 500));
+  assert.equal((await p.todo()).configuracion.copias_carpeta || '', '');
+  assert.equal((await p.todo()).configuracion.telefono_contacto, '320 701 2126');
+  await p.cerrar();
+});
+
 test('Telegram: token cifrado, conectar con código, avisos solos de poco stock y sin internet se guardan', async () => {
   const TOKEN = '123456789:AAHfakeTokenParaPruebas_abcdefghijkl';
   const g = { enviados: [], updates: [], caido: false, bloqueados: new Set() };

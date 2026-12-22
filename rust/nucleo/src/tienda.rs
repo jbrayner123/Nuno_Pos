@@ -332,6 +332,10 @@ impl Tienda {
         if d.texto("transferencias_desde").is_empty() {
             ops.push(Op::Ajuste("transferencias_desde".into(), json!(js::ahora_iso())));
         }
+        // El teléfono venía con un número de ejemplo
+        if d.texto("telefono_contacto").replace(' ', "") == "+573001234567" {
+            ops.push(Op::Ajuste("telefono_contacto".into(), semilla()["configuracion"]["telefono_contacto"].clone()));
+        }
         if !ops.is_empty() {
             base::ejecutar(db, &ops)?;
             ops.iter().for_each(|o| d.aplicar(o));

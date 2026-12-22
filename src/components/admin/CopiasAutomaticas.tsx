@@ -36,11 +36,11 @@ export const CopiasAutomaticas: React.FC = () => {
     <section className={`${tarjeta} p-5 flex flex-col gap-4`}>
       <TituloTarjeta icono="folder" texto="Copias en una carpeta" tinte="bg-[#bae6fd] text-[#1c1c1e]" />
       <p className="text-sm text-gray-500 leading-relaxed">
-        Para tener otra en una USB o un disco. Se hace una cada día y otra al cerrar la caja. Se guardan las {guardar} más nuevas y la más vieja se borra (también en Google Drive).
+        Se hace una cada día y otra al cerrar la caja. Si eliges una USB, tus datos se salvan aunque se dañe el computador; el día que no esté puesta, la copia queda en Documentos. Se guardan las {guardar} más nuevas y la más vieja se borra (también en Google Drive).
       </p>
       <div className="rounded-2xl bg-[#f5f6fa] p-3 flex flex-col gap-1">
         <span className="text-xs font-semibold text-gray-500">Carpeta</span>
-        <span className="text-sm font-semibold text-[#1c1c1e] break-all">{cfg.copias_carpeta || cfg.drive_correo ? 'Sin elegir: las copias van solo a Google Drive' : 'Sin elegir: no se están haciendo copias automáticas'}</span>
+        <span className="text-sm font-semibold text-[#1c1c1e] break-all">{cfg.copias_carpeta || (cfg.drive_correo ? 'Sin elegir: las copias van solo a Google Drive' : 'Sin elegir: no se están haciendo copias automáticas')}</span>
         {cfg.copias_ultima && <span className="text-xs text-gray-500">Última copia: {formatDateConHora(cfg.copias_ultima)}</span>}
       </div>
       {cfg.copias_error && !estado && <Aviso tipo="error">La última copia falló: {cfg.copias_error}</Aviso>}

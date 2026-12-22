@@ -22,6 +22,15 @@ type R<T> = Result<T, String>;
 const ZIP: (&str, &[&str]) = ("Copia de seguridad", &["zip"]);
 /// Se juntan los cambios de unos segundos en un solo aviso
 const ESPERA_STOCK: Duration = Duration::from_secs(4);
+/// Documentos\NUNO Copias (en las pruebas, la que digan)
+fn carpeta_local() -> Option<PathBuf> {
+    if let Some(c) = std::env::var_os("NUNO_COPIAS_DIR") {
+        return Some(c.into());
+    }
+    let casa = std::env::var_os("USERPROFILE").filter(|_| cfg!(windows) && std::env::var_os("NUNO_DATOS_DIR").is_none())?;
+    Some(Path::new(&casa).join("Documents").join("NUNO Copias"))
+}
+
 /// Si de un golpe cambian muchísimos (al cargar una copia de seguridad) no es una venta: no se avisa
 const MAX_DE_UN_GOLPE: usize = 10;
 
@@ -123,6 +132,7 @@ impl Nuno {
         let foto = || self.comun.con(|t| t.d.productos.iter().map(|p| (p.id.clone(), p.stock_actual)).collect::<HashMap<_, _>>());
         let mut antes = foto();
         self.cuadrar_drive();
+        self.carpeta_de_siempre();
         let mut drive = Instant::now() + Duration::from_secs(20);
         let (mut stock, mut telegram, mut copia) = (None::<Instant>, Instant::now() + Duration::from_secs(60), Instant::now() + Duration::from_secs(20));
         loop {
@@ -133,7 +143,13 @@ impl Nuno {
                 }
                 Ok(Tarea::RevisarStock) => stock = stock.or(Some(Instant::now() + ESPERA_STOCK)),
                 Ok(Tarea::StockNuevo) => (antes, stock) = (foto(), None),
-                Ok(Tarea::Copia) => self.copia_automatica(),
+                // Se cerró la caja: se le cuenta a quien la cerró cómo quedó la copia
+                Ok(Tarea::Copia) => {
+                    let r = self.copia_automatica();
+                    if r["ok"] != Value::Null {
+                        self.comun.pantalla.evento("copia", r);
+                    }
+                }
                 Ok(Tarea::Drive(bien)) => {
                     self.cuadrar_drive();
                     self.comun.pantalla.evento("drive", Value::Null);
@@ -196,10 +212,37 @@ impl Nuno {
             avisos::texto_stock(&pocos, &agotados, &avisos::prendidos(t.d.conf.get("telegram_avisos")), Some(&js::ahora_iso()))
         })
     }
-    fn copia_automatica(self: &Arc<Self>) {
+    fn copia_automatica(self: &Arc<Self>) -> Value {
         let (carpeta, cuantas) = self.comun.con(|t| (t.d.texto("copias_carpeta").to_string(), t.d.conf.get("copias_guardar").and_then(Value::as_f64)));
-        let r = if carpeta.is_empty() { Value::Null } else { self.copiar(&carpeta, cuantas) };
+        let mut r = if carpeta.is_empty() { json!({}) } else { self.copiar(&carpeta, cuantas) };
+        // La USB no está puesta: al menos queda una en este computador
+        if let Some(aqui) = carpeta_local().filter(|c| r["ok"] == false && *c != Path::new(&carpeta)) {
+            let otra = self.en_carpeta(&aqui.to_string_lossy(), cuantas);
+            if otra["ok"] == true {
+                let falla = r["error"].take();
+                r = otra;
+                r["falla"] = falla;
+            }
+        }
+        if self.drive.correo().is_some() {
+            r["drive"] = json!(true);
+            if r["ok"].is_null() {
+                r["ok"] = json!(true);
+            }
+        }
         self.a_drive(r["ruta"].as_str().map(PathBuf::from));
+        r
+    }
+    /// Si nunca se ha elegido carpeta, las copias van a Documentos\NUNO Copias.
+    /// Vacía es distinto: alguien pidió no hacerlas.
+    fn carpeta_de_siempre(&self) {
+        if let Some(c) = carpeta_local() {
+            self.comun.con(|t| {
+                if t.d.conf.get("copias_carpeta").is_none_or(Value::is_null) {
+                    t.hacer("updateConfiguracion", &json!({ "data": { "copias_carpeta": c.to_string_lossy() } })).ok();
+                }
+            });
+        }
     }
 
     // ---------------- Google Drive ----------------
@@ -315,12 +358,20 @@ impl Nuno {
     }
     /// Hace una copia y anota cómo salió
     fn copiar(&self, carpeta: &str, cuantas: Option<f64>) -> Value {
+        let r = self.en_carpeta(carpeta, cuantas);
         self.comun.con(|t| {
-            let Some(db) = &t.db else { return error("La base de datos está cerrada") };
-            let r = respaldo::automatica(db, &self.datos, carpeta, cuantas.filter(|n| *n >= 1.0).unwrap_or(5.0).min(30.0) as usize);
             let data = if r["ok"] == true { json!({ "copias_ultima": js::ahora_iso(), "copias_error": "" }) } else { json!({ "copias_error": r["error"] }) };
             t.hacer("updateConfiguracion", &json!({ "data": data })).ok();
-            r
+        });
+        r
+    }
+    fn en_carpeta(&self, carpeta: &str, cuantas: Option<f64>) -> Value {
+        if carpeta_local().is_some_and(|c| c == Path::new(carpeta)) {
+            std::fs::create_dir_all(carpeta).ok();
+        }
+        self.comun.con(|t| match &t.db {
+            Some(db) => respaldo::automatica(db, &self.datos, carpeta, cuantas.filter(|n| *n >= 1.0).unwrap_or(5.0).min(30.0) as usize),
+            None => error("La base de datos está cerrada"),
         })
     }
 

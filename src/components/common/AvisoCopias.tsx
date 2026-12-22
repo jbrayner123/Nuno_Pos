@@ -1,12 +1,23 @@
-// Avisa a las administradoras si no se están haciendo copias de seguridad automáticas.
-import React, { useState } from 'react';
+// Avisa a las administradoras si no se están haciendo copias de seguridad automáticas,
+// y al cerrar la caja le cuenta a quien la cerró cómo quedó la copia.
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { problemaDeCopias } from '../../utils/copias';
+import { alEvento } from '../../puente';
+import { mensajeDeCopia, problemaDeCopias, type CopiaAlCerrar } from '../../utils/copias';
+import { avisar } from '../../utils/dialogos';
 import { Aviso, botonChico } from './formulario';
 
 export const AvisoCopias: React.FC = () => {
   const { currentUser, configuracion, setActiveTab, activeTab } = useApp();
   const [oculto, setOculto] = useState(false);
+  useEffect(
+    () =>
+      alEvento('copia', (r) => {
+        const { texto, titulo, peligro } = mensajeDeCopia(r as CopiaAlCerrar);
+        void avisar(texto, { titulo, peligro });
+      }),
+    []
+  );
   const problema = problemaDeCopias(configuracion, new Date());
   if (oculto || !problema || currentUser?.rol !== 'administrador' || activeTab === 'administracion') return null;
   return (

@@ -23,7 +23,7 @@ export const ReciboImpresora: React.FC = () => {
   const { configuracion: cfg, updateConfiguracion } = useApp();
   const [impresoras, setImpresoras] = useState<Impresora[]>([]);
   const [estado, setEstado] = useState<{ tipo: 'ok' | 'error' | 'info'; texto: string } | null>(null);
-  const [datos, setDatos] = useState({ nit: cfg.nit || '', direccion: cfg.direccion || '', mensaje_recibo: cfg.mensaje_recibo || '' });
+  const [datos, setDatos] = useState({ telefono_contacto: cfg.telefono_contacto || '', nit: cfg.nit || '', direccion: cfg.direccion || '', mensaje_recibo: cfg.mensaje_recibo || '' });
 
   useEffect(() => {
     void listaImpresoras().then(setImpresoras);
@@ -35,7 +35,7 @@ export const ReciboImpresora: React.FC = () => {
 
   const probar = async () => {
     setEstado({ tipo: 'info', texto: 'Imprimiendo la prueba…' });
-    const html = htmlRecibo(PRUEBA, { negocio: cfg.nombre_negocio, nit: datos.nit, direccion: datos.direccion, telefono: cfg.telefono_contacto, mensaje: datos.mensaje_recibo, anchoMm: cfg.papel_mm === 58 ? 58 : 80 });
+    const html = htmlRecibo(PRUEBA, { negocio: cfg.nombre_negocio, nit: datos.nit, direccion: datos.direccion, telefono: datos.telefono_contacto, mensaje: datos.mensaje_recibo, anchoMm: cfg.papel_mm === 58 ? 58 : 80 });
     const r = await imprimirHtmlRecibo(html, cfg);
     setEstado(r.ok ? { tipo: 'ok', texto: 'Listo: revisa que haya salido bien.' } : 'cancelado' in r && r.cancelado ? null : { tipo: 'error', texto: r.error || 'No se pudo imprimir.' });
   };
@@ -88,6 +88,12 @@ export const ReciboImpresora: React.FC = () => {
         Imprimir solo al terminar cada venta
       </label>
       <div className="grid grid-cols-1 gap-3">
+        <div>
+          <label htmlFor="cfg-tel" className={etiqueta}>
+            Teléfono del negocio
+          </label>
+          <input id="cfg-tel" value={datos.telefono_contacto} onChange={(e) => setDatos({ ...datos, telefono_contacto: e.target.value })} onBlur={() => guardarDato('telefono_contacto')} placeholder="Ej: 300 123 4567" className={campo} />
+        </div>
         <div>
           <label htmlFor="cfg-nit" className={etiqueta}>
             NIT o cédula (opcional)
