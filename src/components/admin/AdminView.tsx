@@ -18,6 +18,8 @@ import { esAdmin, tieneAccesoTotal } from '../../utils/permissions';
 import { AvatarModal } from '../common/AvatarModal';
 import { confirmar } from '../../utils/dialogos';
 
+const versionApp = (window as { electronAPI?: { appVersion?: string } }).electronAPI?.appVersion;
+
 export const AdminView: React.FC = () => {
   const {
     empleados,
@@ -563,6 +565,7 @@ export const AdminView: React.FC = () => {
                 </span>
                 <div>
                   <h2 className="font-display font-bold text-xl text-[#1c1c1e] leading-tight">Ajustes del programa</h2>
+                  {versionApp && <p className="text-xs text-[#6e6e76] mt-0.5" data-version>Versión {versionApp}</p>}
                   <p className="text-xs text-gray-500">Impresora, cajón, PIN, base de la caja y Nuno-Baños</p>
                 </div>
               </div>
