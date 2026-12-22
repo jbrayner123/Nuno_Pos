@@ -10,9 +10,6 @@ export interface ItemADevolver {
 
 type Metodo = Devolucion['metodo_reembolso'];
 
-export const unidadesDevueltas = (devoluciones: Devolucion[], ventaId: string, itemId: string) =>
-  devoluciones.filter((d) => d.venta_id === ventaId).reduce((a, d) => a + d.items.filter((i) => i.venta_item_id === itemId).reduce((b, i) => b + i.cantidad, 0), 0);
-
 /** Lo que se devuelve por esas unidades: lo que de verdad se pagó, con los descuentos repartidos. */
 export const valorADevolver = (venta: Venta, items: ItemADevolver[]) => calcular<{ valor: number }>('devolver', { venta, items }).valor;
 

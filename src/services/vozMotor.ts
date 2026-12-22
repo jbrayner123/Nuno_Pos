@@ -93,5 +93,3 @@ export const audioDe = async (grabacion: Blob): Promise<Float32Array> => {
     void ctx.close();
   }
 };
-
-export const estadoVoz = async () => ({ modeloListo: (await pide<{ modeloListo: boolean }>('voz/estado')).modeloListo, disponible: true });

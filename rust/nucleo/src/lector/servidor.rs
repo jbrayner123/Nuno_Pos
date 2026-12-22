@@ -18,7 +18,7 @@ use tungstenite::handshake::derive_accept_key;
 use tungstenite::protocol::{Role, WebSocketConfig};
 use tungstenite::{Message, WebSocket};
 
-static WEB: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../electron/lector/web");
+static WEB: Dir = include_dir!("$CARGO_MANIFEST_DIR/celular");
 const MAX_CELULARES: usize = 60;
 /// Un producto nuevo puede traer su foto
 pub const MAX_MENSAJE: usize = 160 * 1024;

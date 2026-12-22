@@ -18,8 +18,6 @@ export const entenderRecordatorio = (texto: string, ahora: Date = new Date()): R
 /** "hoy a las 3:00 p. m.", "mañana a las 9:00 a. m.", "viernes 26 de dic. a las 10:00 a. m." */
 export const textoCuando = (cuando: Date, ahora: Date = new Date()): string => calcular('textoCuando', { cuando, ahora });
 
-export const AYUDA_BOT = calcular<string>('ayudaBot');
-
 export type AccionBot =
   | { tipo: 'crear'; texto: string; cuando: Date; respuesta: string }
   | { tipo: 'borrar'; id: string; respuesta: string }

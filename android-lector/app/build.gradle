@@ -31,10 +31,10 @@ android {
     }
 }
 
-// Las pantallas del celular son las mismas que sirve la caja (electron/lector/web):
+// Las pantallas del celular son las mismas que sirve la caja (rust/nucleo/celular):
 // se copian aquí antes de armar el APK, así nunca quedan distintas.
 tasks.register('copiarPantallasDeLaCaja', Sync) {
-    from "${rootDir}/../electron/lector/web"
+    from "${rootDir}/../rust/nucleo/celular"
     into "${projectDir}/src/main/assets"
 }
 preBuild.dependsOn 'copiarPantallasDeLaCaja'

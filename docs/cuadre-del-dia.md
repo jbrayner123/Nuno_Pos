@@ -85,7 +85,7 @@ Cuando Nuno-Baños está conectado, la Agenda del POS y la de Nuno-Baños son **
 
 ## Para quien programa
 
-- Cálculo: `src/utils/cuadre.ts`. Historial: `src/utils/historial.ts`. Pruebas en `src/utils/cuadre.test.ts`.
-- Excel: el libro se arma en `src/utils/excelCuadre.ts` y se escribe en `electron/excel/xlsx.cjs`, con gráficas nativas y sin librerías nuevas.
-- Nuno-Baños: `electron/banos.cjs` entra con sesión de trabajadora y solo puede llamar las funciones de `RPC_PERMITIDAS` (las mismas que usa la app de Nuno-Baños: `get_appointments`, `search_pets`, `create_appointment`, `update_appointment`, `set_appointment_status`…). Si una llamada falla no se repite, salvo cuando venció la sesión, para no crear citas dobles. La traducción de citas está en `src/utils/agendaBanos.ts` y la pantalla en `src/components/agenda/`.
-- Base de datos: versión 2 (`electron/db/esquema.cjs`), con las tablas `gastos`, `pagos_proveedor` y `cuadres`, y las columnas `turnos_caja.conteo_apertura` y `movimientos_fiado.metodo`. Las bases viejas se actualizan solas al abrir la app.
+- Cálculo: `rust/nucleo/src/calculo/` (las pantallas lo piden desde `src/utils/cuadre.ts` y `historial.ts`). Pruebas en `src/utils/cuadre.test.ts`.
+- Excel: el libro se arma en `src/utils/excelCuadre.ts` y se escribe en `rust/nucleo/src/xlsx.rs`, con gráficas nativas y sin librerías nuevas.
+- Nuno-Baños: `rust/nucleo/src/banos.rs` entra con sesión de trabajadora y solo puede llamar las funciones de `RPC_PERMITIDAS` (las mismas que usa la app de Nuno-Baños: `get_appointments`, `search_pets`, `create_appointment`, `update_appointment`, `set_appointment_status`…). Si una llamada falla no se repite, salvo cuando venció la sesión, para no crear citas dobles. La traducción de citas está en `src/utils/agendaBanos.ts` y la pantalla en `src/components/agenda/`.
+- Base de datos: `rust/nucleo/src/esquema.rs`, con las tablas `gastos`, `pagos_proveedor` y `cuadres`, y las columnas `turnos_caja.conteo_apertura` y `movimientos_fiado.metodo`. Las bases viejas se actualizan solas al abrir la app.

@@ -3,7 +3,7 @@ import { plural } from '../../utils/formatters';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { ViewTab, Role } from '../../types';
-import nunoLogo from '../../assets/nuno-logo.png';
+import nunoLogo from '../../assets/nuno-logo.webp';
 import { AvatarModal } from './AvatarModal';
 import { resolveAvatarUrl } from '../../utils/avatarHelper';
 import { celularesConectados, usarEstadoLector } from '../../services/lector';

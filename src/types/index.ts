@@ -362,7 +362,7 @@ export interface Configuracion {
   direccion?: string;
   mensaje_recibo?: string; // Ej: "¡Gracias por consentir a tu mascota!"
   impresora?: string; // Nombre de la impresora en Windows ('' = preguntar cada vez)
-  /** Cajón monedero conectado a la impresora térmica (se abre con nuno-hw) */
+  /** Cajón monedero conectado a la impresora térmica */
   cajon?: CajonConfig;
   papel_mm?: 58 | 80;
   imprimir_siempre?: boolean; // Imprime solo al terminar cada venta

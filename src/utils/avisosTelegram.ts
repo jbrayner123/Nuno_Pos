@@ -3,8 +3,6 @@
 import type { AvisosTelegramConfig, Producto } from '../types/index.ts';
 import { calcular } from '../nucleo.ts';
 
-export const AVISOS_TELEGRAM_POR_DEFECTO: AvisosTelegramConfig = { stock_bajo: true, agotado: true, cierre: true, clientes_inactivos: true, fiados_sin_pagar: true };
-
 export const avisosPrendidos = (avisos?: Partial<AvisosTelegramConfig> | null): AvisosTelegramConfig => calcular('avisosPrendidos', { avisos });
 
 /** $45.000 (solo puntos de miles) */

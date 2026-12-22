@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../../context/AppContext';
-import nunoLogo from '../../assets/nuno-logo.png';
+import nunoLogo from '../../assets/nuno-logo.webp';
 import { WindowControls } from '../common/WindowControls';
 import { guardarBloqueo, leerBloqueo, quedan, registrarFallo, reiniciarBloqueo, segundosQueFaltan, textoEspera } from '../../utils/bloqueoPin';
 

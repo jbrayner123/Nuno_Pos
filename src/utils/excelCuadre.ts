@@ -1,5 +1,5 @@
 // Arma el libro de Excel de cuadres (hojas, fórmulas y gráficas). El archivo lo
-// escribe el proceso principal con electron/excel/xlsx.cjs.
+// escribe Rust (rust/nucleo/src/xlsx.rs).
 import type { ResultadoCuadre } from './cuadre.ts';
 import { calcular } from '../nucleo.ts';
 

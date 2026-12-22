@@ -249,6 +249,19 @@ test('cajón e impresora: los bytes correctos, y la pantalla no puede escribir e
   await p.cerrar();
 });
 
+test('Excel: el libro sale con hojas, fórmulas, gráficas y texto escapado', async () => {
+  const p = await conJefa();
+  const a = path.join(p.carpeta, 'x.xlsx');
+  const grafica = { tipo: 'torta', titulo: 'Ventas', desde: 'D1', hasta: 'H9', categorias: "'Día'!$A$1:$A$2", series: [{ nombre: 'Total', valores: "'Día'!$B$1:$B$2", color: '#0c8f86' }] };
+  const r = await p.pide('excel/exportarCuadres', { nombreArchivo: 'x.xlsx', hojas: [{ nombre: 'Día', filas: [[{ v: 'Hielo & bolsas <grandes>' }, { v: 5000, s: 'pesos' }], [null, { f: 'SUM(B1:B1)', v: 5000 }]], graficas: [grafica] }] });
+  assert.equal(r.ok, true);
+  const z = new AdmZip(a);
+  for (const n of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/charts/chart1.xml', 'xl/drawings/drawing1.xml']) assert.ok(z.getEntry(n), `falta ${n}`);
+  const h = z.readAsText('xl/worksheets/sheet1.xml');
+  assert.ok(h.includes('Hielo &amp; bolsas &lt;grandes&gt;') && h.includes('<f>SUM('));
+  await p.cerrar();
+});
+
 test('voz: baja cada archivo una vez, lo guarda y luego sirve sin internet; nada fuera del modelo', async () => {
   const cuerpos = { 'config.json': '{"ok":true}' };
   let bajadas = 0;

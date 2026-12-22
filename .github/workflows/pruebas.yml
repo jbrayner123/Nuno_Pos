@@ -1,4 +1,4 @@
-# Revisa los tipos, corre todas las pruebas y arma la app cada vez que se suben cambios.
+# Revisa los tipos, corre todas las pruebas y arma las pantallas cada vez que se suben cambios.
 name: Pruebas de la caja
 
 on:
@@ -12,16 +12,19 @@ permissions:
 jobs:
   pruebas:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: rust-linux-${{ hashFiles('rust/Cargo.lock') }}
       - run: npm ci --legacy-peer-deps
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      - run: npx tsc -b
-      - run: npm run test:db
+      - run: npm test
       - run: npm run build

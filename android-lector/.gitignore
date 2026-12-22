@@ -1,4 +1,4 @@
-# Se genera al armar: copia de electron/lector/web
+# Se genera al armar: copia de rust/nucleo/celular
 app/src/main/assets/
 build/
 app/build/

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { LoginView } from './components/login/LoginView';
-import nunoLogo from './assets/nuno-logo.png';
+import nunoLogo from './assets/nuno-logo.webp';
 import { Sidebar } from './components/common/Sidebar';
 import { Header } from './components/common/Header';
 import { AvisoCopias } from './components/common/AvisoCopias';

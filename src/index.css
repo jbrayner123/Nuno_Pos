@@ -1,6 +1,12 @@
 @import "tailwindcss";
-@import "material-symbols/outlined.css" layer(base);
 
+/* Solo los íconos que usa el programa: si agregas uno, corre `python scripts/iconos.py` */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  src: url('./assets/fonts/iconos.woff2') format('woff2');
+  font-weight: 100 700;
+  font-display: block;
+}
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('./assets/fonts/BricolageGrotesque-Medium.ttf') format('truetype');
