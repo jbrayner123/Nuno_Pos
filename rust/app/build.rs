@@ -22,6 +22,7 @@ fn guardar(z: &mut zip::ZipWriter<File>, base: &Path, carpeta: &Path) {
 fn main() {
     println!("cargo:rerun-if-changed=../../dist");
     println!("cargo:rerun-if-changed=nuno.manifest");
+    println!("cargo:rerun-if-changed=nuno.ico");
     if std::env::var("CARGO_CFG_WINDOWS").is_err() {
         return;
     }
